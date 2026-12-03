@@ -1,0 +1,49 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# testing (the .auth folders hold live session tokens)
+/coverage
+/.vitest/
+/playwright/
+/test-results/
+/playwright-report/
+/e2e/.auth/
+/e2e/.env.development
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# native shell
+/src-tauri/target/
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+.pnpm-debug.log*
+
+# env files: only the *.example templates are committed
+.env*
+!.env.example
+!.env.*.example
+iblai.env*
+!iblai.env.example
+!iblai.env.*.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# local agent state
+.claude/settings.local.json

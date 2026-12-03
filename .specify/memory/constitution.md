@@ -1,9 +1,14 @@
 <!--
 Sync Impact Report
-Version change: template → 1.0.0 (first ratification)
-Modified principles: none (first version)
-Added sections: Core Principles I–VII, Platform & Stack Constraints, Development Workflow,
-Governance
+Version change: 2.0.0 → 3.0.0 (MAJOR: II and Platform & Stack redefined, from the maintainer's
+answer of 2026-12-01 while planning feature 001)
+Modified principles:
+  II. Existing Endpoints, One Server: the server holds three things; the new first one is a
+      per-request content policy with a nonce for every page, the signed-in app's included, which
+      renders each page per request and fetches nothing for the signed-in ones
+Platform & Stack Constraints: the signed-in pages are rendered per request only to carry their
+policy; they fetch nothing on the server and talk to the platform from the browser
+Added sections: none
 Removed sections: none
 Deferred placeholders: none
 Follow-up: the workspace CLAUDE.md's exception to "i18n is not optional" names only the CRM and
@@ -13,9 +18,11 @@ SIS; Principle V needs it to name recruit too (the maintainer writes that line).
 # Recruit Constitution
 
 Recruit is a student-recruitment app for universities, K-12 schools and other organizations that
-recruit students, built on the ibl.ai SDK. It is a single-page app on the ibl.ai platform: every
-record lives in the DM's CRM app, its agent is a platform agent, and its one piece of server code
-is the agent's tool endpoint. Its product page is https://sovereignuniversity.ai/recruit.
+recruit students, built on the ibl.ai SDK. It runs on the ibl.ai platform: every record lives in
+the DM's CRM app, and its agents are platform agents. Its pages run in the browser and talk to
+the platform from there; its one server renders each page with a per-request content policy,
+holds the agents' tool endpoints, and renders its public pages. Its product page is
+https://sovereignuniversity.ai/recruit.
 
 ## Core Principles
 
@@ -46,18 +53,30 @@ first-run placement departs on purpose from that note, which puts setup outside 
 maintainer chose inside for the first recruit on 2026-10-31 (`smooth show 3793763b`), as the SIS
 has it.
 
-### II. Existing Endpoints, One Tool Endpoint
+### II. Existing Endpoints, One Server
 
 - Every record MUST live on the ibl.ai platform, in the DM's CRM app under the `recruit` app
-  scope, and MUST be read and written through endpoints that are in production; the agent and
-  its conversations live on the platform too. Recruit MUST NOT add a database, a new DM route,
-  or an endpoint of its own other than the agent's tool endpoint. A school's own CRM or SIS is
-  reached only through the platform's connectors.
-- The agent's tool endpoint is the MCP server the platform's agent calls. It MUST store nothing
-  and keep no state between calls; it calls the platform only with the token the platform
-  presents (the Platform API Token in the agent's MCP connection), so the DM authorizes every
-  call; each tool MUST be built from existing endpoints; and one call MUST NOT fan out into an
-  unbounded number of platform calls.
+  scope, and MUST be read and written through endpoints that are in production; the agents and
+  their conversations live on the platform too. Recruit MUST NOT add a database, a new DM route,
+  or any endpoint of its own beyond its one server. A school's own CRM or SIS is reached only
+  through the platform's connectors.
+- Recruit's one server MUST hold exactly three things, and no other route, server action, proxy
+  or middleware:
+  - the per-request content policy: it renders every page per request with a nonce-based content
+    policy and its framing rule (the signed-in app refuses all framing; the chat names the sites
+    the platform listed; a landing page allows the ad-tag hosts its platform set), reading only
+    the request and the platform's public settings, and keeping nothing between requests. The
+    signed-in pages are rendered this way only to carry the policy: they fetch nothing on the
+    server, read no session there, and talk to the platform from the browser;
+  - the agents' tool endpoints, one per agent (the Chief of Staff's and Recruit's), each called
+    by the platform with that agent's own key. They store nothing and keep no state between
+    calls, call the platform only with the key the platform presents, so the DM authorizes every
+    call, build each tool from existing endpoints, stop each call at a fixed budget of platform
+    calls, and refuse the community platform;
+  - the public side, which renders `/p/<platform>/<slug>` and `/chat/<platform>` per request from
+    the platform's public reads, holding no credential and keeping nothing between requests, with
+    each page's link preview, a content policy for that request, and the chat's frame rule naming
+    the sites the platform listed.
 - Changing an existing route's behaviour, permissions, filters, columns or settings is allowed,
   in a paired checkout of the repo that owns it; a compat column or a new configuration key
   counts as a change. A new route is never written: it is proposed under "Waiting on the
@@ -67,19 +86,26 @@ has it.
   what it needs, and the pull request when one carries it.
 - Lists MUST use the DM's search, ordering, filters and pagination; the browser never emulates
   them, and a capped list is never a lookup table.
-- Every page and request MUST be scoped to the platform in the URL (`/platform/[tenantKey]`); a
-  user with a platform of their own never defaults to `main`.
+- Every page and request of the signed-in app MUST be scoped to the platform in the URL
+  (`/platform/[tenantKey]`); the public side names it in its own addresses
+  (`/p/<platform>/<slug>`, `/chat/<platform>`). A user with a platform of their own never
+  defaults to `main`.
 - The community platform (`main`) is answered by a sample: everyone there, its admins included,
   works in synthetic data answered in the browser with the DM's list parameters, and main's
-  real records are never shown or changed through this app, the agent's tools included.
-  Everyone there also gets Admin mode and Settings over the sample. Every read recruit adds
-  MUST have a sample answer, and a sample write never reaches the DM: it opens the upgrade path.
+  real records are never shown or changed through this app, the agents' tools and the public
+  side included. Everyone there also gets Admin mode and Settings over the sample. Every read
+  recruit adds MUST have a sample answer, and a sample write never reaches the DM: it opens the
+  upgrade path.
 
 Rationale: the SIS's and the CRM's rule: a new endpoint is the platform's decision, so recruit
-proposes it and never writes it. The tool endpoint is the maintainer's exception of 2026-12-01,
-so the agent can act on recruit's records as the first recruit's does through
-`app/api/mcp/[tenantKey]`; holding no secret and no state, it keeps nothing to leak. The
-community sample is the CRM's, so anyone can try the whole app on `main` and nobody works on
+proposes it and never writes it. The one server is the maintainer's exception in three parts,
+all of 2026-12-01: the tool endpoints, so the agents can act on recruit's records as the first
+recruit's do; the public side (2.0.0), so a shared page keeps its own link preview and only a
+school's listed sites can show the chat; and the per-request policy (3.0.0), chosen over static
+pages whose fixed policy would have to allow inline scripts, so every page keeps the nonce policy
+the first recruit, the CRM and the SIS have. Holding no secret and no state, it keeps nothing to
+leak.
+The community sample is the CRM's, so anyone can try the whole app on `main` and nobody works on
 main's real records here.
 
 ### III. Fail Loudly, Never Fake
@@ -92,8 +118,8 @@ main's real records here.
 - A stand-in MUST NOT imitate a missing backend. The community sample (Principle II) is the one
   stand-in allowed: its data is synthetic and it never takes a write.
 - A capability that depends on platform setup (the `recruit` scope's own funnel and sources, the
-  CRM roles, the agent and its MCP connection) MUST be proven on the target platform by a probe
-  before a feature relies on it; when it is missing, the UI says so plainly.
+  CRM roles, the agents and their MCP connections) MUST be proven on the target platform by a
+  probe before a feature relies on it; when it is missing, the UI says so plainly.
 - When a loud failure has a known trigger, the trigger is removed; the failure is never
   softened.
 
@@ -107,11 +133,11 @@ knowing, and a funnel that reads empty when it failed tells a school it has no p
   the community one (Principle II's sample), admin surfaces need admin AND Admin mode. The UI
   gate mirrors the DM's permission check and never replaces it.
 - Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. Recruit MUST NOT mint,
-  refresh or store a credential of its own, in the browser or in the tool endpoint, with one
-  exception: the admin's agent setup mints the agent's Platform API Token through the
-  platform's own endpoint, and the platform keeps it in the agent's MCP connection. A
-  credential the platform does not hand over is a gap, listed under "Waiting on the Platform
-  and the SDK" in the feature's spec.
+  refresh or store a credential of its own, in the browser or on its server, with one exception:
+  each agent's setup, run by an admin, mints that agent's key through the platform's own
+  endpoint, and the platform keeps it in that agent's MCP connection. The public side holds no
+  credential. A credential the platform does not hand over is a gap, listed under "Waiting on
+  the Platform and the SDK" in the feature's spec.
 - Recruit MUST NOT copy student or family records into browser storage, logs, analytics, error
   reports or any third-party service.
 - Code, fixtures, tests, screenshots and memory entries MUST NOT hold a real person's data, a
@@ -142,17 +168,17 @@ app keeps no second copy to leak.
 - Dates and numbers MUST be formatted with the English locale, never by hand.
 
 Rationale: the maintainer's decision of 2026-12-01 to ship recruit in English only, as the CRM
-and the SIS. This departs on purpose from the workspace rule that i18n is not optional, whose
-exception must name recruit. One catalog keeps every string in one place, so languages can
-return by adding catalogs. Schools are the CRM's organizations, so "organization" never names
-the platform.
+and the SIS, kept after he learned the first recruit ships four languages. This departs on
+purpose from the workspace rule that i18n is not optional, whose exception must name recruit.
+One catalog keeps every string in one place, so languages can return by adding catalogs. Schools
+are the CRM's organizations, so "organization" never names the platform.
 
 ### VI. Done Means Proven End to End
 
 - Before anything is called working, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`,
   `pnpm copy:check`, `pnpm test:coverage` and `pnpm build` MUST pass, and every pure module a
   change touches (the files in `vitest.config.ts` `coverage.include`) MUST have ≥ 95 % line
-  coverage. The agent's tool endpoint is always in that list.
+  coverage. Recruit's server modules are always in that list.
 - Pages and components are proven by their journeys instead: every change in behaviour MUST
   come with a journey that fails before it and passes after, and the journey gate MUST hold line
   reach (the share of the app's lines in files the journeys' pages import) at ≥ 95 %.
@@ -172,38 +198,51 @@ CI runs the CRM's or the SIS's journeys on a pull request either (`smooth show 3
 
 ### VII. Staff Stay in Charge
 
-- The agent MUST tell a student or family that it is an AI agent, and MUST hand the
-  conversation, with its transcript, to a person when they ask or when it cannot answer.
-- The agent MUST NOT decide an admission, a denial or an aid award; staff decide, and the agent
-  relays only what the school has recorded.
+- The agents MUST tell a student or family that they are AI agents, and MUST hand the
+  conversation, with its transcript, to a person when they ask or when the agent cannot answer.
+- An agent MUST NOT decide an admission, a denial or an aid award; staff decide, and the agents
+  relay only what the school has recorded.
 - Answers about programs, costs and deadlines MUST come from the school's own sources, with the
   source shown.
-- Outreach MUST go only to people who opted in, within the school's quiet hours, and MUST stop
-  at an opt-out. A contact restriction copied between systems only ever tightens: a sync adds a
-  Do not contact and never removes one.
-- No message or landing page the agent drafts goes out until staff approve it, unless an admin
+- Outreach MUST go only to people who opted in, within the school's quiet hours (its time zone
+  and sending window, enforced when a person approves a send), and MUST stop at an opt-out. A
+  person opts in to email by giving their email on a page form, at a sign-up or in the chat, or
+  when staff record it; texts need SMS consent; only a person sets consent. A contact
+  restriction copied between systems only ever tightens: a sync adds a Do not contact and never
+  removes one.
+- The one exception to opt-in is people found in public, and finding MUST stay off until an
+  admin writes why the school may contact people it finds. A student found on a social channel
+  and kept by a person may get one first message, sent by hand by staff on that channel (none on
+  YouTube), saying who is writing and how to stop, and never an email or a text. A contact found
+  at a published work address may be emailed, each email saying who is writing, where the
+  address was found, how to stop, and the school's postal address.
+- No message or landing page an agent drafts goes out until staff approve it, unless an admin
   has turned that approval off.
-- The agent answers in the language the student or family writes in; its replies are not the
+- The agents answer in the language the student or family writes in; their replies are not the
   app's copy, which stays English (Principle V).
 
 Rationale: the promises recruit's product page makes to schools
 (https://sovereignuniversity.ai/recruit, read 2026-12-01): a school lets an agent talk to its
 prospective students only if staff keep the decisions and everyone knows who is talking. A
 feature that cannot keep these promises on today's platform waits on it (Principle II). The
-one-way Do not contact is the first recruit's lesson (`smooth show a6805b26`).
+carve-out for people found in public is the maintainer's decision of 2026-12-01, keeping the
+first recruit's finding as it runs: each first message is sent by a person, says who is writing,
+and offers a way to stop. The one-way Do not contact is the first recruit's lesson
+(`smooth show a6805b26`).
 
 ## Platform & Stack Constraints
 
-- Recruit is a single-page app: its pages are static and talk to the platform from the browser
-  with the SDK's session. The agent's tool endpoint (Principle II) is its only server code: no
-  other route handler, server action, proxy or middleware.
+- Recruit's signed-in pages run in the browser and talk to the platform from there with the SDK's
+  session; the server renders each per request only to give it its content policy (Principle II)
+  and fetches nothing for it. The one server is recruit's only server code.
 - Next.js App Router and TypeScript on `@iblai/iblai-js` pinned to an exact version, with
   next-intl, Vitest, Playwright and pnpm. A dependency is added only when the SDK, the platform
   and the browser do not already cover the need.
 - Recruit's records are the DM's CRM app under the `recruit` app scope: every CRM request, the
-  public form routes' and the tool endpoint's included, sends `app=recruit`, and nothing is
-  written until the platform has confirmed that scope, so the CRM's own records never show
-  here.
+  public side's and the tool endpoints' included, sends `app=recruit`, and nothing is written
+  until the platform has confirmed that scope, so the CRM's own records never show here. The one
+  exception is the copy of a kept student into the CRM app's own records: it only creates the
+  copy, tags it, notes it, and adds Do not contact, never removing one.
 - A native shell (Tauri), when there is one, points `build.devUrl` and `build.frontendDist` at
   the deployed app's host with no `beforeDevCommand`, and holds no app logic.
 - Development and e2e run on a throwaway platform with test accounts created by script; only
@@ -213,8 +252,8 @@ one-way Do not contact is the first recruit's lesson (`smooth show a6805b26`).
 
 - Every feature goes through Spec Kit: `/speckit-specify`, `/speckit-clarify`, `/speckit-plan`,
   `/speckit-tasks`, `/speckit-implement`. Each plan names the existing endpoints it uses and the
-  agent tools and sample answers it adds; a gap found while planning is added under "Waiting on
-  the Platform and the SDK" in the feature's spec, not into the design.
+  tools and sample answers it adds; a gap found while planning is added under "Waiting on the
+  Platform and the SDK" in the feature's spec, not into the design.
 - A change touches only what its task names, reuses the SDK and existing code before adding
   any, and adds no abstraction its spec does not need.
 - Work that spans repos uses paired checkouts in the workspace, named for the same feature in
@@ -236,4 +275,4 @@ one-way Do not contact is the first recruit's lesson (`smooth show a6805b26`).
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p recruit <term>`), which holds the first recruit's lessons.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 3.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01

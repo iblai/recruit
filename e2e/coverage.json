@@ -1,0 +1,1224 @@
+{
+  "version": 2,
+  "journeys": {
+    "chat": {
+      "file": "e2e/journeys/chat.journey.spec.ts",
+      "routes": ["/chat/[tenantKey]", "/embed.js", "/p/[tenantKey]/[slug]"],
+      "checkpoints": {
+        "chat-01": "with Recruit set up, a signed-out visitor sees the band, “You’re chatting with an AI agent, not a person. It answers from <institution>’s published information and can bring in a counselor.” and the chat",
+        "chat-02": "with Recruit’s tools not connected the line ends at “…published information.”",
+        "chat-03": "with no Recruit, or an unknown platform, “This chat is not available” / “The link may be out of date. Please contact the admissions office directly.” shows, with no AI line",
+        "chat-04": "while the chat starts the SDK spinner shows alone",
+        "chat-05": "once ready the chat greets “Hi, I’m Recruit, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.” and offers its four starters",
+        "chat-06": "the chat offers no voice, dictation, screen share, file upload, camera, canvas, memory, prompts, skills or cowork",
+        "chat-07": "when the platform refuses for billing the line reads “The agent can’t answer right now. Please contact the admissions office.”",
+        "chat-08": "with a staff member signed in on the same browser the visitor stays anonymous, and no staff session rides along",
+        "chat-09": "a returning visitor starts a new conversation, and earlier messages are not shown",
+        "chat-10": "Recruit says it is an AI in its first reply, answers only from the school’s documents naming them, offers a counselor when they don’t answer, promises nothing, replies in the visitor’s language and asks for no social security number, password, payment or health details",
+        "chat-11": "a reply the platform’s guardrail blocks reads “I can’t answer that reliably. An admissions counselor can help you with it.”",
+        "chat-12": "on a landing page Recruit is told the page, its event’s date and place, its lessons, and whether the form beside it is still open",
+        "chat-13": "a chat link that names a page but is not framed in it tells Recruit the visitor came from that page",
+        "chat-14": "a link naming a draft or a malformed page tells Recruit only the institution and the admissions email",
+        "chat-15": "inside a landing page the chat drops its own band",
+        "chat-16": "each turn tells Recruit the conversation id and where it runs: chat page, landing page or site widget",
+        "chat-17": "the tab reads “Chat with admissions · <institution>” and search engines are told not to index it",
+        "chat-18": "in a browser set to Spanish, French or Chinese the chat page’s own words stay in English, and Recruit replies in the visitor’s language",
+        "chat-19": "the launcher pasted with its platform puts “Ask admissions” at the bottom right (label and color settable), opening the chat in a panel of 400 × 640 at most that fits a phone, which the button hides and shows again",
+        "chat-20": "a launcher without its platform shows no button and logs “Recruit: the embed script needs a data-platform attribute.”",
+        "chat-21": "a site not listed under Recruit → Website can’t show the chat: the browser refuses it",
+        "chat-22": "on a listed site the chat loads with the band and the AI line, and Recruit knows it runs as a site widget",
+        "chat-23": "the launcher button announces whether the panel is open"
+      }
+    },
+    "auth": {
+      "file": "e2e/journeys/auth.journey.spec.ts",
+      "routes": ["/", "/sso-login-complete", "/mobile-sso-login", "/platform/[tenantKey]"],
+      "checkpoints": {
+        "auth-01": "a visitor goes straight to the sign-in app as mentor, for this site and the address's platform; the page is remembered",
+        "auth-02": "back from the sign-in app the session is stored and the remembered page opens, the spinner alone meanwhile",
+        "auth-03": "a page the return names opens when it is a plain path on this site; another host is ignored",
+        "auth-04": "a remembered page of another platform than the one signed in to opens `/`",
+        "auth-05": "`/` opens the remembered platform while still theirs, else their own, else the community one; query and hash kept",
+        "auth-06": "a page of another platform of theirs is signed into through the sign-in app, no other credentials sent",
+        "auth-07": "with no stored list the memberships are read before anything renders; a failed read says so with Try again",
+        "auth-08": "the profile menu's switcher opens the sign-in app's chooser; its hand-back opens the platform's home",
+        "auth-09": "a switch in one tab is followed by the other, which never switches back while it is under way",
+        "auth-10": "Log out clears storage but the platform key and goes through the sign-in app's logout",
+        "auth-11": "a 401 clears the session and asks them to sign in again",
+        "auth-12": "a sibling app's sign-out is followed on other hosts, not on localhost or *.iblai.me",
+        "auth-13": "deleting the account from the profile logs them out",
+        "auth-14": "back from the free checkout still on the community platform, they are moved to the new one",
+        "auth-16": "the session's platform, the list with admin flag and paywall, and the permissions are stored",
+        "auth-17": "on a platform's own domain the app works on that platform",
+        "auth-18": "no session token appears in the console",
+        "auth-19": "the native return hands the SDK's landing the session's keys only and opens the remembered page",
+        "auth-20": "a native return with no data or data that isn't valid shows the 400 notice and never spins"
+      }
+    },
+    "err": {
+      "file": "e2e/journeys/err.journey.spec.ts",
+      "routes": ["/error/[code]", "any unknown address", "/platform/[tenantKey]/prospects"],
+      "checkpoints": {
+        "err-01": "a bad link or sign-in hand-over opens Bad request with Go home and Sign in again",
+        "err-02": "when the SDK can't put them on the requested platform, No access to this platform shows",
+        "err-03": "/error/404 shows Not found with Go home",
+        "err-04": "any other code shows Something went wrong — Please try again.",
+        "err-05": "Sign in again logs out through the sign-in app; Go home goes to `/`",
+        "err-06": "an unknown address shows the not-found notice, inside the shell for a platform address",
+        "err-09": "a platform that can't keep apps apart: the scope notice with its reason, the shell kept",
+        "err-10": "one refusal holds on every page of the visit, the setup wizard included, until a reload",
+        "err-11": "the scope is confirmed before the first list, so an empty list is never taken for proof",
+        "err-12": "offline, a failed request says Network error — check your connection. where they acted",
+        "err-13": "a write refused with 403 says You don’t have permission to do that",
+        "err-16": "a tab left behind after a switch in another tab goes to `/`"
+      }
+    },
+    "nav": {
+      "file": "e2e/journeys/nav.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/applications",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/conversations",
+        "/platform/[tenantKey]/conversations/[sessionId]",
+        "/platform/[tenantKey]/scoreboard",
+        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]",
+        "/platform/[tenantKey]/onboarding[/agentId]",
+        "/platform/[tenantKey]/admin/users"
+      ],
+      "checkpoints": {
+        "nav-01": "Search… and the nine rows on every page, the current row highlighted",
+        "nav-02": "Admin mode and the community platform add Conversations, Scoreboard, Recruit and Settings",
+        "nav-03": "Needs you shows the platform's count from its filters, asked again every minute",
+        "nav-04": "New conversation opens Home on a fresh conversation",
+        "nav-05": "the platform's logo heads the sidebar and opens Home; without it, its name",
+        "nav-06": "the toggle and ⌘B collapse and expand the sidebar, kept for seven days",
+        "nav-07": "collapsed: names on hover and focus, search opens the palette, Needs you keeps its count",
+        "nav-08": "the footer's Notifications opens the notifications page",
+        "nav-09": "Admin mode's footer as SDK 3.5.0 ships it, each row opening its dialog in place",
+        "nav-10": "a member and an admin in User mode get Notifications, Support and their rights' rows",
+        "nav-11": "Support opens the help center in a new tab",
+        "nav-12": "Management › Onboarding's agent link is built from the configured address",
+        "nav-13": "the breadcrumbs start with the platform's name and name every page, linking only to pages",
+        "nav-14": "Chief of Staff opens and closes the side panel away from Home, remembered",
+        "nav-15": "the profile menu: profile, Account for admins, platforms, Help, Log Out, the platform's name",
+        "nav-16": "User / Admin moves the admin rows, is kept per platform, and leaves admin pages for Home",
+        "nav-17": "admin pages by address send a member and an admin in User mode Home",
+        "nav-18": "a conversation's address opens outside Admin mode; the list is for admins",
+        "nav-19": "the credit badge for an admin in Admin mode behind the paywall",
+        "nav-20": "a toast shows at the bottom right with a close button",
+        "nav-21": "no other site can frame the signed-in app"
+      }
+    },
+    "pal": {
+      "file": "e2e/journeys/pal.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/applications",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/conversations",
+        "/platform/[tenantKey]/scoreboard",
+        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]"
+      ],
+      "checkpoints": {
+        "pal-01": "⌘K / Ctrl+K and Search… open the palette; the shortcut closes it",
+        "pal-02": "after a pause, the platform's search: six each of prospects, schools and applications",
+        "pal-03": "picking a result opens its record",
+        "pal-04": "each New entry opens its page with its New dialog",
+        "pal-05": "the Go to entries open every page everyone may open",
+        "pal-06": "Conversations, Scoreboard, Recruit and Settings only for those who may open them",
+        "pal-07": "a failed search says so in the platform's words",
+        "pal-08": "a new query never shows the previous query's matches",
+        "pal-09": "Esc closes; ↑ and ↓ move and ↵ opens"
+      }
+    },
+    "mem": {
+      "file": "e2e/journeys/mem.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/admin/users",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/tags"
+      ],
+      "checkpoints": {
+        "mem-01": "Users & roles is the SDK's management surface for this platform, with the CRM roles",
+        "mem-02": "Invite user opens the SDK's invite dialog",
+        "mem-03": "Pending invites opens the SDK's invited-users dialog",
+        "mem-04": "closing the management surface opens Home",
+        "mem-05": "Settings › About's Manage roles opens Users & roles",
+        "mem-06": "the footer's Invites opens the invite dialog",
+        "mem-07": "Management, API, Secrets, Monetization and Advanced open Organization settings in place",
+        "mem-08": "Users & roles by address sends a member and an admin in User mode Home",
+        "mem-09": "on the community platform Users & roles opens the upgrade dialog, then Home",
+        "mem-10": "the breadcrumbs of Users & roles lead only to pages that exist",
+        "mem-11": "an admin is offered the Account tab in either mode",
+        "mem-12": "each CRM role works within its rights; a refusal says so where the member acted"
+      }
+    },
+    "a11y": {
+      "file": "e2e/journeys/a11y.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/applications",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/conversations",
+        "/platform/[tenantKey]/scoreboard",
+        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]",
+        "/platform/[tenantKey]/onboarding[/agentId]",
+        "/platform/[tenantKey]/admin/users",
+        "/error/[code]",
+        "any unknown address"
+      ],
+      "checkpoints": {
+        "a11y-01": "the sidebar marks the open page's link as the current page, expanded and collapsed",
+        "a11y-02": "collapsed, every icon in the sidebar has an accessible name and shows it as a label on focus",
+        "a11y-03": "the top bar reads Toggle sidebar, the Admin mode switch, Chief of Staff pressed or not, and the Breadcrumb's current crumb",
+        "a11y-04": "the platform's logo, focused, is named “<platform> — Home”",
+        "a11y-05": "while something loads, the SDK spinner alone is a polite live region named Loading… or its caption",
+        "a11y-06": "every page has one top-level title, the notices and a refused scope included",
+        "a11y-07": "the palette has a title and description for screen readers, and focus lands in its input",
+        "a11y-09": "Skip to content is the keyboard's first stop on every page and moves focus to the page",
+        "a11y-11": "the scope refusal and the sample notice are announced",
+        "a11y-12": "axe finds no WCAG 2.1 AA violation on any page, as an admin and a member, nor on the shell's open overlays",
+        "a11y-13": "screen readers skip every decorative icon"
+      }
+    },
+    "con": {
+      "file": "e2e/journeys/con.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/applications",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/conversations",
+        "/platform/[tenantKey]/scoreboard",
+        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/notifications[/id]",
+        "/platform/[tenantKey]/onboarding[/agentId]",
+        "/platform/[tenantKey]/admin/users",
+        "/error/[code]"
+      ],
+      "checkpoints": {
+        "con-01": "every page renders with no console error, as an admin and as a member"
+      }
+    },
+    "lang": {
+      "file": "e2e/journeys/lang.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/notifications[/id]",
+        "/error/[code]",
+        "/p/[tenantKey]/[slug]",
+        "/chat/[tenantKey]"
+      ],
+      "checkpoints": {
+        "lang-01": "every word recruit shows comes from its one English catalog",
+        "lang-02": "the SDK's parts stay in English with the browser and the profile in another language",
+        "lang-04": "a browser in Spanish, French or Chinese leaves recruit, its public pages and its chat in English, with no language cookie",
+        "lang-05": "a profile in Spanish, French or Chinese leaves recruit, its public pages and its chat in English, never synced",
+        "lang-06": "counts, amounts and dates read the English way, never the browser's",
+        "lang-07": "Recruit answers a student in the language they write in"
+      }
+    },
+    "notif": {
+      "file": "e2e/journeys/notif.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]", "/platform/[tenantKey]/notifications[/id]"],
+      "checkpoints": {
+        "notif-01": "the bell holds the user's notifications for this platform, on a desktop and a phone",
+        "notif-02": "from the bell, the page opens on that notification, or on none from View all",
+        "notif-03": "off a trial, the footer's Notifications opens the notifications page",
+        "notif-04": "Notifications — Recruit events and platform alerts for you, with the admin's tools",
+        "notif-05": "on a trial, the footer's Notifications opens the upgrade dialog; the bell still works"
+      }
+    },
+    "nat": {
+      "file": "e2e/journeys/nat.journey.spec.ts",
+      "routes": [
+        "/",
+        "/mobile-sso-login",
+        "/sso-login-complete",
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/tags",
+        "/manifest.webmanifest",
+        "/sw.js"
+      ],
+      "checkpoints": {
+        "nat-01": {
+          "description": "the desktop app opens a “Recruit” window (1200 × 800) on the deployed recruit",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-02": {
+          "description": "the window loads only recruit’s host, *.iblai.app, *.iblai.org, *.stripe.com, ibl.ai and localhost; anything else is blocked and only its origin logged",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-03": {
+          "description": "a password sign-in’s return on iblai-mentor://…/sso-login-complete loads recruit’s sign-in return with the same query",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-04": {
+          "description": "on macOS a private system sign-in session runs Google or Apple sign-in and its iblai-recruit:// callback loads the sign-in return",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-05": {
+          "description": "on Windows and Linux a “Sign In” window (500 × 700) runs Google or Apple sign-in, hands the callback to the main window and closes",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-06": {
+          "description": "on iOS a system sign-in session runs the provider and returns through iblai-recruit://",
+          "proof": "scripts/shell-test-ios.sh"
+        },
+        "nat-07": {
+          "description": "on Android the system browser runs the provider and the iblai-recruit:// link brings them back to the sign-in return",
+          "proof": "scripts/shell-test-android.sh"
+        },
+        "nat-08": {
+          "description": "a deep link that comes before the window exists (a cold start on a phone) loads the sign-in return when the window opens",
+          "proof": "scripts/shell-test-android.sh"
+        },
+        "nat-09": {
+          "description": "a deep link to anything but the sign-in returns is ignored",
+          "proof": "src-tauri/src/lib.rs"
+        },
+        "nat-11": {
+          "description": "in the shell a sign-in goes straight to the sign-in app with scheme=iblai-recruit",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-12": {
+          "description": "on a phone the safe area applies, the page fills the screen, iOS stops bouncing past the edges, and Google or Apple sign-in links open in the system browser",
+          "proof": "scripts/shell-test-ios.sh"
+        },
+        "nat-15": "an iOS build with in-app purchase opens the upgrade dialog's free checkout outside the app",
+        "nat-16": "a shell that goes offline gets “You’re offline” from recruit’s catalog with Try again for a page, and 503 for a request",
+        "nat-17": {
+          "description": "the shell answers the SDK’s network check",
+          "proof": "scripts/shell-test.sh"
+        },
+        "nat-18": "in a browser the service worker registers after load and checks hourly, and an “App update available” toast offers Update, which takes the new version",
+        "nat-19": "installed, “Recruit” opens standalone at / with icons of 192, 512 and 1024 pixels and one theme color",
+        "nat-20": {
+          "description": "the iOS project is committed with the iblai-recruit URL scheme",
+          "proof": "scripts/shell-test-ios.sh"
+        },
+        "nat-21": "a build locked to a platform sends a signed-out user to sign in to it, whatever the address names, with scheme=iblai-recruit, and the return lands on its home",
+        "nat-22": "a locked build's profile menu has no platform switcher and no Organizations",
+        "nat-23": "in a locked build `/`, another platform's address and an unknown one open the locked platform's home, with no sign-in elsewhere",
+        "nat-24": "in a locked build a user who isn't a member of its platform sees its preview with Join only: no Create Your Own Platform, no Back",
+        "nat-25": "an iOS build without in-app purchase shows the SDK's restriction notice for the sample's, the setup card's and the footer's upgrades, the credit badge's Upgrade and Create Your Own Platform, and opens no checkout",
+        "nat-26": "any other build opens the upgrade dialog's free checkout outside the app, on desktop and Android"
+      }
+    },
+    "pro": {
+      "file": "e2e/journeys/pro.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/prospects", "/platform/[tenantKey]/prospects/[id]"],
+      "checkpoints": {
+        "pro-01": "Prospects shows the platform’s count, its description and 50 active prospects a page",
+        "pro-02": "the columns are Name (avatar, name, email), Stage, School, Intended program, Grad year, Counselor, Tags (two, then +N) and Created",
+        "pro-03": "a click or Enter on a row opens the prospect; the school link opens the school",
+        "pro-04": "the search asks the platform after a pause, from page 1, over name, email, program and external id",
+        "pro-05": "Stage, from All stages to Withdrawn with its tip, has the platform filter",
+        "pro-06": "Counselor offers Any counselor, <me> (me) and members searched on the platform, and the platform filters",
+        "pro-07": "Tag searches the platform’s tags, never a first page cut short, and the platform filters",
+        "pro-08": "Origin Found by an agent lists only prospects an agent found",
+        "pro-09": "Clear resets the search and every filter",
+        "pro-10": "nothing matching says No prospects match these filters with Clear filters",
+        "pro-11": "no prospects at all says No prospects yet with Add your first prospect",
+        "pro-12": "the first load is the SDK spinner alone; a refetch announces Loading prospects",
+        "pro-13": "the pager reads 1–50 of N prospects with Previous page, Next page and Page n",
+        "pro-14": "a failed list shows the platform’s message and Try again, never No prospects yet",
+        "pro-15": "a merged prospect leaves the list, the search and the pickers, and opens by link as Inactive",
+        "pro-16": "New prospect opens from the button, ?new=1 or ⌘K with focus on Name",
+        "pro-17": "the dialog holds Name, Email, Phone, School searched, Intended program, Graduation year, Entry term, Stage and Counselor (me)",
+        "pro-18": "Create prospect is disabled without a name and shows the spinner while saving",
+        "pro-19": "saving says <name> added and opens the new prospect",
+        "pro-20": "a refusal says the permission message, else the platform’s, else Could not create this prospect",
+        "pro-21": "the header shows the name in place, a stage select, Linked to platform user #N and Inactive with its meaning",
+        "pro-22": "a text field saves on Enter or leaving it, Escape cancels, an empty name is not saved",
+        "pro-23": "Details holds Email as a mail link, the comma-separated lists, the school searched with Open, Counselor, Stage, External id, Do not contact, Tags, Created and Updated",
+        "pro-24": "a failed edit says Could not save this change or the permission message; a taken external id says Already in use on this platform",
+        "pro-25": "Recruitment holds each field, Not set, e.g. …, SMS and Email consent; clearing a field removes it",
+        "pro-26": "Do not contact saves with its time and marks a found prospect’s CRM-app copy; a failure there says so",
+        "pro-27": "Do not contact off clears it here; the CRM app’s copy keeps its mark",
+        "pro-28": "a found prospect shows the Found card and Enrich from <channel>, disabled under Do not contact",
+        "pro-29": "the tabs are Timeline, Applications, and Conversations when the prospect has chats",
+        "pro-30": "Applications pages the prospect’s applications with New application prefilled; none says No applications yet",
+        "pro-31": "a prospect that no longer exists says so, with Back to Prospects",
+        "pro-32": "a record refused or failed says so with the platform’s message and a way back",
+        "pro-33": "Invite to platform needs a primary email and no linked user, and says which is missing",
+        "pro-34": "inviting asks first and confirms Invitation sent to <email>",
+        "pro-35": "a refused invitation says one exists, the prospect is linked, or the permission message",
+        "pro-36": "only an admin in Admin mode is offered Invite as admin",
+        "pro-37": "Link to user takes a member searched on the platform or a user id, and says what came of it",
+        "pro-38": "Merge duplicates searches active prospects on the platform and offers Merge N records",
+        "pro-39": "with nobody to merge it says There is no one else to merge yet or No matching prospects",
+        "pro-40": "the merge says what moves and that duplicates stay inactive; Merged N records confirms, a failure says so",
+        "pro-41": "deleting a prospect with no applications asks first, says <name> deleted and opens Prospects",
+        "pro-42": "a prospect with applications can’t be deleted and the dialog says to delete or move them first",
+        "pro-43": "a counselor picker searches members, offers <me> (me) and Unassigned, and names others User #N",
+        "pro-44": "a CRM Viewer sees every write control and each write is refused with the permission message",
+        "pro-45": "a CRM Inviter sees the permission message where a list is refused, never an empty one",
+        "pro-46": "on a phone the table scrolls sideways, the toolbar wraps and the record stacks"
+      }
+    },
+    "act": {
+      "file": "e2e/journeys/act.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/platform/[tenantKey]/applications/[id]"
+      ],
+      "checkpoints": {
+        "act-01": "Activities shows its count, its description and New activity",
+        "act-02": "Mine, the default, and Everyone have the platform filter by counselor",
+        "act-03": "Open, the default, Done and All have the platform filter by state",
+        "act-04": "a type from All types to Deadline has the platform filter",
+        "act-05": "a range, from Overdue to All dates by default, This week from Monday, has the platform filter by start",
+        "act-06": "Overdue, Today, Upcoming and a folded Done show with their counts, each its own platform query",
+        "act-07": "a refetch says Refreshing…, and each section pages 100 at a time",
+        "act-08": "nothing to show says Nothing scheduled here with a hint and New activity; a failed list shows the platform’s message and Try again",
+        "act-09": "a row shows its icon, title, type, when, details, location, counselor, when it was logged and its application and prospect",
+        "act-10": "Mark done and Mark not done change the activity’s state",
+        "act-11": "More actions → Delete asks first and Activity deleted confirms",
+        "act-12": "a row’s Edit shows without hovering, is reached by keyboard and on a phone, and opens Edit activity",
+        "act-13": "New activity, from the button, ?new=1 or ⌘K, holds every field, its pickers searched on the platform",
+        "act-14": "without a title or a record the dialog says what is missing, else it hints what to pick",
+        "act-15": "with a prospect picked only their applications are offered, and an application picks its prospect",
+        "act-16": "saving says Activity created or Activity updated; a refusal shows the permission message or the platform’s",
+        "act-17": "the composer saves a Note by default, as done, logs any other type, and shows Details, When, Location / link and the reminder",
+        "act-18": "a timeline shows Open · N soonest first and History · N newest done first, each the platform’s; with none it says so",
+        "act-19": "a stage move shows the platform’s Stage changed note on the application’s and the prospect’s timelines",
+        "act-20": "an activity logged on an application names its prospect and shows on both timelines",
+        "act-21": "on a phone the toolbar wraps and every row action stays reachable"
+      }
+    },
+    "sch": {
+      "file": "e2e/journeys/sch.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/schools", "/platform/[tenantKey]/schools/[id]"],
+      "checkpoints": {
+        "sch-01": "Schools & partners shows the platform’s count, its description and 50 rows a page",
+        "sch-02": "the columns are Name, Type, City / State (else Country), Counselor, Tags and Created; a row click or Enter opens the school",
+        "sch-03": "typing in Search schools by name… has the platform match names after a short pause",
+        "sch-04": "Counselor and Tag, each searched on the platform, filter the list, and Clear resets them",
+        "sch-05": "nothing matching says No schools match these filters; no schools at all says No schools yet with Add your first school",
+        "sch-06": "a failed list shows the platform’s message and Try again, never No schools yet",
+        "sch-07": "New school, from the button, ?new=1 or ⌘K, holds Name, Type (Not set and seven types), the address and Counselor (me)",
+        "sch-08": "without a name Create school is disabled; saving says <name> added and opens the school",
+        "sch-09": "a name another school holds says Already in use on this platform beside it; any other refusal the platform’s words, else Could not create this school",
+        "sch-10": "the record shows the name edited in place, <type> · <City, State> · N prospects, Add prospect and More actions → Delete school",
+        "sch-11": "Details holds Type, the five address lines (clearing one removes it), Counselor, Tags, Created and Updated",
+        "sch-12": "Prospects pages the school’s prospects with Intended program, Grad year and Counselor, N prospects, and Add prospect prefilled, staying on the page",
+        "sch-13": "a school with no prospects says No prospects from here yet and asks for the students recruited from it",
+        "sch-14": "Applications pages the school’s applications with New application prefilled; with none it says no prospect from there has started one",
+        "sch-15": "deleting asks first, says <name> deleted, opens Schools, and its prospects and applications keep their records",
+        "sch-16": "a school that no longer exists says so; one that can’t be read shows the platform’s message and a way back",
+        "sch-17": "on a phone the table scrolls sideways and the record stacks into one column",
+        "sch-18": "the Timeline tab shows what is logged on the school, open and history, each paged by the platform",
+        "sch-19": "a note logged on the school’s timeline is saved against the school"
+      }
+    },
+    "app": {
+      "file": "e2e/journeys/app.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/applications", "/platform/[tenantKey]/applications/[id]"],
+      "checkpoints": {
+        "app-01": "Applications shows the count, its description, a Board / Table switch kept in this browser, and New application",
+        "app-02": "the Funnel picker preselects the default funnel and searches the platform’s funnels",
+        "app-03": "each stage is a column in order with its name, probability, count and total as the platform counts them; Enrolled green, Withdrawn rose",
+        "app-04": "a card shows the title, program · term, prospect, school, tuition, counselor, deadline and two tags; a click opens it",
+        "app-05": "a decision deadline reads MMM d in grey, or Overdue · MMM d in rose when open and past, with its tip",
+        "app-06": "an application the platform marks stale shows Stale with the funnel’s days in its tip",
+        "app-07": "a card dragged to another open stage moves at once and moves back with Could not move the application when refused",
+        "app-08": "a drop on Withdrawn asks the reason, on Enrolled confirms, and out of a closed stage confirms the reopen",
+        "app-09": "a card’s Move to… lists the other stages and is reachable by keyboard and on a phone",
+        "app-10": "an empty stage invites a drop; a funnel with no stages says an admin adds them under Settings → Funnels",
+        "app-11": "the board’s header count is the platform’s count for the funnel and filters, not the cards shown",
+        "app-12": "Table shows 50 rows a page, the Status filter and its columns; each row is reachable by keyboard",
+        "app-13": "Counselor, Source and Tag are searched and applied by the platform",
+        "app-14": "Search applications… has the platform search titles and descriptions on Board and Table alike",
+        "app-15": "Clear resets the search, every filter and the Status; an empty filtered table says no applications match",
+        "app-16": "with no applications and no filters, No applications yet, its description and New application show",
+        "app-17": "while loading the SDK spinner shows alone; a list that fails shows the platform’s message and Try again",
+        "app-18": "New application explains that one application is one prospect applying to one program for one term",
+        "app-19": "Search for a prospect… offers the platform’s active prospects matching the text",
+        "app-20": "picking a prospect fills the school, entry term and entry type from them",
+        "app-21": "the dialog holds School (searched), Program, Entry term (No term yet, then eight) and Entry type (Not set, then five)",
+        "app-22": "the Title writes itself from the prospect, program and term; typing overrides it and clearing hands it back",
+        "app-23": "Funnel is preset and Stage lists the funnel’s open stages, the first preselected",
+        "app-24": "the dialog holds Source, Decision deadline, Counselor (me), the optional est. net tuition with a currency, and Notes",
+        "app-25": "without a title, prospect, funnel or stage Open application is disabled, and a try marks the prospect and title invalid",
+        "app-26": "saving says the application opened and opens it; Could not open the application reports a failure",
+        "app-27": "New application from a prospect’s or a school’s tab is prefilled with that prospect or school",
+        "app-28": "the record shows its title in place, status, program, tuition, prospect and school links, funnel and its deadline",
+        "app-29": "the stepper shows the stages in order, earlier ones ticked, the current one filled, outcomes tinted, a chip once closed",
+        "app-30": "a click on another open stage moves the application and says Moved to <stage>",
+        "app-31": "a click on Enrolled asks Move to <stage>?, the application closing as enrolled",
+        "app-32": "a click on Withdrawn opens the reason dialog for that stage",
+        "app-33": "a closed application asks to reopen, clears its closing date and says so; Reopen is disabled with no open stage",
+        "app-34": "Mark enrolled asks first, naming the tuition, and says Application marked enrolled",
+        "app-35": "Mark withdrawn needs a reason of up to 255 characters, offers six suggestions, and says Application marked withdrawn",
+        "app-36": "deleting asks first (the prospect stays), says Application deleted and opens Applications",
+        "app-37": "the Application fields are Program, Entry term, Entry type, Financial aid requested and Scholarship offered",
+        "app-38": "Details holds every field of the application, each saved where it is edited",
+        "app-39": "an application that does not exist here says so; one that can’t be read shows the platform’s message and a way back",
+        "app-41": "on a phone the board scrolls sideways with its cards, and a card moves through its Move to… menu",
+        "app-42": "a stage holding more than the board shows offers Show more, which loads the next ones",
+        "app-43": "marking an application enrolled makes its prospect Enrolled too",
+        "app-44": "with no funnel, an admin in Admin mode sees No admissions funnel yet with Set up admissions",
+        "app-45": "Set up admissions makes the default funnel Admissions, its seven stages and the sources it lacks, and says it is ready",
+        "app-46": "a failed setup step is named with the platform’s message, and a second press finishes the rest",
+        "app-47": "a member, or an admin in User mode, reads that an admin sets the funnel up, with no button",
+        "app-48": "when the funnels can’t be read, Applications are unavailable shows the platform’s message"
+      }
+    },
+    "tag": {
+      "file": "e2e/journeys/tag.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/platform/[tenantKey]/schools/[id]",
+        "/platform/[tenantKey]/applications/[id]"
+      ],
+      "checkpoints": {
+        "tag-01": "Tags shows its count, its description, New tag and Search tags…, searched on the platform, 100 a page with a pager",
+        "tag-02": "a tag’s card shows its color, its name edited in place but never emptied, when it was made, Delete, its chip and its hex",
+        "tag-03": "a color is picked from twelve swatches or a six-digit custom hex",
+        "tag-04": "deleting a tag asks first, keeps the records, and Tag deleted confirms",
+        "tag-05": "New tag takes a name, where Enter submits, the palette’s next color and a preview; without a name it says so",
+        "tag-06": "with no tags, or none matching, No tags yet or No tags match that search shows with New tag",
+        "tag-07": "a name another tag holds, 64 characters at most, says Already in use on this platform beside the field",
+        "tag-08": "a CRM Viewer who renames, recolors, deletes or creates a tag is told they don’t have permission",
+        "tag-09": "Add tag on a prospect, school or application searches the platform’s tags, attaches, detaches or creates one",
+        "tag-10": "× on a chip detaches the tag; a refusal shows the platform’s message"
+      }
+    },
+    "fun": {
+      "file": "e2e/journeys/fun.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/applications"
+      ],
+      "checkpoints": {
+        "fun-01": "Funnel reads its title and description, with New prospect, Log activity and New application",
+        "fun-02": "each action opens its page with its New dialog open",
+        "fun-03": "a platform with no prospects and no applications gets the plain getting-started card, in three steps",
+        "fun-04": "while the numbers load the SDK spinner shows alone",
+        "fun-05": "full-bleed on the analytics ground; Open applications is the platform’s open count across every funnel",
+        "fun-06": "Inquiries this month counts the prospects created since the 1st, with N prospects on record",
+        "fun-07": "Est. net tuition in compact English currency, with $X in funnel or add estimates on applications",
+        "fun-08": "Weighted yield is the open estimates times each stage’s probability",
+        "fun-09": "Enrolled this month shows the count with its value, or since the 1st",
+        "fun-10": "Due today is the platform’s count, with N overdue items in amber or nothing overdue",
+        "fun-11": "Applications by stage: the default funnel’s open stages sized by est. net tuition, compact labels, the tip, its name and Open board",
+        "fun-12": "a funnel with no open applications says so",
+        "fun-13": "Enrolled vs withdrawn: six months labelled in English; with none it says so",
+        "fun-14": "Up next: the six soonest open activities in the platform’s order, with View all; with none it says so",
+        "fun-15": "New prospects: the five newest, their stage, then program · entry term, else email; with none it says so",
+        "fun-16": "Recent applications: the five newest with their prospect, age, tuition and status; with none it says so",
+        "fun-17": "a failed total or list shows the platform’s message and Try again, never a zero or an empty panel",
+        "fun-18": "on the community platform every number is the sample’s",
+        "fun-19": "the tiles take one column on a phone, then two, three and six, and the panels stack"
+      }
+    },
+    "set": {
+      "file": "e2e/journeys/set.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/admin/users"
+      ],
+      "checkpoints": {
+        "set-01": {
+          "description": "Settings in the sidebar with its title, description and seven tabs from Chief of Staff; ?tab= and an unknown tab"
+        },
+        "set-02": "a member neither an admin nor a CRM Manager, or an admin in User mode, opening Settings goes Home",
+        "set-03": "an admin who switches to User mode on Settings goes Home",
+        "set-04": "on the community platform Settings opens over the sample in Admin mode, and a write opens the upgrade dialog",
+        "set-05": "User | Admin sits in the top bar with its tip, kept per platform and reachable on a phone",
+        "set-06": "Funnels lists each funnel with its Default badge, code and stage count, and shows the picked one, else the default, else the first; with none it says so",
+        "set-07": "a funnel’s editor holds its name in place, its read-only code, Default funnel or Make default, and Delete",
+        "set-08": "Make default moves the platform’s one default and says so",
+        "set-09": "stale days take a whole number of 0 or more, 30 when unset and 0 never stale, beside the stage count",
+        "set-10": "deleting a funnel asks first, says Funnel deleted, or that applications still sit in it",
+        "set-11": "stages reorder by mouse or keyboard, Stage order saved confirms, and a refused order moves back",
+        "set-12": "a stage row holds its handle, its name in place, its code, a probability from 0 to 100 with bar and tip, its Outcome and Delete",
+        "set-13": "deleting a stage asks first, says Stage deleted, or that applications still sit in it",
+        "set-14": "Add stage appends one: the name and code required, Probability 50 and Outcome; Stage added",
+        "set-15": "New funnel asks a name, a code fixed once made, Stale after 30 and Make it the default; Funnel created",
+        "set-16": "a funnel with no stages says so",
+        "set-17": "a Settings write the platform refuses says You don’t have permission to do that",
+        "set-18": "Sources: its description and tip, New source, and the platform’s paged list of Name in place, Code, Created and Delete",
+        "set-19": "with no sources, No sources yet shows with New source",
+        "set-20": "New source asks a name and a code written from it; Source created",
+        "set-21": "deleting a source asks first, and its applications keep their records without it; Source deleted",
+        "set-22": "a CRM Manager who is not an admin has Funnels, Sources and About only; a CRM User reads funnels and sources but can’t change them",
+        "set-23": "About shows this platform’s name, key, API base and app line, a paragraph, and the docs and Support links",
+        "set-24": "Team roles explains the four CRM roles, links Manage roles, and says who changes funnels, stages and sources",
+        "set-25": "every request asks for recruit’s own records, and the scope is confirmed before the visit’s first write",
+        "set-26": "a platform answering another app’s record, or unable to keep apps apart, shows the notice on every page, never an empty list",
+        "set-27": "a lost connection says Network error; an expired session starts sign-in again",
+        "set-28": "on the community platform a write opens the upgrade dialog with no error toast"
+      }
+    },
+    "page": {
+      "file": "e2e/journeys/page.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/landing-pages/[slug]"
+      ],
+      "checkpoints": {
+        "page-01": "Landing pages with its count and description lists each page's title, address, funnel and stage, submissions, update, published and actions, newest change first, paged by the platform",
+        "page-02": "the SDK spinner alone while the list loads",
+        "page-03": "a refused or failed list says Landing pages are unavailable with the platform's reason, else The platform did not return the pages.",
+        "page-04": "no pages: No landing pages yet, with Create your first page for an admin in Admin mode",
+        "page-05": "anyone but an admin in Admin mode: New landing page disabled with its reason, Published, Duplicate and Delete disabled",
+        "page-06": "Funnel · stage shows the funnel and stage, default · first stage, or prospect only",
+        "page-07": "each row's own count, — while loading, and a failed count says so",
+        "page-08": "a click on a row outside its switch and menu opens the editor",
+        "page-09": "Published on a page missing what publishing needs says Fix before publishing and saves nothing",
+        "page-10": "publishing and unpublishing confirm with the title; a refusal gives the reason, else Could not save",
+        "page-11": "the Published switch's tip reads Live or Draft",
+        "page-12": "Copy link copies the public link: Link copied",
+        "page-13": "Open public page is disabled for a draft and opens a live page in a new tab",
+        "page-14": "Duplicate makes a draft (copy) at the first free -copy address the platform reports",
+        "page-15": "Delete asks, says the link stops and prospects stay, and Page deleted confirms",
+        "page-16": "New landing page, ?new=1 and ⌘K open the New landing page dialog",
+        "page-17": "the address follows the title until typed, 60 at most, with the /p/…/<slug> hint",
+        "page-18": "an address the platform holds says That slug is already used by another page. and Create page stays disabled",
+        "page-19": "the dialog offers Program, Entry term, the default Funnel picked and its Starting stage",
+        "page-20": "Create page makes a draft with the standard questions and copy, confirms and opens the editor",
+        "page-21": "a refused page says Could not create the page with the reason",
+        "page-22": "the editor's header: title and address, Live / Draft, Copy link, Open, Save, four tabs and the preview",
+        "page-23": "the SDK spinner alone while the editor loads",
+        "page-24": "a gone page and a failed read each say so, with Back to landing pages",
+        "page-25": "every problem lists plainly above the tabs, drafts included",
+        "page-26": "a problem the platform would refuse holds Save, and on a live page a publishing problem too",
+        "page-27": "Save saves the page: Page saved; a refusal gives the reason, else Could not save",
+        "page-28": "Published in the editor checks first, then saves: Page is live or Page unpublished",
+        "page-29": "for anyone but an admin in Admin mode every field is read-only, Save and Published off",
+        "page-30": "Content: Title with its tip, Headline with its placeholder, Subheadline",
+        "page-31": "Highlights and Paragraphs one a line, checklist and paragraphs, line breaks kept through a save",
+        "page-32": "hero image https only, button label, thank-you title and message",
+        "page-33": "Event on sets Starts to 10:00 a week out in the chosen zone, the school's else the browser's, and says Times are in <zone>.",
+        "page-34": "Starts, Ends, Sign up by and Place set and saved, the year typed digit by digit, its sign-ups marked with the event",
+        "page-35": "bad event dates, a missing zone and a long place read as problems",
+        "page-36": "Event off and saved: no longer an event",
+        "page-37": "Form (n) explains where answers land and that an email and a name are required",
+        "page-38": "a question's label, type, where it is stored, placeholder, Required, Move up, Move down and Remove",
+        "page-39": "a new question's key follows its label",
+        "page-40": "a Dropdown gets Option 1, Option 2, edited comma-separated",
+        "page-41": "Add a question adds New question, keyed question, question_2…",
+        "page-42": "bad questions read as problems",
+        "page-43": "publishing needs a headline, a question, an Email and a Name or First name",
+        "page-44": "with the application switch off, Funnel and Starting stage are off",
+        "page-45": "a picked Funnel resets the stage and lists its open stages",
+        "page-46": "Default program with its tip, Default entry term with Any term",
+        "page-47": "a typed Source code is lowercased with dashes, and a bad one is a problem",
+        "page-48": "Tags: at most 20 of 1 to 64 characters, no repeats, each with its message",
+        "page-49": "Prospect stage offers Inquiry, Engaged and Applicant",
+        "page-50": "the counselor who owns submissions is searched on the platform, or Unassigned",
+        "page-51": "Share: the public link with Copy and the utm hint",
+        "page-52": "Share: the embed snippet",
+        "page-53": "Share: the count so far and a link to Prospects",
+        "page-54": "the branded preview follows each keystroke, beside the tabs on wide screens, below otherwise",
+        "page-55": "with Recruit set up the preview shows where the chat goes",
+        "page-56": "the preview's form sends nothing and shows the thank-you with Back to the form (preview)",
+        "page-57": "with ad tags set the preview loads none",
+        "page-58": "the community platform lists the sample's page and its sign-ups; a write opens the upgrade dialog",
+        "page-59": "a page the Chief of Staff drafted lists as a draft",
+        "page-60": "no From a brief part until Recruit is set up",
+        "page-61": "Draft the page reads Drafting…; Recruit's page saves as a draft with the dialog's funnel, stage, program and term, and the editor opens",
+        "page-62": "a brief naming an event drafts its start, end, place and deadline in the school's zone, a yearless date the next one",
+        "page-63": "a drafted address the platform holds takes -2, -3… until it is free",
+        "page-64": "an answer that is not a page, has no title, takes over a minute or is refused says why and saves nothing",
+        "page-65": "Draft is disabled without a brief or, for a course, a program; while drafting; and until the funnels load",
+        "page-66": "leaving the editor with unsaved changes asks first",
+        "page-67": "the Time zone picker sets the event's zone; a date edited keeps it, not the editor's own"
+      }
+    },
+    "pub": {
+      "file": "e2e/journeys/pub.journey.spec.ts",
+      "routes": ["/p/[tenantKey]/[slug]"],
+      "checkpoints": {
+        "pub-01": "a published page shows the band, headline, subheadline, hero, paragraphs, highlights, program and term, and the form, with no sign-in",
+        "pub-02": "on a phone the form comes last; on a large screen it sits on the right and stays in view",
+        "pub-03": "an unknown address, a draft or another app's form reads This page is not available",
+        "pub-04": {
+          "description": "a platform that fails or throttles reads This page can’t load right now, with no old copy",
+          "status": "pending"
+        },
+        "pub-05": "each question's label, red * when required, help and placeholder; dropdowns' first choice; full-width questions",
+        "pub-06": "the phone pad, the decimal pad and autofill",
+        "pub-07": "the button reads Sending… and stays disabled until the platform answers",
+        "pub-08": "a thank-you replaces the form: the page's title, else Thanks, and its message",
+        "pub-09": "missing or invalid answers under their questions and Please fix the highlighted fields.; typing clears one",
+        "pub-10": "neither a name nor an email: A name or an email address is required.",
+        "pub-11": "a page unpublished after it opened: This page is no longer accepting requests.",
+        "pub-12": "too many from one network: Too many requests from your network…",
+        "pub-13": "any other failure, and no connection, each say so",
+        "pub-14": "identical answers within ten minutes show the thank-you and file once",
+        "pub-15": "the honeypot gets a thank-you and stores nothing",
+        "pub-16": "the platform files the prospect, application, tags, note and email consent, reusing an email on file",
+        "pub-17": "utm tags and click ids, eight at most, click ids first",
+        "pub-18": "the texts sentence only on a form that asks for a phone or SMS consent",
+        "pub-19": "the footer: the institution's name, the admissions email and Powered by ibl.ai",
+        "pub-20": "a browser in Spanish, French or Chinese leaves the page in English",
+        "pub-21": "the Branding accent on the band and buttons, blue when unset or invalid, and the platform's name as fallback",
+        "pub-22": "the link preview's headline, subheadline and hero, and the tab's title · institution",
+        "pub-23": "an unavailable page's tab reads Page not available, noindex",
+        "pub-24": "an event's date and time in its own zone, the place below",
+        "pub-25": "past the deadline, else the start, Sign-ups for this event have closed. replaces the form",
+        "pub-26": "an end not after the start shows only the start",
+        "pub-27": "with Recruit set up, the chat Ask a question under the copy, beside the form, loading lazily",
+        "pub-28": "without Recruit, no chat",
+        "pub-29": "once allowed, the tags report the page view and the footer names a Google tag, a Meta Pixel or both",
+        "pub-30": "a sign-up filed as new reports one lead, with the Ads conversion; identical answers report nothing; no answer reaches a tag",
+        "pub-31": "with a staff session on the site, no tag loads, even after Allow",
+        "pub-32": "a tag that fails leaves the page and the form working",
+        "pub-33": "the embed snippet shows the page inside a school's site",
+        "pub-35": "the community platform shows the sample's pages, whose forms send nothing and say so"
+      }
+    },
+    "tst": {
+      "file": "e2e/journeys/tst.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/landing-pages/[slug]",
+        "/p/[tenantKey]/[slug]",
+        "/chat/[tenantKey]"
+      ],
+      "checkpoints": {
+        "tst-01": "with Recruit set up, A taster course labels the field Program and its hint follows whether a program is typed",
+        "tst-02": "Draft the course saves Recruit's 2 to 6 lessons, title, headline, subheadline and button at <program>-taster-course and opens the editor",
+        "tst-03": "fewer than two usable lessons: Recruit could not draft this page… too few lessons, and nothing saved",
+        "tst-04": "Add lessons under Lessons, with its hint, adds two empty lessons",
+        "tst-05": "a lesson's title, text, question, Move up, Move down and Remove lesson; the last one removed takes the course",
+        "tst-06": "Add lesson while there are fewer than six",
+        "tst-07": "course problems name the lesson",
+        "tst-08": "numbered lessons, the first open, paragraphs and Think about it:, the form beside them",
+        "tst-09": "on a 390-pixel phone the lessons, the chat and the form share one edge; nothing scrolls sideways",
+        "tst-10": "Recruit on the course answers about a lesson from that lesson's own text",
+        "tst-11": "a sign-up through the course opens an application that remembers the course"
+      }
+    },
+    "rec": {
+      "file": "e2e/journeys/rec.journey.spec.ts",
+      "routes": [
+        "/api/mcp/[tenantKey]/recruit",
+        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/needs-you",
+        "/p/[tenantKey]/[slug]"
+      ],
+      "checkpoints": {
+        "rec-01": "list_events: up to 20 open, published events, soonest first, with the time in each event's zone, place, deadline and program",
+        "rec-02": "events that can't be read tell Recruit to offer a counselor instead",
+        "rec-03": "book_visit files as the page's form would, logs the visit, sets email consent and drafts a confirmation; nothing is emailed",
+        "rec-04": "a closed, unpublished or non-event page is not open for sign-up, and nothing is filed",
+        "rec-05": "the same email for the same event, in chat or after the form, answers booked and files nothing twice",
+        "rec-06": "save_inquiry notes Inquiry in chat on the record, found or new, for the program's counselor, with email consent Yes",
+        "rec-07": "asking not to be contacted opts out at once, texts too; a found student's CRM-app copy is marked Do not contact",
+        "rec-08": "request_counselor puts Talk to <name> under Needs you, linked to the conversation, for the routed counselor",
+        "rec-09": "a person with an open handoff gets no second one",
+        "rec-10": "a prospect on file keeps every detail; the chat links the conversation, adds notes, and can only lessen contact",
+        "rec-11": "no tool returns a person's data",
+        "rec-13": "a write the platform refuses tells Recruit it did not go through, to offer a counselor, with no platform words",
+        "rec-14": "malformed names, emails, phones and long text are refused with Invalid arguments: …, and nothing is filed",
+        "rec-15": "without a working key the endpoint answers 401 and runs nothing",
+        "rec-16": "with its tools not connected Recruit's prompt only answers, pointing to the form and the admissions office",
+        "rec-17": "an admin in Admin mode has the Recruit row and page; a member or User mode gets no row and Home",
+        "rec-18": "while the page loads the SDK spinner shows alone",
+        "rec-19": "until set up, Set up Recruit explains it and asks the Name of the school, filled from Branding",
+        "rec-20": "Set up Recruit reads Setting up…, mints the CRM User key, makes and wires the agent, saves its ids, shows the tabs and the log",
+        "rec-21": "a platform that doesn't limit keys by role stops setup with its reason and no agent made",
+        "rec-23": "with the endpoint out of reach Recruit is made without tools and the header reads Answers questions only…",
+        "rec-24": "with its tools connected the header reads Answers questions, signs visitors up and hands over to a counselor.",
+        "rec-25": "Recruit is anonymous-ready, hidden from Explore, safe, with no VM, memory or sub-agents, its guardrail, greeting, starters and only its own tools",
+        "rec-26": "the nine tabs, scrolling sideways on a phone",
+        "rec-27": "Sources is the SDK's documents tab, 50 MB a file at most",
+        "rec-28": "saving the voice runs setup again with it and says Saved or what failed, above the SDK's agent settings",
+        "rec-29": "AI notice, Guardrails without flagged prompts, Model and Spend are the SDK's tabs",
+        "rec-30": "the SDK tabs' buttons need the admin's grants on Recruit, and a failed grant read says so",
+        "rec-31": "Website's Chat page links to recruit's /chat/<platform>",
+        "rec-32": "an invalid site line reads as invalid and holds Save; Save stores the list",
+        "rec-33": "Website shows the launcher's line to paste before </body>",
+        "rec-34": "Handoffs go to, By program rows, Add a program and Save; a removed or renamed program is gone",
+        "rec-35": "Channels: Website Connected, Email through its connector or Not connected, Text and Phone not yet",
+        "rec-36": "a failed save shows the platform's message, else That didn’t save",
+        "rec-37": "Run setup again warns it rotates the key and puts back the prompt and tools, then re-syncs Recruit",
+        "rec-38": "on the community platform the page explains why there is no Recruit and setting it up opens the upgrade path"
+      }
+    },
+    "conv": {
+      "file": "e2e/journeys/conv.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/conversations",
+        "/platform/[tenantKey]/conversations/[sessionId]",
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/prospects/[id]"
+      ],
+      "checkpoints": {
+        "conv-01": "for an admin in Admin mode with Recruit set up, Conversations shows the platform's list of Recruit's chats",
+        "conv-02": "with Recruit not set up, Conversations says Recruit is not set up yet / An admin sets it up under Recruit.",
+        "conv-03": "for a member, or with Admin mode off, the Conversations row is gone and its address opens Home",
+        "conv-04": "on the community platform Conversations opens over the sample's chats",
+        "conv-05": "Open conversation on a handoff shows the whole conversation: both sides' turns, From: <sources>, Did: <actions> and the start time in English, without the context Recruit was given",
+        "conv-06": "a prospect who chatted has a Conversations tab listing Conversation 1… links",
+        "conv-07": "a transcript that cannot be read says This conversation could not be loaded, with Back to conversations",
+        "conv-08": "for a member, Back to conversations opens Home",
+        "conv-09": "on the community platform a transcript link opens the sample's conversation, never the platform's real chats"
+      }
+    },
+    "score": {
+      "file": "e2e/journeys/score.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/scoreboard", "/platform/[tenantKey]"],
+      "checkpoints": {
+        "score-01": "for an admin in Admin mode the Scoreboard shows eight tiles and Where students are talking",
+        "score-02": "Median model response time shows Recruit's calls of the last 30 days in seconds, with Last 30 days · Per call to the model; one answer takes several. · N last year",
+        "score-03": "Conversations shows Recruit's total, and Outside office hours counts, of the latest 100, those outside 9 to 5 on weekdays in the school's time zone",
+        "score-04": "recorded stage changes give Applications completed, Deposits and Withdrawn after a deposit with last year's numbers and where the count comes from",
+        "score-05": "event sign-ups give Visits and events booked for the last 30 days, with last year's",
+        "score-06": "on any platform Aid forms finished reads Not recorded",
+        "score-07": "with no Recruit or no matching stage a tile reads Not recorded; a read that fails shows the platform's message instead",
+        "score-08": "each channel's Proposed and Kept and the top eight places looked in the last 90 days, From the latest 100. when partial, else No students found in the last 90 days.",
+        "score-09": "for a member or with Admin mode off the Scoreboard row is gone and its address opens Home; on the community platform it opens over the sample"
+      }
+    },
+    "brand": {
+      "file": "e2e/journeys/brand.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/settings", "/p/[tenantKey]/[slug]"],
+      "checkpoints": {
+        "brand-01": "Landing-page branding: Institution name with the platform's name as placeholder, Logo URL, Accent color picker and hex, Admissions contact email, and a preview of the band and button that follows typing",
+        "brand-02": "a non-hex accent, a logo not on https and a bad email each say so under the field and save nothing; otherwise Branding saved",
+        "brand-03": "emptied fields are unset, and pages fall back to the platform's name, logo and support email, and to blue",
+        "brand-04": "Ad measurement: Google tag ID, Google Ads conversion label and Meta Pixel ID with their hints, under what the tags do",
+        "brand-05": "a value that is not an id reads That does not look like a valid ID. and disables Save tags",
+        "brand-06": "Tags saved; an emptied field unsets the tag and the page's policy drops its host; a refused write reads That didn’t save and keeps what was typed",
+        "brand-07": "an Ads label without an AW- tag reports no conversion",
+        "brand-08": "Settings reads The Chief of Staff, funnels, sources and branding of this platform",
+        "brand-09": "no tag loads until Allow in the quiet line at the foot; the choice is kept on the device; No thanks loads nothing"
+      }
+    },
+    "smp": {
+      "file": "e2e/journeys/smp.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/schools/[id]",
+        "/platform/[tenantKey]/applications",
+        "/platform/[tenantKey]/applications/[id]",
+        "/platform/[tenantKey]/activities",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/landing-pages",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/conversations",
+        "/platform/[tenantKey]/scoreboard",
+        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/settings"
+      ],
+      "checkpoints": {
+        "smp-01": "anyone on /platform/main reads, under the top bar, that the data is a sample, with Create Your Platform",
+        "smp-02": "Create Your Platform opens the upgrade dialog",
+        "smp-03": "Prospects, Schools, Applications, Activities, Tags and Pages list the sample's records, searched, filtered, ordered and paged in the browser",
+        "smp-04": "a sample record opens its page",
+        "smp-05": "a record the sample does not have is not found, as the platform would answer",
+        "smp-06": "Funnel's tiles and charts come from the sample",
+        "smp-07": "⌘K's matches come from the sample",
+        "smp-08": "saving anything reaches nothing and opens the upgrade dialog, with no error toast",
+        "smp-09": "anyone on main is in Admin mode, with the admin rows and the User / Admin switch",
+        "smp-10": "Settings, Conversations, Scoreboard and Recruit open over the sample, and a write opens the upgrade dialog",
+        "smp-11": "Home and the Chief of Staff panel show Meet your Chief of Staff with Create Your Platform and no agent",
+        "smp-12": "New conversation opens the upgrade dialog",
+        "smp-13": "back the same day, the same records show, dated from today; the visitor owns a quarter, three synthetic counselors the rest",
+        "smp-14": "Needs you's count comes from the sample",
+        "smp-15": "what reads recruit's settings reads the sample's, never main's real ones",
+        "smp-16": "on main no first-run redirect happens"
+      }
+    },
+    "house": {
+      "file": "e2e/journeys/house.journey.spec.ts",
+      "routes": [
+        "/",
+        "/sso-login-complete",
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/onboarding[/agentId]",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/tags"
+      ],
+      "checkpoints": {
+        "house-01": "an admin who has not finished setup, off main, is sent once a session to the setup flow, inside the shell",
+        "house-02": "on a platform with a readable key the flow skips the name: the sector, Invite your team, then You’re All Set; Complete goes Home, and Home stays Home",
+        "house-03": "on a named platform whose sector is set only the team step and the finish remain: Step 1 of 2, no Back",
+        "house-04": "an admin who finished setup comes back to Home and stays there",
+        "house-05": "an admin in User mode who has not finished setup is still sent to it",
+        "house-06": "a member with an unanswered form is sent to it on every visit until they answer; then You’re All Set, and Continue goes Home",
+        "house-07": "a member with nothing configured opens onboarding to Nothing to set up yet, and Continue goes Home",
+        "house-08": "an admin opening the member flow or an agent link sees the member flow, and their answers are not submitted",
+        "house-09": "a member who completes an agent link meets that agent on the last step, and Continue goes Home",
+        "house-10": "Back on the last step of either flow returns the step before it",
+        "house-11": "when the first-run check fails the page says so with Try again, and never lets them past",
+        "house-12": "on a platform they don't belong to a signed-in user sees its logo and name (its key until the name loads) and You’re not a member of {name} yet…, with no shell",
+        "house-13": "Join {name} opens the sign-in app's join page for that platform, which returns to this address",
+        "house-14": "Create Your Own Platform opens ibl.ai's free sign-up with their email, returning through the sign-in app to recruit",
+        "house-15": "Back to My Platform opens their own platform's Home",
+        "house-16": "a platform with no logo is previewed without one",
+        "house-17": "a signed-out user opening a platform they don't belong to signs in first, with no anonymous preview",
+        "house-18": "a user holding only the community platform signs in to /platform/main in the shell, with the admin footer rows",
+        "house-19": "on a trial every footer row, Notifications included, opens the upgrade dialog, and Esc closes it",
+        "house-20": "Upgrade for free opens ibl.ai's free checkout with their email; success and cancel both return through the sign-in app to recruit",
+        "house-21": "a cancelled checkout comes back the same way, still on their old platform",
+        "house-22": "a trial user's credit badge on a desktop shows their credits, and its panel names the plan Trial with Upgrade",
+        "house-23": "Upgrade opens the plan picker with the community platform's plans, whose checkouts return through the sign-in app to recruit",
+        "house-24": "a 402 with a pricing table opens the upgrade dialog"
+      }
+    },
+    "home": {
+      "file": "e2e/journeys/home.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/dashboard",
+        "/platform/[tenantKey]/tags"
+      ],
+      "checkpoints": {
+        "home-01": "a member on a platform with a Chief of Staff opens Home titled Chief of Staff, greeted Good to see you, <first name> — …, and the conversation fills it",
+        "home-02": "while the settings load, Home shows the SDK spinner alone",
+        "home-03": "New conversation in the header starts a fresh thread",
+        "home-04": "a link naming an earlier session opens Home on that thread",
+        "home-05": "Funnel opens the Funnel dashboard",
+        "home-06": "on a wide screen Today hides or shows the brief, and the choice is remembered in this browser",
+        "home-07": "the brief shows Open applications, Due today with N overdue, Prospects and Live landing pages, each linking to its list",
+        "home-08": "for the default funnel the brief shows each open stage's bar and count, with Full dashboard",
+        "home-09": "Up next lists four activities with All activities, and New prospects the four newest with Add",
+        "home-10": "with no prospects the brief reads No prospects yet — publish a landing page or add one.",
+        "home-11": "a part of the brief whose read fails shows the platform's message, never zeros",
+        "home-12": "with no Chief of Staff, a member who is not an admin reads A platform admin has not set up the Chief of Staff yet. Ask them to open Settings → Chief of Staff.",
+        "home-13": "with no Chief of Staff, an admin's card says whether the platform reaches the tool endpoint over https, with Institution name (how the agent refers to you), Set up the Chief of Staff and Settings",
+        "home-14": "Set up the Chief of Staff, when it succeeds, says Chief of Staff is ready, logs each step, and the conversation replaces the card",
+        "home-15": "a failed setup shows the platform's message, else Setup failed, with the step that failed",
+        "home-16": "when the setup status cannot be read the error shows and Set up stays disabled",
+        "home-17": "when the tool endpoint can't be reached over https the card warns, in plain words, that the Chief of Staff would get no tools",
+        "home-18": "the community platform has no Chief of Staff: Create Your Platform opens the upgrade dialog, and the brief shows the sample's numbers",
+        "home-19": "away from Home, Chief of Staff in the top bar opens the panel beside the page and hides it again, open or closed remembered",
+        "home-20": "the panel's New conversation starts a fresh thread without leaving the page",
+        "home-21": "Close closes the panel; on a phone the panel covers the page from the right",
+        "home-22": "on Home the top bar's Chief of Staff button and the side panel are absent",
+        "home-23": "with no Chief of Staff, or on the community platform, the panel shows the short setup card",
+        "home-24": "New conversation in the sidebar opens Home on a fresh thread; on the community platform it opens the upgrade dialog",
+        "home-25": "a member the platform doesn't let chat with the Chief of Staff reads You can’t use the Chief of Staff on this platform and is never signed out for it",
+        "home-26": "the message box stays disabled until the agent's permissions load"
+      }
+    },
+    "cos": {
+      "file": "e2e/journeys/cos.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/needs-you",
+        "/api/mcp/[tenantKey]"
+      ],
+      "checkpoints": {
+        "cos-01": "daily_brief answers open applications by stage, due today and overdue, inquiries in the last seven days, stale applications and deadlines in the next fourteen days",
+        "cos-02": "the Chief of Staff offers its eight suggested prompts, Who should we write to today? and Find students on Reddit who are planning to study nursing. among them",
+        "cos-03": "before it answers about people or numbers it can look up prospects, applications, tasks, schools, tags, the team and pages",
+        "cos-04": "add a prospect with an email already on file is refused, naming who has it",
+        "cos-05": "a change to Do not contact, email consent or SMS consent is refused: a person sets them",
+        "cos-06": "a change to where someone was found, or to their conversations, is refused: a person sets them",
+        "cos-07": "it opens, moves, enrolls, withdraws with a reason and edits applications",
+        "cos-08": "it logs an activity on a prospect or an application, completes tasks and tags records",
+        "cos-09": "create a landing page drafts an unpublished page with an existing source at a free address, gives its link and editor link, and it waits under Pages to approve",
+        "cos-10": "a request to delete or merge finds no tool for it, and the agent is told to point to the record page",
+        "cos-11": "it sends nothing: what it drafts waits under Needs you, and no tool can close it",
+        "cos-12": "a tool the platform refuses tells the agent Platform request failed (<status>): …",
+        "cos-13": {
+          "description": "on a platform that cannot keep apps apart every tool fails with the scope message",
+          "status": "pending"
+        },
+        "cos-14": "The agent shows Status Set up · <date> or Not set up yet, the agent id, and the tool server MCP server #id → <address> or Not registered, dates in English",
+        "cos-15": "Tune in the Agentic OS opens the agent in the OS, and Open the conversation opens Home",
+        "cos-16": "the setup card reads Checking…, then whether the platform can reach the tool endpoint over https",
+        "cos-17": "with an Institution name, Set up the Chief of Staff makes the agent, registers the tool endpoint, puts a recruit-tools key in the platform's connection, wires the tools, adds the prompts and saves the ids: Chief of Staff created with the step log",
+        "cos-18": "Re-sync the agent puts back recruit's prompt over one edited in the OS, as its warning says, gives the agent a new key, and says Chief of Staff re-synced",
+        "cos-19": "where the platform limits keys by role the tools act with the CRM User role, otherwise as the admin who ran setup, and the tool table says which",
+        "cos-20": "when the tool endpoint is not reachable over https, setup makes the agent with no tools and the log says so",
+        "cos-21": "when setup failed after the agent was made, running it again reuses that agent",
+        "cos-22": "for a member who is not an admin, or when the status can't be read, Set up is disabled",
+        "cos-23": "Use an agent you already have instead saves an agent id with Agent saved. Run setup to give it the recruitment tools.; a malformed one reads That does not look like an agent id…",
+        "cos-24": "What the agent can do lists every tool with its first sentence and whether it reads or writes",
+        "cos-25": "on the community platform no Chief of Staff can be set up, and the tool endpoint refuses its calls",
+        "cos-26": "listed with the key, the endpoint's tools are the Chief of Staff's 28, reads and writes as FR-153 has them",
+        "cos-27": "no key answers 401, more than ten messages 400, a GET 405, a DELETE 204 and a notification 202",
+        "cos-28": "each call reads the platform's settings and records with the key it presents and keeps nothing after it answers"
+      }
+    },
+    "need": {
+      "file": "e2e/journeys/need.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/landing-pages/[slug]",
+        "/api/mcp/[tenantKey]/recruit"
+      ],
+      "checkpoints": {
+        "need-01": "Needs you, with its count in the sidebar, lists Students found, Handed to a person, Messages to send and Pages to approve, each with · N",
+        "need-02": "while the page loads the SDK spinner shows alone",
+        "need-03": "a list that fails to load shows the platform's message in its place, the others theirs",
+        "need-04": "a pages list that fails to load shows the platform's message in its place",
+        "need-05": "with nothing waiting it reads Nothing needs you / Students found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
+        "need-06": {
+          "description": "a counselor sees their own and unassigned items and every shortlist; an admin in Admin mode sees everyone's",
+          "status": "pending"
+        },
+        "need-07": "in Admin mode unpublished pages show with Review, which opens the editor",
+        "need-08": "a minute on, the lists and the sidebar's count are asked again; a list pages through the platform past its first page",
+        "need-09": "a handoff shows its title linked to the prospect, the reason and summary, the counselor or No counselor yet, Open conversation when there was a chat, and Done",
+        "need-10": "Done takes a handoff off the list; a failure reads That didn’t save",
+        "need-11": "when Recruit hands a visitor over, Talk to <name> carries the reason, the summary and Handed over by Recruit (AI), and goes to the program's counselor, else the prospect's, else the platform's Handoffs go to, else nobody",
+        "need-12": "while a handoff is open, Recruit handing the same person over again makes no second one",
+        "need-13": "a drafted message shows its title, its text and its counselor, with Review",
+        "need-14": "a shortlist shows what was asked, <where> · N people · <when> and Review",
+        "need-15": "for an admin in Admin mode with a mail connector and an email waiting, Approve and send all shows",
+        "need-16": "on the community platform Needs you answers from the sample: Nothing needs you"
+      }
+    },
+    "out": {
+      "file": "e2e/journeys/out.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/api/mcp/[tenantKey]",
+        "/api/mcp/[tenantKey]/recruit"
+      ],
+      "checkpoints": {
+        "out-01": "a daily run lists who is due, queues one short message each under Messages to send, and sends nothing",
+        "out-02": "someone who signed up for an event still to come, through a page, is listed for a confirmation",
+        "out-03": "within three days of an event whose confirmation was sent, a reminder is drafted",
+        "out-04": {
+          "description": "when a step of an open application's stage comes due, that step is drafted once",
+          "status": "pending"
+        },
+        "out-05": {
+          "description": "a course step offers a published taster course in the prospect's program, not the one they came through, else it is skipped",
+          "status": "pending"
+        },
+        "out-06": {
+          "description": "an event step offers the soonest published event still open for sign-up, for their program or for all, that they have not joined",
+          "status": "pending"
+        },
+        "out-07": {
+          "description": "a step more than 30 days past due when outreach is first switched on is not drafted",
+          "status": "pending"
+        },
+        "out-08": "no nudge is drafted for someone with an open handoff",
+        "out-09": "a draft waiting, or a message sent in the last seven days, holds the next nudge back; a discarded draft does not count",
+        "out-10": "once the agents' drafts in 24 hours reach the daily allowance nothing more is queued and the agent is told to try tomorrow; a list reports the rest as left over",
+        "out-11": "people who may not be written to are left out of the list and counted",
+        "out-12": "a course link is recruit's own page, tagged with where the person was found and who it is for, offered only at an https address",
+        "out-13": "asked Who should we write to today?, the Chief of Staff follows the same steps",
+        "out-14": "drafts are refused with why: opted out, no address, no consent for the channel, a draft waiting, written to this week, past the allowance, found on a social channel, the direct-message rule, or retired by a merge",
+        "out-15": "a draft linking anywhere but recruit's pages or the school's sites, bare domains included, is refused: Leave it out: a person can add it when they review the draft.",
+        "out-16": "for an event page, confirmations or reminders are drafted for everyone signed up in the standard words, the uncontactable skipped and counted, and those past the allowance left for another request",
+        "out-17": "Review shows To, Subject and Message, and for someone found the line recruit adds",
+        "out-18": "the dialog's description says which applies: can't be sent and why, not known, sent from the school's own account, Approve and send through <connector>, or sent by hand",
+        "out-19": "Open in mail app and Open in messages open the person's own app with the message filled in",
+        "out-20": "Mark sent records it as sent by them and takes it off the list: Marked sent",
+        "out-21": "Discard keeps the draft as a done note Not sent: … that is never drafted again; for a found student it gives up the one message",
+        "out-22": "Copy copies the whole text, the added line included: Copied",
+        "out-23": "when consent changed since the draft, Open, Mark sent and Approve and send are disabled with the reason",
+        "out-24": "a direct message reads To @handle on <channel>, Open profile opens the profile, N of 900 characters counts it (red when over), and Mark sent is disabled while over",
+        "out-25": {
+          "description": "Approve and send, for an admin in Admin mode with a mail connector, sends the email unchanged through the school's mail, says Sent through <connector> and takes it off the list",
+          "status": "pending"
+        },
+        "out-26": "a last-moment problem (opted out, address changed, someone already sending, no longer waiting, too long, an empty subject) reads It was not sent. <why>",
+        "out-27": {
+          "description": "when the sending agent says no, It was not sent. <its reason> shows, and the person can retry or send it by hand",
+          "status": "pending"
+        },
+        "out-28": "with no clear answer the dialog says it is not known whether it went out; Approve and send is hidden and Discard disabled",
+        "out-29": "a member who is not an admin in Admin mode is not offered Approve and send; they open it in their own mail",
+        "out-30": "a second approval of one draft within three minutes reads Someone is already sending this.",
+        "out-31": "Approve and send all lists every email that would go (name, address, subject; expand for the whole text) and why each other one won't",
+        "out-32": {
+          "description": "Send N messages sends them one at a time (<done> of <total>) and ends with <sent> sent · <failed> not sent · <unknown> not known and each failure's reason",
+          "status": "pending"
+        },
+        "out-33": {
+          "description": "once a batch is under way, closing the dialog sends nothing after the message in flight",
+          "status": "pending"
+        },
+        "out-34": "when a person can't be read the batch says Could not read the messages: …; with nothing to send, Send is disabled",
+        "out-35": "with Do not contact on, agents don't draft, review refuses and sending refuses",
+        "out-36": "Do not contact's hint reads Set by a person only. Agents cannot change it.",
+        "out-37": "when a visitor tells Recruit not to contact them, email and texts stop at once",
+        "out-39": "outside the school's quiet hours Approve and send, one or all, sends nothing and says when sending opens; Open in mail app and Mark sent show the same warning",
+        "out-40": "without consent to email a prospect is left out and counted, and review and send refuse with No consent to email; a page sign-up gave consent, and no agent sets it"
+      }
+    },
+    "sched": {
+      "file": "e2e/journeys/sched.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/settings", "/platform/[tenantKey]/needs-you"],
+      "checkpoints": {
+        "sched-01": "with no Chief of Staff, Schedule says Set up the Chief of Staff first.",
+        "sched-02": "Schedule daily outreach makes a daily run at 8:00 in the school's time zone: Daily outreach scheduled, or That could not be scheduled",
+        "sched-03": "a scheduled run reads Scheduled: every day at <time> with the note that the platform's list shows its clock in UTC and the hour moves with daylight saving",
+        "sched-04": "Schedule shows the platform's own task list for the Chief of Staff, with Schedule Task and each task's run logs",
+        "sched-05": "Drafts a day saves a whole number from 1 to 500 with Saved, under its hint",
+        "sched-06": "a CRM Manager who is not an admin is offered no Schedule tab; `?tab=schedule` opens Funnels",
+        "sched-07": "with a basis, Program, Area, an optional Class year, How often, Channels (all four by default) and an optional Where to look save a search: <program> · <area> · <year> is listed with its schedule, and Search saved",
+        "sched-08": "with no basis, No search runs until an admin writes, under Connectors, why the school may contact people it finds. shows and the form is disabled",
+        "sched-09": "Run now says It starts within a minute; who it finds waits under Needs you.",
+        "sched-10": "Delete on a saved search takes it away with Search deleted, or says That didn’t work",
+        "sched-11": "at a saved search's time the platform runs the Chief of Staff with it: it looks on each chosen channel (50 results at most a call), keeps the matches, proposes one shortlist and reports per channel",
+        "sched-12": "across a daylight-saving change saved searches and daily outreach move an hour, as the schedule says",
+        "sched-13": "with no time zone set, Approve and send, one or all, and Schedule daily outreach send and schedule nothing: Set the school’s time zone in Settings → Schedule first."
+      }
+    },
+    "conn": {
+      "file": "e2e/journeys/conn.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/settings", "/platform/[tenantKey]/needs-you"],
+      "checkpoints": {
+        "conn-01": "with no Chief of Staff, Connectors says Set up the Chief of Staff first.",
+        "conn-02": "Mail for approved messages lists the platform's connectors, not recruit's tools, under Mail connector, with None: messages are sent by hand",
+        "conn-03": "a mail connector chosen and saved goes to a separate sending agent only admins reach, holding it and nothing else, and comes off the Chief of Staff: Saved",
+        "conn-04": "None chosen and saved takes the connector off the sending agent, and Approve and send disappears",
+        "conn-05": "recruit's own tools chosen as the mail connector are refused: Choose the school’s mail connector, not recruit’s own tools.",
+        "conn-06": "a saved Postal address is added at the foot of every email to someone found",
+        "conn-07": "Why the school may contact people it finds saves 10 to 300 characters with Saved; emptied, it turns finding off",
+        "conn-08": "Copy beside Connector address (Apify, limited to the seven scrapers) says Copied; the hint says X needs a paid Apify plan",
+        "conn-09": "an Apify connector on the Chief of Staff that isn't limited to the scrapers is warned of: it can run anything else",
+        "conn-10": "a limited connector whose key is stored for one person offers Share the key, which says The Chief of Staff can use the key now.",
+        "conn-11": "when the connector's status can't be read, the card shows the platform's message instead of no warning",
+        "conn-12": "below the cards, Connectors give the Chief of Staff tools… and the platform's own connector list, with Add Connector, for the Chief of Staff",
+        "conn-13": "a CRM Manager who is not an admin is offered no Connectors tab, the postal address with it; `?tab=connectors` opens Funnels"
+      }
+    },
+    "find": {
+      "file": "e2e/journeys/find.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/api/mcp/[tenantKey]",
+        "/api/mcp/[tenantKey]/recruit"
+      ],
+      "checkpoints": {
+        "find-01": "with no basis written finding is off: Connectors says so, saved searches are disabled, and the tools refuse Nothing saved. An admin must first write…",
+        "find-02": "asked by a member, a Chief of Staff with the limited Apify connector first confirms the program, place, class year and where to look, reads public posts (50 at most a call) and proposes a shortlist under Needs you",
+        "find-03": "with no such connector the Chief of Staff says so",
+        "find-04": "from search results the agent keeps only people who say in their own words that they want the program and the area, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic",
+        "find-05": "a shortlist holds 1 to 50 people, five wait at once at most, 200 are proposed a day at most, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links are refused and counted",
+        "find-06": "someone passed over in the last 90 days, already waiting, or listed twice is left out and counted",
+        "find-07": "a handle already on file shows Already on file, a link, in review and can't be ticked",
+        "find-08": "Review shows the criteria, the hint, where the agent looked, Why the school may write, and for each person their name, @handle on <channel>, their words, Open post, why they match, their bio and program · place · Class of",
+        "find-09": "someone on file with the same name shows Possible match: <name>, linked to them",
+        "find-10": "Add selected (N) makes each kept person an Inquiry with no email or phone, tagged Found on <channel> and copied into the CRM app; only the others' handles are kept, and the shortlist closes with N prospects added, N already on file",
+        "find-11": "Discard all closes the shortlist, keeps only the handles, and says Shortlist discarded",
+        "find-12": "a ticked handle that came on file since is counted already on file, and still tagged and copied",
+        "find-13": "a failure part way says Added N before <name> could not be added: … or …could not be copied to the CRM app: …. Press Add selected again to finish., and the shortlist stays open",
+        "find-14": "when closing fails, The shortlist could not be cleared, so it stays open: … shows",
+        "find-15": {
+          "description": "a shortlist nobody reviewed in 14 days is emptied when the agent next lists outreach or proposes; only its counts stay",
+          "status": "pending"
+        },
+        "find-16": {
+          "description": "passed-over handles are removed 90 days after the proposal",
+          "status": "pending"
+        },
+        "find-17": "an email or a text to a student kept from a social channel is refused, drafted or sent, even after their record gains an address",
+        "find-18": "someone whose only contact is a social handle is refused by the prospect tools: they come in only through a shortlist",
+        "find-19": "a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged Found on <channel>, with the note Found on <channel> by Recruit: “<words>” <profile>",
+        "find-20": "Do not contact turned on for a kept student tags the CRM app's copy Do not contact",
+        "find-21": "Do not contact turned off in recruit leaves the copy's Do not contact",
+        "find-22": "when the CRM app's copy can't be updated, Saved here, but the CRM app’s copy wasn’t updated: … shows",
+        "find-23": "a student kept again whose copy carries Do not contact is marked Do not contact in recruit too, with a note",
+        "find-24": "a kept student who opts out in the chat has their copy marked Do not contact",
+        "find-25": "on a platform whose CRM can't keep apps apart, copying says This platform’s CRM doesn’t keep apps’ records apart, so recruit won’t write to the CRM app.",
+        "find-26": "with a basis, contacts at a published work address become Inquiries marked found (source, basis, when) with no phone; an email on file is skipped unchanged; only counts come back",
+        "find-27": "a bad source, no basis or more than 50 people refuse Nothing added. …",
+        "find-28": "outreach gives such a contact one introduction email ending with who is writing, where the address was found, how to stop and the school's postal address",
+        "find-29": "outreach drafts one first message on the channel a kept student was found on, under 900 characters with the line at its foot, for a person to send by hand; nobody found on YouTube is written to, and there is never a second"
+      }
+    },
+    "enr": {
+      "file": "e2e/journeys/enr.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/prospects/[id]", "/api/mcp/[tenantKey]"],
+      "checkpoints": {
+        "enr-01": "a found prospect's record shows Found: the channel's @handle opening the profile, What they said with Open post, What was asked for, Where the agent looked, Why the school may write and when",
+        "enr-02": {
+          "description": "Enrich from <channel> shows Reading their <channel> profile… while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; Profile saved confirms",
+          "status": "pending"
+        },
+        "enr-03": "a new read replaces the last one, and fills program, city, state and class year only where they are empty",
+        "enr-04": "a read puts Read their public <channel> profile — Saved from their profile: … on the timeline, and Profile read <when> shows",
+        "enr-05": "for a student who opted out Enrich is disabled, with They asked not to be contacted, so nothing more is gathered about them.",
+        "enr-06": "with no basis, a record retired by a merge, or someone not found on a social channel, Enrich says Not enriched: <why>",
+        "enr-07": {
+          "description": "a private or missing profile, or a failed read, says Not enriched: <the agent’s one sentence>",
+          "status": "pending"
+        },
+        "enr-08": "with no Chief of Staff, Enrich says Not enriched: Set the Chief of Staff up first.",
+        "enr-09": "a read that takes over a minute says Still reading after a minute: reload the page shortly to see whether it was saved.",
+        "enr-10": "for a member the platform does not let chat with the Chief of Staff, Enrich shows the platform's refusal",
+        "enr-11": "a contact found at a published address shows Found's source, basis and when only, with no Enrich"
+      }
+    },
+    "mob": {
+      "file": "e2e/journeys/mob.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/platform/[tenantKey]/tags",
+        "/platform/[tenantKey]/onboarding[/agentId]"
+      ],
+      "checkpoints": {
+        "mob-01": "on a phone the menu button opens the sidebar as a sheet, which closes once a page is picked",
+        "mob-02": "on a phone the User / Admin switch and the credit badge are reachable from the profile menu",
+        "mob-03": "narrower than 640 pixels the Chief of Staff toggle is an icon with an accessible name",
+        "mob-04": "on a phone the Chief of Staff panel covers the page from the right at full height inside the safe area; from 768 pixels it sits beside the page",
+        "mob-05": "on a notched phone the shell fills the safe area exactly: nothing under the status bar, nothing cut at the bottom",
+        "mob-06": "on a phone the breadcrumbs truncate while the bell and the profile menu stay",
+        "mob-07": "on a phone Search… in the sheet opens the palette",
+        "mob-08": "on a phone on the community platform the sample notice wraps under the top bar",
+        "mob-09": "on a phone another platform's preview and the onboarding are the SDK's full-height onboarding canvas, and the sector grid fits 390 × 844"
+      }
+    }
+  }
+}

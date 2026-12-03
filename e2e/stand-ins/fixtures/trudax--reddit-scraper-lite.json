@@ -1,0 +1,71 @@
+{
+  "items": [
+    {
+      "id": "t3_ex0001",
+      "parsedId": "ex0001",
+      "url": "https://www.reddit.com/r/chicago/comments/ex0001/nursing_programs_for_fall_2027/",
+      "username": "example_jordan",
+      "title": "Nursing programs for fall 2027?",
+      "body": "I'm a senior at a high school on the north side and I want to study nursing in Chicago. Which BSN programs have good clinical placements?",
+      "communityName": "r/chicago",
+      "parsedCommunityName": "chicago",
+      "numberOfComments": 12,
+      "upVotes": 25,
+      "createdAt": "2026-11-15T21:40:00.000Z",
+      "dataType": "post"
+    },
+    {
+      "id": "t1_ex0003",
+      "parsedId": "ex0003",
+      "url": "https://www.reddit.com/r/chicago/comments/ex0001/nursing_programs_for_fall_2027/ex0003/",
+      "parentId": "t3_ex0001",
+      "username": "example_priya",
+      "body": "Same boat! Class of 2027 here and I want to do nursing in Chicago too, probably a BSN.",
+      "communityName": "r/chicago",
+      "createdAt": "2026-11-16T02:11:00.000Z",
+      "dataType": "comment"
+    },
+    {
+      "id": "t3_ex0002",
+      "parsedId": "ex0002",
+      "url": "https://www.reddit.com/r/chicago/comments/ex0002/advice_for_my_son/",
+      "username": "example_dad42",
+      "title": "Advice for my son",
+      "body": "My son wants to study nursing in Chicago next year. What should he look for in a program?",
+      "communityName": "r/chicago",
+      "parsedCommunityName": "chicago",
+      "numberOfComments": 4,
+      "upVotes": 8,
+      "createdAt": "2026-11-14T16:05:00.000Z",
+      "dataType": "post"
+    }
+  ],
+  "profiles": {
+    "example_jordan": [
+      {
+        "id": "t2_ex0001",
+        "url": "https://www.reddit.com/user/example_jordan/",
+        "username": "example_jordan",
+        "description": "HS senior in Chicago. Future nurse.",
+        "postKarma": 120,
+        "commentKarma": 340,
+        "createdAt": "2024-05-01T00:00:00.000Z",
+        "dataType": "user"
+      },
+      {
+        "id": "t3_ex0001",
+        "parsedId": "ex0001",
+        "url": "https://www.reddit.com/r/chicago/comments/ex0001/nursing_programs_for_fall_2027/",
+        "username": "example_jordan",
+        "title": "Nursing programs for fall 2027?",
+        "body": "I'm a senior at a high school on the north side and I want to study nursing in Chicago. Which BSN programs have good clinical placements?",
+        "communityName": "r/chicago",
+        "parsedCommunityName": "chicago",
+        "numberOfComments": 12,
+        "upVotes": 25,
+        "createdAt": "2026-11-15T21:40:00.000Z",
+        "dataType": "post"
+      }
+    ]
+  }
+}

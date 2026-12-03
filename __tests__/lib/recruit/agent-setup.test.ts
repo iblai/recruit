@@ -1,0 +1,502 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  AgentSetupError,
+  SUGGESTED_PROMPTS,
+  SetupRefusal,
+  firstSentence,
+  isAgentId,
+  setupChiefOfStaff,
+  setupRecruit,
+  studentGreeting,
+  studentPrompt,
+  systemPrompt,
+  toolEndpoint,
+  type LogLine,
+} from "@/lib/recruit/agent-setup";
+
+const TOOLS = [
+  {
+    name: "daily_brief",
+    description: "Today's numbers. More words.",
+    annotations: { readOnlyHint: true },
+  },
+  { name: "create_prospect", description: "Adds a prospect." },
+];
+const APP = "https://recruit.example.edu";
+
+type Call = {
+  method: string;
+  path: string;
+  query: string;
+  body: Record<string, unknown> | undefined;
+  auth: string;
+};
+type Handler = (call: Call) => unknown;
+
+/** A platform answering by `METHOD path-ending`; anything unlisted answers `{}`. */
+function platform(routes: Record<string, unknown | Handler> = {}) {
+  const calls: Call[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    const { pathname, search } = new URL(url);
+    const call: Call = {
+      method: init.method ?? "GET",
+      path: pathname,
+      query: search,
+      body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+      auth: (init.headers as Record<string, string> | undefined)?.Authorization ?? "",
+    };
+    calls.push(call);
+    const key = Object.keys(routes).find((k) => {
+      const [method, end] = k.split(" ");
+      return method === call.method && `${pathname}${search}`.endsWith(end);
+    });
+    let answer = key ? routes[key] : {};
+    if (typeof answer === "function") answer = (answer as Handler)(call);
+    const [status, body] =
+      Array.isArray(answer) && typeof answer[0] === "number" ? answer : [200, answer];
+    return new Response(JSON.stringify(body), { status });
+  });
+  return calls;
+}
+
+const fresh = {
+  // recruit's own endpoints, answering a GET as they do: only POST is served.
+  "GET /api/mcp/acme": [405, {}],
+  "GET /api/mcp/acme/recruit": [405, {}],
+  "GET /metadata/": { metadata: { apps: { recruit: {} } } },
+  "POST /mentor-with-settings/": { unique_id: "agent-1" },
+  "GET /mcp-servers/?page_size=100&search=ibl.ai%2Frecruit": { results: [] },
+  "POST /mcp-servers/": { id: 11, url: `${APP}/api/mcp/acme` },
+  "GET /rbac/policies/?name=CRM%20User&include_users=false&include_groups=false": [
+    { id: 3, name: "CRM User Lite" },
+    { id: 4, name: "CRM User" },
+  ],
+  "POST /platform/api-tokens/": { key: "k-1" },
+  "GET /mcp-server-connections/?page_size=100": { results: [] },
+  "GET /mentors/agent-1/settings/": { tool_slugs: ["web-search"], mcp_servers: [{ id: 2 }, 3] },
+  "GET /prompts/?mentor=agent-1&limit=50": { results: [{ prompt: SUGGESTED_PROMPTS[0] }] },
+};
+
+const writes = (calls: Call[], method: string, end: string) =>
+  calls.filter((c) => c.method === method && c.path.endsWith(end)).map((c) => c.body);
+
+beforeEach(() => vi.stubGlobal("localStorage", { getItem: () => "dm-1" }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
+  it("makes the agent, saves its id at once, wires an https endpoint with a role-limited key and saves the rest", async () => {
+    const calls = platform(fresh);
+    const log: LogLine[] = [];
+    const result = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      institutionName: " Northfield ",
+      appUrl: `${APP}/`,
+      tools: TOOLS,
+      log: (line) => log.push(line),
+    });
+
+    expect(result).toEqual({
+      agentId: "agent-1",
+      mcpServerId: 11,
+      toolsAccess: "crm-user",
+      created: true,
+    });
+    expect(log.map((l) => l.key)).toEqual([
+      "created",
+      "shared",
+      "serverMade",
+      "keyRole",
+      "connected",
+      "wired",
+      "prompts",
+      "saved",
+    ]);
+    // Every platform call is the admin's own session; recruit's own endpoint is asked with none.
+    const own = (c: Call) => c.path.startsWith("/api/mcp/");
+    expect(
+      calls
+        .filter((c) => !c.query.includes("page_size=1&app") && !own(c))
+        .every((c) => c.auth === "Token dm-1"),
+    ).toBe(true);
+    expect(calls.filter(own).map((c) => [c.method, c.path, c.auth])).toEqual([
+      ["GET", "/api/mcp/acme", ""],
+    ]);
+    const metadata = writes(calls, "PUT", "/metadata/");
+    expect(metadata[0]).toEqual({ metadata: { apps: { recruit: { agentId: "agent-1" } } } });
+    expect(metadata.at(-1)).toMatchObject({
+      metadata: {
+        apps: {
+          recruit: {
+            agentId: "agent-1",
+            mcpServerId: 11,
+            toolsAccess: "crm-user",
+            institutionName: "Northfield",
+            setupCompletedAt: expect.any(String),
+          },
+        },
+      },
+    });
+    const settings = writes(calls, "PUT", "/mentors/agent-1/settings/");
+    expect(settings).toContainEqual({ mentor_visibility: "viewable_by_tenant_students" });
+    expect(settings).toContainEqual({
+      tool_slugs: ["web-search", "mcp"],
+      mcp_servers: [2, 3, 11],
+      can_use_tools: true,
+    });
+    // The key goes to the connection, and nowhere else.
+    expect(writes(calls, "POST", "/platform/api-tokens/")).toEqual([
+      { name: "recruit-tools", platform_key: "acme", mode: "token_policies", policies_to_add: [4] },
+    ]);
+    expect(writes(calls, "POST", "/mcp-server-connections/")).toEqual([
+      {
+        server: 11,
+        scope: "platform",
+        auth_type: "token",
+        credentials: "k-1",
+        authorization_scheme: "Bearer",
+      },
+    ]);
+    expect(JSON.stringify(metadata)).not.toContain("k-1");
+    // The key was proved on recruit's records before it was trusted.
+    expect(calls.find((c) => c.auth === "Api-Token k-1")?.path).toMatch(/\/api\/crm\/pipelines\/$/);
+    // The prompts it lacked, with their category.
+    expect(writes(calls, "POST", "/prompt/")).toHaveLength(SUGGESTED_PROMPTS.length - 1);
+    expect(writes(calls, "POST", "/prompt/")[0]).toMatchObject({
+      category: "Recruitment",
+      mentor: "agent-1",
+    });
+  });
+
+  it("resumes from the saved agent, moves its endpoint, refreshes the connection and rotates the key (cos-18, cos-21)", async () => {
+    const calls = platform({
+      ...fresh,
+      "GET /metadata/": {
+        metadata: { apps: { recruit: { agentId: "agent-1", mcpServerId: 11 } } },
+      },
+      "GET /mcp-servers/?page_size=100&search=ibl.ai%2Frecruit": [
+        { id: 11, url: "https://old.example/api/mcp/acme" },
+      ],
+      "GET /mcp-server-connections/?page_size=100": [{ id: 21, server: { id: 11 } }],
+    });
+    const log: LogLine[] = [];
+    const result = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      log: (line) => log.push(line),
+    });
+    expect(result.created).toBe(false);
+    expect(log.map((l) => l.key).slice(0, 3)).toEqual(["reused", "shared", "serverMoved"]);
+    expect(writes(calls, "PATCH", "/mcp-servers/11/")).toEqual([{ url: `${APP}/api/mcp/acme` }]);
+    expect(writes(calls, "PATCH", "/mcp-server-connections/21/")).toEqual([
+      { credentials: "k-1", authorization_scheme: "Bearer", is_active: true },
+    ]);
+    // The old key goes first.
+    expect(calls.find((c) => c.method === "DELETE")?.path).toMatch(/\/api-tokens\/recruit-tools$/);
+    expect(writes(calls, "POST", "/mentor-with-settings/")).toEqual([]);
+  });
+
+  it("makes a new agent when the saved one is gone", async () => {
+    platform({
+      ...fresh,
+      "GET /metadata/": { metadata: { apps: { recruit: { agentId: "gone-1" } } } },
+      "GET /mentors/gone-1/settings/": [404, { detail: "Not found." }],
+    });
+    const log: LogLine[] = [];
+    const result = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      log: (l) => log.push(l),
+    });
+    expect(result).toMatchObject({ agentId: "agent-1", created: true });
+    expect(log[0]).toEqual({ key: "gone", values: { id: "gone-1" } });
+  });
+
+  it("gives the agent no tools when the endpoint is not on https, and says so (cos-20)", async () => {
+    const calls = platform(fresh);
+    const log: LogLine[] = [];
+    const result = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: "http://localhost:3000",
+      tools: TOOLS,
+      log: (l) => log.push(l),
+    });
+    expect(result).toMatchObject({ mcpServerId: null, toolsAccess: null });
+    expect(log.map((l) => l.key)).toContain("noTools");
+    expect(calls.some((c) => c.path.includes("api-tokens") || c.path.includes("mcp-server"))).toBe(
+      false,
+    );
+  });
+
+  it("gives the agent no tools when the https endpoint does not answer, as the card warns (home-17, cos-20)", async () => {
+    const unreachable = () => {
+      throw new TypeError("Failed to fetch");
+    };
+    for (const down of [[502, {}], unreachable]) {
+      const calls = platform({ ...fresh, "GET /api/mcp/acme": down });
+      const log: LogLine[] = [];
+      const result = await setupChiefOfStaff({
+        platform: "acme",
+        username: "ada",
+        appUrl: APP,
+        tools: TOOLS,
+        log: (l) => log.push(l),
+      });
+      expect(result).toMatchObject({ mcpServerId: null, toolsAccess: null });
+      expect(log.map((l) => l.key)).toContain("noTools");
+      expect(calls.some((c) => c.path.includes("mcp-server"))).toBe(false);
+    }
+  });
+
+  it("falls back to a key acting as the admin where keys aren't limited by role (cos-19)", async () => {
+    let probes = 0;
+    const calls = platform({
+      ...fresh,
+      "POST /platform/api-tokens/": (c: Call) => ({ key: c.body?.mode ? "scoped" : "owner" }),
+      "GET /pipelines/?page_size=1&app=recruit": () => {
+        probes += 1;
+        return [403, { detail: "No." }];
+      },
+    });
+    const log: LogLine[] = [];
+    const result = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      log: (l) => log.push(l),
+    });
+    expect(result.toolsAccess).toBe("owner");
+    expect(probes).toBe(1);
+    expect(log).toContainEqual({ key: "keyOwner", values: { username: "ada" } });
+    // The refused scoped key is dropped too.
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(2);
+    expect(writes(calls, "POST", "/mcp-server-connections/")[0]).toMatchObject({
+      credentials: "owner",
+    });
+  });
+
+  it("mints the admin's key when there is no CRM User policy, or the policies can't be read", async () => {
+    for (const policies of [[], [400, { detail: "RBAC is off." }]]) {
+      platform({
+        ...fresh,
+        "GET /rbac/policies/?name=CRM%20User&include_users=false&include_groups=false": policies,
+      });
+      const result = await setupChiefOfStaff({
+        platform: "acme",
+        username: "ada",
+        appUrl: APP,
+        tools: TOOLS,
+      });
+      expect(result.toolsAccess).toBe("owner");
+    }
+  });
+
+  it("names the step that failed, with the platform's words (home-15)", async () => {
+    platform({ ...fresh, "POST /mcp-servers/": [500, { detail: "Server exploded." }] });
+    const failure = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+    }).catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(AgentSetupError);
+    expect(failure).toMatchObject({
+      step: "server",
+      reason: { status: 500, detail: "Server exploded." },
+    });
+
+    platform({ ...fresh, "GET /metadata/": [503, {}] });
+    await expect(
+      setupChiefOfStaff({ platform: "acme", username: "ada", appUrl: APP, tools: TOOLS }),
+    ).rejects.toMatchObject({
+      step: "read",
+    });
+    platform({ ...fresh, "POST /platform/api-tokens/": {} });
+    const noKey = await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+    }).catch((e: unknown) => e);
+    expect(noKey).toMatchObject({ step: "key", reason: new SetupRefusal("noKey") });
+  });
+
+  it("refuses the community platform before it calls anything (cos-25)", async () => {
+    const calls = platform(fresh);
+    const failure = await setupChiefOfStaff({
+      platform: "main",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+    }).catch((e: unknown) => e);
+    expect(failure).toMatchObject({ step: "read", reason: new SetupRefusal("main") });
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps going without the suggested prompts, retrying one without its category", async () => {
+    let posts = 0;
+    platform({
+      ...fresh,
+      "POST /prompt/": (c: Call) => {
+        posts += 1;
+        return c.body?.category ? [400, { category: ["Unknown."] }] : {};
+      },
+    });
+    const log: LogLine[] = [];
+    await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      log: (l) => log.push(l),
+    });
+    expect(posts).toBe((SUGGESTED_PROMPTS.length - 1) * 2);
+    expect(log.map((l) => l.key)).toContain("prompts");
+
+    platform({
+      ...fresh,
+      "GET /prompts/?mentor=agent-1&limit=50": [500, { detail: "Search is down." }],
+    });
+    const skipped: LogLine[] = [];
+    await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      log: (l) => skipped.push(l),
+    });
+    expect(skipped).toContainEqual({
+      key: "promptsSkipped",
+      values: { reason: "Search is down." },
+    });
+
+    platform({ ...fresh, "POST /prompt/": [400, { prompt: ["Too long."] }] });
+    const refused: LogLine[] = [];
+    await setupChiefOfStaff({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      log: (l) => refused.push(l),
+    });
+    expect(refused).toContainEqual({
+      key: "promptsSkipped",
+      values: { reason: "prompt: Too long." },
+    });
+  });
+});
+
+describe("Recruit's setup (FR-130)", () => {
+  it("mints its role-limited key first, opens it to visitors with only its own tools, and keeps the voice", async () => {
+    const calls = platform({ ...fresh, "POST /mcp-servers/": { id: 12 } });
+    const result = await setupRecruit({
+      platform: "acme",
+      username: "ada",
+      institutionName: "Northfield",
+      appUrl: APP,
+      tools: TOOLS,
+      voice: " Warm. ",
+    });
+    expect(result).toMatchObject({ agentId: "agent-1", mcpServerId: 12, toolsAccess: "crm-user" });
+    const at = (end: string) => calls.findIndex((c) => c.method === "POST" && c.path.endsWith(end));
+    expect(at("/api-tokens/")).toBeGreaterThan(-1);
+    expect(at("/api-tokens/")).toBeLessThan(at("/mentor-with-settings/"));
+    const settings = writes(calls, "PUT", "/mentors/agent-1/settings/");
+    expect(settings[0]).toEqual({ tool_slugs: [], mcp_servers: [] });
+    expect(settings).toContainEqual(
+      expect.objectContaining({
+        allow_anonymous: true,
+        mentor_visibility: "viewable_by_anyone",
+        safety_response: expect.any(String),
+        proactive_response: studentGreeting("Northfield"),
+      }),
+    );
+    expect(settings).toContainEqual({
+      tool_slugs: ["mcp"],
+      mcp_servers: [12],
+      can_use_tools: true,
+    });
+    // Told about its tools only once they are wired.
+    expect((settings.at(-1) as { system_prompt: string }).system_prompt).toMatch(
+      /- daily_brief: Today's numbers\./,
+    );
+    expect(writes(calls, "PUT", "/metadata/").at(-1)).toMatchObject({
+      metadata: {
+        apps: {
+          recruit: { studentAgentId: "agent-1", studentMcpServerId: 12, studentVoice: "Warm." },
+        },
+      },
+    });
+    expect(writes(calls, "POST", "/mcp-servers/")[0]).toMatchObject({
+      url: `${APP}/api/mcp/acme/recruit`,
+    });
+  });
+
+  it("is refused on a platform that can't limit keys by role, leaving no agent behind", async () => {
+    const calls = platform({
+      ...fresh,
+      "GET /rbac/policies/?name=CRM%20User&include_users=false&include_groups=false": [],
+    });
+    const failure = await setupRecruit({
+      platform: "acme",
+      username: "ada",
+      appUrl: APP,
+      tools: TOOLS,
+      voice: "",
+    }).catch((e: unknown) => e);
+    expect(failure).toMatchObject({ step: "key", reason: new SetupRefusal("noRoles") });
+    expect(writes(calls, "POST", "/mentor-with-settings/")).toEqual([]);
+  });
+
+  it("answers from its sources without tools on a plain address, and forgets a server id it never had", async () => {
+    const calls = platform({
+      ...fresh,
+      "GET /metadata/": { metadata: { apps: { recruit: { studentMcpServerId: 9 } } } },
+    });
+    const result = await setupRecruit({
+      platform: "acme",
+      username: "ada",
+      appUrl: "http://localhost",
+      tools: TOOLS,
+      voice: "",
+    });
+    expect(result.mcpServerId).toBeNull();
+    expect(writes(calls, "PUT", "/metadata/").at(-1)).toMatchObject({
+      metadata: { apps: { recruit: { studentMcpServerId: null } } },
+    });
+  });
+});
+
+describe("what the agents are told", () => {
+  it("lists the Chief of Staff's tools by their first sentence, in the school's name", () => {
+    const prompt = systemPrompt("Northfield", TOOLS);
+    expect(prompt).toMatch(/Chief of Staff for Northfield's/);
+    expect(prompt).toMatch(/- daily_brief: Today's numbers\./);
+    expect(prompt).toMatch(/on Reddit, trudax--reddit-scraper-lite/);
+    expect(systemPrompt(" ", [])).toMatch(/for the school's/);
+  });
+
+  it("tells Recruit what it can do with and without its tools, and in whose voice", () => {
+    expect(studentPrompt("Northfield", "Warm.", TOOLS)).toMatch(
+      /offer a counselor[\s\S]*## Voice\nWarm\./,
+    );
+    const bare = studentPrompt("", "", null);
+    expect(bare).toMatch(/point to the admissions office/);
+    expect(bare).toMatch(/agent of the school/);
+    expect(bare).not.toMatch(/## Voice/);
+    expect(studentGreeting(" ")).toMatch(/for the school\./);
+  });
+
+  it("reads a first sentence, an agent id and the endpoint's address", () => {
+    expect(firstSentence({ name: "x", description: "Adds one." })).toBe("Adds one.");
+    expect(isAgentId(" 3f2a9c1e-0b7d-4e7a-9b1c-2d3e4f5a6b7c ")).toBe(true);
+    expect(isAgentId("not-an-id")).toBe(false);
+    expect(toolEndpoint("a b", `${APP}/`)).toBe(`${APP}/api/mcp/a%20b`);
+  });
+});
