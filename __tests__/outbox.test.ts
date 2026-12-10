@@ -279,6 +279,10 @@ function fakePlatform(metadata: Record<string, unknown> = {}, gone = false) {
               results: [
                 { id: 5, name: "Admissions mail", platform_key: "northfield" },
                 { id: 7, name: "ibl.ai/recruit tools", platform_key: "northfield" },
+                // The MCP Registry's, which only `registry=false` leaves out.
+                ...(searchParams.get("registry") === "false"
+                  ? []
+                  : [{ id: 9, name: "Registry mail", platform_key: "northfield" }]),
               ],
               next_page: 2,
             }

@@ -11,8 +11,9 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
 import { change } from "../fixtures/agents";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
-import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { defaultFunnel, recruitOf, recruitTurns } from "../fixtures/visitor";
+import { openShowing, pollShowing } from "../fixtures/kept";
+import { APP_HOST, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
+import { defaultFunnel, recruitOf, recruitTurns, withoutChat } from "../fixtures/visitor";
 import type {
   Deal,
   Paginated,
@@ -46,7 +47,7 @@ test.afterAll(async ({ browser }) => {
 
 test.describe("Journey 27: Events and taster courses — the editor", () => {
   const main = (page: Page) => page.locator("#main-content");
-  const panel = (page: Page) => main(page).getByRole("tabpanel");
+  const panel = (page: Page) => tabPanel(main(page));
   const preview = (page: Page) => main(page).getByRole("region", { name: "Live preview" });
   const problems = (page: Page) => main(page).getByRole("list", { name: "Problems" });
   const save = (page: Page) => main(page).getByRole("button", { name: "Save", exact: true });
@@ -339,38 +340,38 @@ test.describe("Journey 27: Events and taster courses — the visitor", () => {
     );
   });
 
-  test.describe("the chat", () => {
-    // The chat's own page comes with Recruit (US10); what loads inside the frame isn't this journey's.
-    test.use({ allowedConsoleErrors: [/\/chat\//] });
-
-    test("tst-09: on a phone 390 pixels wide the lessons, the chat and the form share one left and right edge, and nothing scrolls sideways", async ({
-      page,
-    }) => {
-      const long = "Pneumonoultramicroscopicsilicovolcanoconiosis".repeat(2);
-      const it = await crm.page(name("Phone"), {
-        course: { lessons: [{ title: long, body: [long] }, lesson(2)] },
-      });
-      // Put back as it was: a Recruit set up by another journey stays the platform's.
-      const restore = await change(crm, { studentAgentId: `e2e-${run}` });
-      try {
-        await page.setViewportSize({ width: 390, height: 844 });
-        await open(page, pub(it.slug));
-        const edges = async (l: Locator) => {
-          const b = (await l.boundingBox())!;
-          return [Math.round(b.x), Math.round(b.x + b.width)];
-        };
-        const shared = await edges(course(page));
-        expect(await edges(page.getByTitle("Ask a question"))).toEqual(shared);
-        expect(await edges(form(page))).toEqual(shared);
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-          ),
-        ).toBe(true);
-      } finally {
-        await restore();
-      }
+  test("tst-09: on a phone 390 pixels wide the lessons, the chat and the form share one left and right edge, and nothing scrolls sideways", async ({
+    page,
+  }) => {
+    const long = "Pneumonoultramicroscopicsilicovolcanoconiosis".repeat(2);
+    const it = await crm.page(name("Phone"), {
+      course: { lessons: [{ title: long, body: [long] }, lesson(2)] },
     });
+    // Put back as it was: a Recruit set up by another journey stays the platform's.
+    const restore = await change(crm, { studentAgentId: `e2e-${run}` });
+    try {
+      // Only the frame's box is this checkpoint's: the chat inside it is the chat journey's.
+      await withoutChat(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openShowing(page, pub(it.slug), async () => {
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTitle("Ask a question")).toBeVisible({ timeout: 15_000 });
+      });
+      const edges = async (l: Locator) => {
+        const b = (await l.boundingBox())!;
+        return [Math.round(b.x), Math.round(b.x + b.width)];
+      };
+      const shared = await edges(course(page));
+      expect(await edges(page.getByTitle("Ask a question"))).toEqual(shared);
+      expect(await edges(form(page))).toEqual(shared);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await restore();
+    }
   });
 
   test("tst-10: Recruit on the course answers a question about a lesson from that lesson's own text", async ({
@@ -379,7 +380,13 @@ test.describe("Journey 27: Events and taster courses — the visitor", () => {
   }) => {
     // Recruit may be set up first, then answers in its own time.
     test.setTimeout(300_000);
-    await recruitOf(await pageAs("admin"), crm, org);
+    const agent = await recruitOf(await pageAs("admin"), crm, org);
+    // tst-09 put Recruit back within the minute: its chat opens once the server serves it.
+    await pollShowing(async () =>
+      (
+        await (await page.request.get(`${APP_HOST}/chat/${encodeURIComponent(org)}`)).text()
+      ).includes(agent),
+    ).toBe(true);
     // Facts no document holds: only the lesson's text can answer.
     const it = await crm.page(name("Asked"), {
       course: {
@@ -404,9 +411,14 @@ test.describe("Journey 27: Events and taster courses — the visitor", () => {
     const before = await replies.count();
     const input = chat.locator("#chat-input-textarea");
     await input.fill("In the lesson about the first week, where is the survey and who leads it?");
-    await input.press("Enter");
+    // It sends once connected, and the reply is read once it has finished.
+    const send = chat.getByRole("button", { name: "Send message", exact: true });
+    await expect(send).toBeEnabled({ timeout: 60_000 });
+    await send.click();
     await expect.poll(() => replies.count(), { timeout: 120_000 }).toBeGreaterThan(before);
-    await expect(chat.getByTestId("chat-working-message")).toHaveCount(0, { timeout: 120_000 });
+    await expect(chat.getByRole("button", { name: "Stop streaming", exact: true })).toHaveCount(0, {
+      timeout: 120_000,
+    });
     expect(await replies.last().innerText()).toMatch(/Pemberton|Varga/);
   });
 

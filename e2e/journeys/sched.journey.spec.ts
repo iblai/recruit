@@ -7,7 +7,7 @@
  * are stood in for at the network boundary.
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import {
   SENDING,
@@ -96,7 +96,7 @@ test.describe("Journey 25: Settings → Schedule", () => {
   });
 
   test.describe("a schedule refused", () => {
-    test.use({ allowedConsoleErrors: [/\/periodic-agents\//, /data-layer/] });
+    test.use({ allowedConsoleErrors: allowConsole(/\/periodic-agents\//, /data-layer/) });
 
     test("sched-02: Schedule daily outreach makes a daily run at 8:00 in the school's time zone: “Daily outreach scheduled”, or “That could not be scheduled”", async ({
       page,
@@ -211,6 +211,8 @@ test.describe("Journey 25: Settings → Schedule", () => {
           .first(),
       ).toBeVisible({ timeout: 30_000 });
     } finally {
+      // Off the page first: it would go on asking for the deleted task's logs.
+      await page.goto("about:blank");
       await platform.dropTask(task.id);
     }
   });
@@ -444,11 +446,14 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     const zone = "America/Chicago";
     const restore = await change(crm, { timeZone: zone, foundBasis: BASIS });
     const search = searchFor();
-    // The platform keeps the run switched off, so nothing runs; sched-11 lets one run.
+    // The platform keeps the run switched off, so nothing runs; sched-11 lets one run. The page's
+    // own body is kept here: the request seen afterwards carries the switched-off one.
+    const posted: { task: { start_time: string } }[] = [];
     await page.route(TASKS, (route) => {
       const request = route.request();
       if (request.method() !== "POST") return route.continue();
       const body = request.postDataJSON() as { task: Record<string, unknown> };
+      posted.push(body as (typeof posted)[number]);
       return route.continue({
         postData: JSON.stringify({ ...body, task: { ...body.task, enabled: false } }),
       });
@@ -456,9 +461,9 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     try {
       await saveSearch(platform, agent, search, zone);
       await visit(page, scheduleUrl(org));
-      const made = page.waitForRequest((r) => r.method() === "POST" && TASKS.test(r.url()));
       await button(item(searches(page), line(search)), "Run now").click();
-      const sent = (await made).postDataJSON() as { task: { start_time: string } };
+      await expect.poll(() => posted.length, { timeout: 30_000 }).toBeGreaterThan(0);
+      const sent = posted[0];
       expect(sent).toMatchObject({
         mentor: agent,
         title: `${findingTitle(search)} (now)`,
@@ -487,7 +492,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
   });
 
   test.describe("a delete refused", () => {
-    test.use({ allowedConsoleErrors: [/\/periodic-agents\//, /data-layer/] });
+    test.use({ allowedConsoleErrors: allowConsole(/\/periodic-agents\//, /data-layer/) });
 
     test("sched-10: Delete on a saved search takes it away with “Search deleted”, or says “That didn’t work”", async ({
       page,
@@ -507,10 +512,10 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
         await expect(item(searches(page), line(gone))).toHaveCount(0);
         expect(await platform.tasks(agent, findingTitle(gone))).toEqual([]);
 
-        // The platform refuses the next one.
+        // The platform refuses the next one (a 403, which the SDK does not retry).
         await page.route(/\/periodic-agents\/\d+\/(\?|$)/, (route) =>
           route.request().method() === "DELETE"
-            ? route.fulfill({ status: 500, json: { detail: "E2E: not now." } })
+            ? route.fulfill({ status: 403, json: { detail: "E2E: not now." } })
             : route.continue(),
         );
         await button(item(searches(page), line(kept)), "Delete").click();
@@ -571,7 +576,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
         .poll(report, { timeout: 600_000, intervals: [15_000] })
         .toMatch(/Instagram[\s\S]*Reddit|Reddit[\s\S]*Instagram/);
       const lists = await shortlistsSince(crm, since);
-      expect(lists).toHaveLength(1);
+      expect(lists, `the run's report: ${await report()}`).toHaveLength(1);
       const list = shortlistOf(lists[0])!;
       expect(list.criteria).toBe(
         "Students interested in Nursing who live or study in Chicago, class of 2027",

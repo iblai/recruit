@@ -1,7 +1,7 @@
 /**
- * The public side (R6; contracts/public-side.md): `/p/<platform>/<slug>` read per request from the
- * platform's public form read, with no credential and no cache, and branded from the settings
- * `proxy.ts` forwarded. The community platform answers from the sample; its form sends nothing.
+ * The public side (R6; contracts/public-side.md): `/p/<platform>/<slug>` from the platform's public
+ * form read, with no credential and kept a minute, and branded from the settings `proxy.ts`
+ * forwarded. The community platform answers from the sample; its form sends nothing.
  */
 import type { Metadata } from "next";
 import { CRM_APP } from "@/lib/crm/app";
@@ -9,6 +9,8 @@ import type { PublicWebForm } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
 import { isSampleOrg } from "@/lib/iblai/house-journeys";
 import { isHashLike } from "@/lib/iblai/tenant";
+import { keptRead } from "@/lib/iblai/kept";
+import { retryThrottled, throttledWait } from "@/lib/iblai/throttle";
 import { adTags, type AdTags } from "@/lib/recruit/ad-tags";
 import { fromPublicWebForm, isHttps, type LandingPage } from "@/lib/recruit/landing-pages";
 import {
@@ -65,6 +67,23 @@ export function pageBranding(settings: PublicSettings | null, platform: string):
 export const publicFormUrl = (platform: string, slug: string) =>
   `${config.dmUrl()}/api/crm/orgs/${encodeURIComponent(platform)}/web-forms/${encodeURIComponent(slug)}/?app=${CRM_APP}`;
 
+/** The platform's answer to a page's form read: null for no page at that address; a failure throws. */
+async function formOf(platform: string, slug: string): Promise<PublicWebForm | null> {
+  const res = await retryThrottled(
+    () =>
+      fetch(publicFormUrl(platform, slug), {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      }),
+    throttledWait,
+  );
+  if (res.status === 404 || res.status === 403) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const form = (await res.json()) as PublicWebForm | null;
+  if (!Array.isArray(form?.fields)) throw new Error("the answer is not a form");
+  return form;
+}
+
 /**
  * A page's state for this request (contracts/public-side.md): an unknown address, a draft,
  * another app's form or an inactive platform are all "unavailable"; a platform that fails or
@@ -84,21 +103,14 @@ export async function readPublicPage(
     return { state: "page", page: fromPublicWebForm(form), branding, sample: true };
   }
   if (settings === null) return { state: "failed" };
-  let form: PublicWebForm;
+  let form: PublicWebForm | null;
   try {
-    const res = await fetch(publicFormUrl(platform, slug), {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    if (res.status === 404 || res.status === 403) return { state: "unavailable" };
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    form = await res.json();
-    if (!Array.isArray(form?.fields)) throw new Error("the answer is not a form");
+    form = await keptRead(`form ${platform}/${slug}`, () => formOf(platform, slug));
   } catch (error) {
     console.error(`[public page] "${slug}" of platform "${platform}" did not load: ${error}`);
     return { state: "failed" };
   }
-  if (form.app !== CRM_APP) return { state: "unavailable" };
+  if (!form || form.app !== CRM_APP) return { state: "unavailable" };
   const recruit = readRecruitSettings(settings.metadata);
   const agent = recruit.studentAgentId;
   return {

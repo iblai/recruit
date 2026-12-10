@@ -186,14 +186,15 @@ function CommandPalette({
           value={query}
           onValueChange={setQuery}
         />
+        {/* Outside the list: a listbox holds options only. */}
+        {settled && q && error ? (
+          <p role="alert" className="text-destructive px-3 py-2 text-xs">
+            {apiErrorMessage(error)}
+          </p>
+        ) : null}
         <CommandList label={t("suggestions")} className="max-h-[60vh]">
           {settled && !isFetching && !(q && error) ? (
             <CommandEmpty>{t("noResults")}</CommandEmpty>
-          ) : null}
-          {settled && q && error ? (
-            <p role="alert" className="text-destructive px-3 py-2 text-xs">
-              {apiErrorMessage(error)}
-            </p>
           ) : null}
           {found?.persons?.length ? (
             <CommandGroup heading={tn("prospects")}>

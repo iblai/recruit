@@ -96,6 +96,17 @@ async function consentWhereEmpty(crm: Crm, person: Person, now: Date): Promise<P
   return said === undefined || said === null ? metadataOf(crm, person, consent(now)) : person;
 }
 
+/** The platform makes a record given no owner its key's owner's (`perform_create`): one meant for nobody is set back. */
+async function ownedBy<T extends { id: string | number; owner?: number | null }>(
+  crm: Crm,
+  resource: "persons" | "activities",
+  made: T,
+  owner: number | null | undefined,
+): Promise<T> {
+  if (owner != null || made.owner == null) return made;
+  return crm.send<T>("PATCH", `/${resource}/${enc(String(made.id))}/`, { owner: null });
+}
+
 /**
  * The person with this email, as the platform's form reuses one, or a new one. Someone on file
  * keeps every field: anyone can type an email, so chat only adds to their record.
@@ -124,7 +135,7 @@ async function personFor(
       ...fields.metadata,
     },
   });
-  return { person, isNew: true };
+  return { person: await ownedBy(crm, "persons", person, fields.owner), isNew: true };
 }
 
 /** Published event pages still taking sign-ups, soonest first, from the platform's 200 newest pages. */
@@ -237,8 +248,7 @@ export const STUDENT_TOOLS: ToolDefinition<StudentToolContext>[] = [
         );
       const event = page.event;
       const booked = { booked: true, event: page.title, when: eventWhen(event) };
-      // The page's counselor, as its form files; else the program's, since the platform makes a
-      // record given none its key's owner's.
+      // The page's counselor, as its form files; else the program's.
       const owner = page.ownerId ?? counselorFor(ctx.settings, page.program);
       let { person, isNew } = await personFor(ctx.crm, args, {
         lifecycle_stage: page.lifecycleStage,
@@ -411,16 +421,19 @@ export const STUDENT_TOOLS: ToolDefinition<StudentToolContext>[] = [
         page_size: 1,
       });
       if (open.count) return { handed_off: true };
-      await ctx.crm.send("POST", "/activities/", {
+      const owner = counselorFor(ctx.settings, program, person.owner);
+      const made = await ctx.crm.send<Activity>("POST", "/activities/", {
         type: "task",
         title: `Talk to ${person.name}`,
         comment: `${str(args.reason)}\n\n${str(args.summary)}\n\nHanded over by ${AI}.`,
         schedule_from: ctx.now().toISOString(),
         person: person.id,
-        owner: counselorFor(ctx.settings, program, person.owner),
+        owner,
         is_done: false,
         metadata: { handoff: { reason: str(args.reason), conversation: str(args.conversation) } },
       });
+      // Else nobody: Needs you shows it as "No counselor yet".
+      await ownedBy(ctx.crm, "activities", made, owner);
       return { handed_off: true };
     },
   }),

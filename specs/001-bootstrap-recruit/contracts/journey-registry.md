@@ -5,7 +5,7 @@ registry is how a run proves that each one ran.
 
 ## Ids and titles
 
-- An id is `<prefix>-NN` from the spec's journey inventory (36 journeys, 730 ids). A scenario that
+- An id is `<prefix>-NN` from the spec's journey inventory (36 journeys, 731 ids). A scenario that
   cites two ids is two tests.
 - A test's title starts with its id: `test("pro-19: <what it proves>", …)`. One test, one id.
 - Journeys live in `e2e/journeys/<journey>.journey.spec.ts`, one file per prefix, sharing page

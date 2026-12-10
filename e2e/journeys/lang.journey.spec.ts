@@ -104,7 +104,8 @@ test.describe("Journey 22: Language and copy — one English catalog", () => {
     const platform = await crumbs.getByRole("link").first().innerText();
     const shown = [
       ...(await wordsIn(page.locator('a[href="#main-content"]'))),
-      ...(await wordsIn(mainNav(page))),
+      // The SDK names its sidebar's nav from its own catalog.
+      ...(await wordsIn(mainNav(page))).filter((w) => w !== "Main navigation"),
       ...(await wordsIn(bar.getByRole("button", { name: "Toggle sidebar", exact: true }))),
       ...(await wordsIn(
         bar.getByRole("switch", { name: "Admin mode", exact: true }).locator(".."),
@@ -220,9 +221,9 @@ test.describe("Journey 22: Language and copy — formats", () => {
         },
       }),
     );
-    // A date: a notification from March 2, 2026, noon.
+    // A date: a notification from March 2, 2026, noon; opening it marks it read.
     await page.route(
-      /\/api\/notification\/v1\/orgs\/[^/]+\/users\/[^/]+\/notifications\//,
+      /\/api\/notification\/v1\/orgs\/[^/]+\/(users\/[^/]+\/notifications\/|mark-all-as-read)/,
       (route) =>
         route.request().method() === "GET"
           ? route.fulfill({
@@ -266,9 +267,14 @@ test.describe("Journey 22: Language and copy — a student in the chat", () => {
     const before = await replies.count();
     const input = page.locator("#chat-input-textarea");
     await input.fill("Hola, ¿qué programas ofrecen y cuándo es la fecha límite para solicitar?");
-    await input.press("Enter");
+    // It sends once connected, as a student's click would.
+    const send = page.getByRole("button", { name: "Send message", exact: true });
+    await expect(send).toBeEnabled({ timeout: 60_000 });
+    await send.click();
     await expect.poll(() => replies.count(), { timeout: 120_000 }).toBeGreaterThan(before);
-    await expect(page.getByTestId("chat-working-message")).toHaveCount(0, { timeout: 120_000 });
+    await expect(page.getByRole("button", { name: "Stop streaming", exact: true })).toHaveCount(0, {
+      timeout: 120_000,
+    });
     const reply = (await replies.last().innerText()).toLowerCase();
     const count = (words: RegExp) => reply.match(words)?.length ?? 0;
     expect(

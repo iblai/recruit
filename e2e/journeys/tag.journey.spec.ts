@@ -105,9 +105,15 @@ test.describe("Journey 30: Tags — the list and a tag", () => {
     await expect(main(page).getByText(/^Page 1 of \d+$/)).toBeVisible();
     await expect(main(page).getByRole("button", { name: "Previous page" })).toBeDisabled();
     await expect(main(page).getByRole("button", { name: "Next page" })).toBeVisible();
-    // The search is the platform's.
+    // The search is the platform's: the card may already be on the first page, so wait for the ask.
+    const searched = page.waitForRequest(
+      (r) =>
+        /\/api\/crm\/tags\/\?/.test(r.url()) &&
+        new URL(r.url()).searchParams.get("name") === seeded.alpha,
+      { timeout: 30_000 },
+    );
     await find(page, seeded.alpha);
-    expect(asked.at(-1)?.searchParams.get("name")).toBe(seeded.alpha);
+    await searched;
   });
 
   test("tag-02: a tag’s card shows its color, its name edited in place but never emptied, when it was made, Delete, its chip and its hex", async ({
@@ -292,6 +298,7 @@ test.describe("Journey 30: Tags — refusals", () => {
         .fill(name(`Viewer ${stamp()}`));
       await newTag(viewer).getByRole("button", { name: "Create tag" }).click();
     });
+    await viewer.keyboard.press("Escape");
     await expect(card(viewer, seeded.alpha)).toBeVisible();
   });
 });

@@ -14,6 +14,7 @@ import type {
   Tag,
 } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
+import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
 import { syncCrmCopy, type CrmCopy } from "@/lib/recruit/crm-app";
 import { readRecruitSettings, type RecruitSettings } from "@/lib/recruit/org-settings";
 import { pageBranding } from "@/lib/recruit/public-page";
@@ -71,13 +72,12 @@ const PAGE = 500;
 
 type Call = <T>(url: string, method?: string, body?: unknown) => Promise<T>;
 
-/** A request to the platform with the key, counted; a refusal throws its status and body. */
+/** A request to the platform with the key, counted once; a throttled one is asked again, a refusal throws its status and body. */
 function caller(key: string, spend: Budget): Call {
   return async <T>(url: string, method = "GET", body?: unknown): Promise<T> => {
     spend.spend();
-    let res: Response;
-    try {
-      res = await fetch(url, {
+    const send = async () => {
+      const res = await fetch(url, {
         method,
         cache: "no-store",
         headers: {
@@ -87,10 +87,17 @@ function caller(key: string, spend: Budget): Call {
         },
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
+      return { res, text: await res.text() };
+    };
+    let answer: Awaited<ReturnType<typeof send>>;
+    try {
+      answer = await retryThrottled(send, ({ res, text }) =>
+        res.status === 429 ? throttleWaitMs(res.headers.get("Retry-After"), text) : undefined,
+      );
     } catch {
       throw new PlatformError(0, "the platform could not be reached");
     }
-    const text = await res.text();
+    const { res, text } = answer;
     let data: unknown = null;
     try {
       data = text ? JSON.parse(text) : null;

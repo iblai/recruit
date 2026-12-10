@@ -9,7 +9,7 @@
  * keys, an endpoint it can't reach) is stood in for at the network boundary.
  */
 import type { Locator, Page, Route } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import {
   change,
@@ -23,8 +23,17 @@ import {
   settingsOf,
   type Platform,
 } from "../fixtures/agents";
-import { APP_HOST, APP_URL, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { publicUrl, recruitOf } from "../fixtures/visitor";
+import {
+  APP_HOST,
+  APP_URL,
+  MAIN,
+  home,
+  landOnHome,
+  stamp,
+  visit,
+  tabPanel,
+} from "../fixtures/session";
+import { publicUrl, recruitOf, STAFF_LOOKUPS } from "../fixtures/visitor";
 import type {
   Activity,
   Deal,
@@ -53,6 +62,9 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const METADATA = /\/api\/core\/orgs\/[^/]+\/metadata\/(\?|$)/;
 const PERMISSIONS = /\/api\/core\/rbac\/permissions\/check\//;
+/** SDK defect, allowed until its fix: the Spend tab reads the tenant and agent caps, which the platform answers 404 when none is set. */
+const SPEND_CAPS =
+  /status of 404 .*\/ai-mentor\/orgs\/[^/]+\/(spend-caps\/tenant|agents\/[^/]+\/spend-cap)\/$/;
 const POLICIES = /\/api\/core\/rbac\/policies\/\?/;
 const MADE = /\/mentor-with-settings\//;
 const AGENT_SETTINGS = /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/mentors\/[^/]+\/settings\//;
@@ -97,7 +109,7 @@ const saved = (page: Page) => toast(page, /^Saved$/);
 const spinner = (page: Page) => main(page).locator('output[aria-label="Loading…"]');
 const tabs = (page: Page) => main(page).getByRole("tablist").first();
 const tab = (page: Page, name: string) => tabs(page).getByRole("tab", { name, exact: true });
-const panel = (page: Page) => main(page).getByRole("tabpanel");
+const panel = (page: Page) => tabPanel(main(page));
 const setupCard = (page: Page) => main(page).getByRole("region", { name: "Set up Recruit" });
 const setupLog = (page: Page) => main(page).getByRole("list", { name: "Setup log" });
 const region = (page: Page, name: string | RegExp) =>
@@ -359,170 +371,180 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
     }
   });
 
-  test("rec-03: book_visit files a visitor as the event page's form would — prospect reused by email or made, application in the page's funnel and stage, its tags on both, its stage and counselor — logs the visit, sets email consent and drafts a confirmation; nothing is emailed", async ({
-    page,
-  }) => {
-    const funnel = await funnelOf(["E2E Inquiry", "E2E Visit booked"]);
-    const tag = `E2E Rec Visitors ${run}`;
-    const it = await crm.page(name("Open house"), {
-      event: eventIn(30),
-      program: "E2E Nursing",
-      createApplication: true,
-      pipelineCode: funnel.code,
-      stageCode: funnel.stages[1].code,
-      tags: [tag],
-      lifecycleStage: "qualified",
-      ownerId: crm.userId,
-    });
-    const event = await storedEvent(it.slug);
-    const people: string[] = [];
-    try {
-      const byForm = mail("form");
-      await signUpByForm(page, it.slug, byForm, `Rec Form ${run}`);
-      const viaForm = await filed(byForm);
-      people.push(viaForm.person.id);
+  test.describe("beside the event page's form", () => {
+    // The form opens in the admin's browser: the SDK's staff lookups in its chat, until its fix (see STAFF_LOOKUPS).
+    test.use({ allowedConsoleErrors: allowConsole(...STAFF_LOOKUPS) });
 
-      const byChat = mail("chat");
-      const answer = await tools.call(key, "book_visit", {
-        event: it.slug,
-        first_name: "E2E",
-        last_name: `Rec Chat ${run}`,
-        email: byChat,
-        conversation: CONVERSATION,
-      });
-      expect(answer.isError, answer.text).toBe(false);
-      expect(answer.data).toEqual({ booked: true, event: it.name, when: eventWhen(event) });
-      const viaChat = await filed(byChat);
-      people.push(viaChat.person.id);
-
-      // Filed as the form files: the page's stage and counselor, its funnel and stage, its tags on both.
-      const routing =
-        (await crm.call<WebForm>("GET", `/web-forms/${it.slug}/`)).routing.deal_metadata ?? {};
-      const filedAs = ({ person, deal }: Awaited<ReturnType<typeof filed>>) => ({
-        stage: person.lifecycle_stage,
-        counselor: person.owner,
-        tags: person.tags.map((t) => t.name).sort(),
-        funnel: deal.pipeline,
-        funnelStage: deal.stage,
-        applicationCounselor: deal.owner,
-        applicationTags: deal.tags.map((t) => t.name).sort(),
-        title: deal.title === applicationTitle(person.name, "E2E Nursing"),
-      });
-      expect(filedAs(viaChat)).toEqual(filedAs(viaForm));
-      expect(filedAs(viaForm)).toMatchObject({
-        stage: "qualified",
-        counselor: crm.userId,
+    test("rec-03: book_visit files a visitor as the event page's form would — prospect reused by email or made, application in the page's funnel and stage, its tags on both, its stage and counselor — logs the visit, sets email consent and drafts a confirmation; nothing is emailed", async ({
+      page,
+    }) => {
+      const funnel = await funnelOf(["E2E Inquiry", "E2E Visit booked"]);
+      const tag = `E2E Rec Visitors ${run}`;
+      const it = await crm.page(name("Open house"), {
+        event: eventIn(30),
+        program: "E2E Nursing",
+        createApplication: true,
+        pipelineCode: funnel.code,
+        stageCode: funnel.stages[1].code,
         tags: [tag],
-        funnel: funnel.id,
-        funnelStage: funnel.stages[1].id,
-        applicationTags: [tag],
-        title: true,
+        lifecycleStage: "qualified",
+        ownerId: crm.userId,
       });
-      for (const { deal } of [viaForm, viaChat]) expect(deal.metadata).toMatchObject(routing);
+      const event = await storedEvent(it.slug);
+      const people: string[] = [];
+      try {
+        const byForm = mail("form");
+        await signUpByForm(page, it.slug, byForm, `Rec Form ${run}`);
+        const viaForm = await filed(byForm);
+        people.push(viaForm.person.id);
 
-      expect(viaChat.person.metadata).toMatchObject({
-        email_consent: true,
-        email_consent_by: "chat",
-      });
-      const visits = await activitiesOf(viaChat.person.id, "&metadata__has_key=booking");
-      expect(visits).toHaveLength(1);
-      expect(visits[0]).toMatchObject({
-        title: it.name,
-        location: "E2E Health Sciences, room 101",
-        comment: "Signed up in chat with Recruit (AI).",
-        deal: viaChat.deal.id,
-        metadata: { booking: { event: it.slug, conversation: CONVERSATION } },
-      });
-      expect(Date.parse(String(visits[0].schedule_from))).toBe(Date.parse(event.startsAt));
-      const drafts = await activitiesOf(viaChat.person.id, "&metadata__has_key=follow_up");
-      const standard = eventMessage("confirmation", viaChat.person, { title: it.name, event });
-      expect(drafts).toHaveLength(1);
-      expect(drafts[0]).toMatchObject({
-        type: "email",
-        title: standard.subject,
-        comment: standard.body,
-        is_done: false,
-        metadata: {
-          follow_up: { channel: "email", kind: "confirmation", by: "Recruit (AI)", event: it.slug },
-        },
-      });
-      expect(mailSent().filter((m) => m.to === byChat)).toEqual([]);
+        const byChat = mail("chat");
+        const answer = await tools.call(key, "book_visit", {
+          event: it.slug,
+          first_name: "E2E",
+          last_name: `Rec Chat ${run}`,
+          email: byChat,
+          conversation: CONVERSATION,
+        });
+        expect(answer.isError, answer.text).toBe(false);
+        expect(answer.data).toEqual({ booked: true, event: it.name, when: eventWhen(event) });
+        const viaChat = await filed(byChat);
+        people.push(viaChat.person.id);
 
-      // Someone on file with that email is reused, never made twice.
-      const known = mail("known");
-      const onFile = await prospectOf(crm, name("Known"), { email: known });
-      people.push(onFile.id);
-      const again = await tools.call(key, "book_visit", {
-        event: it.slug,
-        first_name: "E2E",
-        last_name: `Rec Someone Else ${run}`,
-        email: known,
-      });
-      expect(again.isError, again.text).toBe(false);
-      const reused = await filed(known);
-      expect(reused.person).toMatchObject({ id: onFile.id, name: onFile.name });
-      expect(reused.person.metadata).toMatchObject({ email_consent: true });
-    } finally {
-      await clearRecords(crm, people);
-    }
-  });
+        // Filed as the form files: the page's stage and counselor, its funnel and stage, its tags on both.
+        const routing =
+          (await crm.call<WebForm>("GET", `/web-forms/${it.slug}/`)).routing.deal_metadata ?? {};
+        const filedAs = ({ person, deal }: Awaited<ReturnType<typeof filed>>) => ({
+          stage: person.lifecycle_stage,
+          counselor: person.owner,
+          tags: person.tags.map((t) => t.name).sort(),
+          funnel: deal.pipeline,
+          funnelStage: deal.stage,
+          applicationCounselor: deal.owner,
+          applicationTags: deal.tags.map((t) => t.name).sort(),
+          title: deal.title === applicationTitle(person.name, "E2E Nursing"),
+        });
+        expect(filedAs(viaChat)).toEqual(filedAs(viaForm));
+        expect(filedAs(viaForm)).toMatchObject({
+          stage: "qualified",
+          counselor: crm.userId,
+          tags: [tag],
+          funnel: funnel.id,
+          funnelStage: funnel.stages[1].id,
+          applicationTags: [tag],
+          title: true,
+        });
+        for (const { deal } of [viaForm, viaChat]) expect(deal.metadata).toMatchObject(routing);
 
-  test("rec-04: an event that is closed, unpublished or not an event is refused as not open, with list_events to call, and nothing is filed", async () => {
-    const closed = await crm.page(name("Closed"), {
-      event: eventIn(10, { signUpBy: new Date(Date.now() - HOUR).toISOString() }),
+        expect(viaChat.person.metadata).toMatchObject({
+          email_consent: true,
+          email_consent_by: "chat",
+        });
+        const visits = await activitiesOf(viaChat.person.id, "&metadata__has_key=booking");
+        expect(visits).toHaveLength(1);
+        expect(visits[0]).toMatchObject({
+          title: it.name,
+          location: "E2E Health Sciences, room 101",
+          comment: "Signed up in chat with Recruit (AI).",
+          deal: viaChat.deal.id,
+          metadata: { booking: { event: it.slug, conversation: CONVERSATION } },
+        });
+        expect(Date.parse(String(visits[0].schedule_from))).toBe(Date.parse(event.startsAt));
+        const drafts = await activitiesOf(viaChat.person.id, "&metadata__has_key=follow_up");
+        const standard = eventMessage("confirmation", viaChat.person, { title: it.name, event });
+        expect(drafts).toHaveLength(1);
+        expect(drafts[0]).toMatchObject({
+          type: "email",
+          title: standard.subject,
+          comment: standard.body,
+          is_done: false,
+          metadata: {
+            follow_up: {
+              channel: "email",
+              kind: "confirmation",
+              by: "Recruit (AI)",
+              event: it.slug,
+            },
+          },
+        });
+        expect(mailSent().filter((m) => m.to === byChat)).toEqual([]);
+
+        // Someone on file with that email is reused, never made twice.
+        const known = mail("known");
+        const onFile = await prospectOf(crm, name("Known"), { email: known });
+        people.push(onFile.id);
+        const again = await tools.call(key, "book_visit", {
+          event: it.slug,
+          first_name: "E2E",
+          last_name: `Rec Someone Else ${run}`,
+          email: known,
+        });
+        expect(again.isError, again.text).toBe(false);
+        const reused = await filed(known);
+        expect(reused.person).toMatchObject({ id: onFile.id, name: onFile.name });
+        expect(reused.person.metadata).toMatchObject({ email_consent: true });
+      } finally {
+        await clearRecords(crm, people);
+      }
     });
-    const draft = await crm.page(name("Unpublished"), { published: false, event: eventIn(10) });
-    const plain = await crm.page(name("Not an event"));
-    const email = mail("closed");
-    for (const slug of [closed.slug, draft.slug, plain.slug, `e2e-rec-none-${run}`]) {
-      const answer = await tools.call(key, "book_visit", {
-        event: slug,
-        first_name: "E2E",
-        last_name: `Rec Closed ${run}`,
-        email,
-      });
-      expect(answer.isError, slug).toBe(true);
-      expect(answer.text, slug).toBe(NOT_OPEN);
-    }
-    expect(await byEmail(email)).toEqual([]);
-  });
 
-  test("rec-05: the same email signing up for the same event again, in chat or after the page's form, gets the same “booked” answer and nothing is filed twice", async ({
-    page,
-  }) => {
-    const funnel = await funnelOf(["E2E Inquiry"]);
-    const it = await crm.page(name("Twice"), {
-      event: eventIn(25),
-      createApplication: true,
-      pipelineCode: funnel.code,
+    test("rec-04: an event that is closed, unpublished or not an event is refused as not open, with list_events to call, and nothing is filed", async () => {
+      const closed = await crm.page(name("Closed"), {
+        event: eventIn(10, { signUpBy: new Date(Date.now() - HOUR).toISOString() }),
+      });
+      const draft = await crm.page(name("Unpublished"), { published: false, event: eventIn(10) });
+      const plain = await crm.page(name("Not an event"));
+      const email = mail("closed");
+      for (const slug of [closed.slug, draft.slug, plain.slug, `e2e-rec-none-${run}`]) {
+        const answer = await tools.call(key, "book_visit", {
+          event: slug,
+          first_name: "E2E",
+          last_name: `Rec Closed ${run}`,
+          email,
+        });
+        expect(answer.isError, slug).toBe(true);
+        expect(answer.text, slug).toBe(NOT_OPEN);
+      }
+      expect(await byEmail(email)).toEqual([]);
     });
-    const booked = { booked: true, event: it.name, when: eventWhen(await storedEvent(it.slug)) };
-    const book = (email: string) =>
-      tools.call(key, "book_visit", {
-        event: it.slug,
-        first_name: "E2E",
-        last_name: `Rec Twice ${run}`,
-        email,
-      });
-    const people: (string | undefined)[] = [];
-    try {
-      const email = mail("twice");
-      expect((await book(email)).data).toEqual(booked);
-      const once = await countsOf(email);
-      expect(once).toEqual({ people: 1, deals: 1, visits: 1, drafts: 1 });
-      people.push((await byEmail(email))[0]?.id);
-      expect((await book(email)).data).toEqual(booked);
-      expect(await countsOf(email)).toEqual(once);
 
-      const formed = mail("formed");
-      await signUpByForm(page, it.slug, formed, `Rec Formed ${run}`);
-      people.push((await byEmail(formed))[0]?.id);
-      const before = await countsOf(formed);
-      expect((await book(formed)).data).toEqual(booked);
-      expect(await countsOf(formed)).toEqual(before);
-    } finally {
-      await clearRecords(crm, people);
-    }
+    test("rec-05: the same email signing up for the same event again, in chat or after the page's form, gets the same “booked” answer and nothing is filed twice", async ({
+      page,
+    }) => {
+      const funnel = await funnelOf(["E2E Inquiry"]);
+      const it = await crm.page(name("Twice"), {
+        event: eventIn(25),
+        createApplication: true,
+        pipelineCode: funnel.code,
+      });
+      const booked = { booked: true, event: it.name, when: eventWhen(await storedEvent(it.slug)) };
+      const book = (email: string) =>
+        tools.call(key, "book_visit", {
+          event: it.slug,
+          first_name: "E2E",
+          last_name: `Rec Twice ${run}`,
+          email,
+        });
+      const people: (string | undefined)[] = [];
+      try {
+        const email = mail("twice");
+        expect((await book(email)).data).toEqual(booked);
+        const once = await countsOf(email);
+        expect(once).toEqual({ people: 1, deals: 1, visits: 1, drafts: 1 });
+        people.push((await byEmail(email))[0]?.id);
+        expect((await book(email)).data).toEqual(booked);
+        expect(await countsOf(email)).toEqual(once);
+
+        const formed = mail("formed");
+        await signUpByForm(page, it.slug, formed, `Rec Formed ${run}`);
+        people.push((await byEmail(formed))[0]?.id);
+        const before = await countsOf(formed);
+        expect((await book(formed)).data).toEqual(booked);
+        expect(await countsOf(formed)).toEqual(before);
+      } finally {
+        await clearRecords(crm, people);
+      }
+    });
   });
 
   test("rec-06: save_inquiry notes “Inquiry in chat” on the record with that email, found or new, owned by the program's counselor, and email consent is Yes", async ({
@@ -1323,7 +1345,9 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
       const voice = `E2E: warm, brief and plain; mention the open house ${run}.`;
       await openTab(page, "Name and voice");
       const field = panel(page).getByLabel("How should Recruit sound?");
-      const own = panel(page).locator("section").filter({ has: field });
+      const own = panel(page)
+        .locator("section")
+        .filter({ has: page.getByLabel("How should Recruit sound?") });
       const save = own.getByRole("button", { name: "Save", exact: true });
       await expect(field).toHaveAttribute("maxlength", "1500");
       await expect(
@@ -1367,29 +1391,41 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
     });
   });
 
-  test("rec-29: AI notice, Guardrails (flagged prompts hidden), Model and Spend are the SDK's own tabs", async ({
-    page,
-  }) => {
-    await openTab(page, "AI notice");
-    for (const [ours, sdk] of [
-      ["AI notice", "Disclaimers"],
-      ["Guardrails", "Safety"],
-      ["Model", "LLM Configuration"],
-      ["Spend", "Billing"],
-    ]) {
-      await tab(page, ours).click();
-      await expect(panel(page).getByRole("heading", { name: sdk, exact: true }), ours).toBeVisible({
-        timeout: 60_000,
-      });
-    }
-    await tab(page, "Guardrails").click();
-    await expect(panel(page).getByRole("heading", { name: "Safety", exact: true })).toBeVisible();
-    await expect(panel(page).getByRole("button", { name: "View Flagged Prompts" })).toHaveCount(0);
+  test.describe("the SDK's spend tab with no cap set", () => {
+    // The SDK's spend-cap reads, until its fix: see SPEND_CAPS.
+    test.use({ allowedConsoleErrors: [SPEND_CAPS] });
+
+    test("rec-29: AI notice, Guardrails (flagged prompts hidden), Model and Spend are the SDK's own tabs", async ({
+      page,
+    }) => {
+      await openTab(page, "AI notice");
+      for (const [ours, sdk] of [
+        ["AI notice", "Disclaimers"],
+        ["Guardrails", "Safety"],
+        ["Model", "LLM Configuration"],
+        ["Spend", "Billing"],
+      ]) {
+        await tab(page, ours).click();
+        await expect(
+          panel(page).getByRole("heading", { name: sdk, exact: true }),
+          ours,
+        ).toBeVisible({
+          timeout: 60_000,
+        });
+      }
+      await tab(page, "Guardrails").click();
+      await expect(panel(page).getByRole("heading", { name: "Safety", exact: true })).toBeVisible();
+      await expect(panel(page).getByRole("button", { name: "View Flagged Prompts" })).toHaveCount(
+        0,
+      );
+    });
   });
 
   test.describe("the agent's grants", () => {
     // The SDK's data layer logs a failed read, and so does RTK Query in a production build.
-    test.use({ allowedConsoleErrors: [PERMISSIONS, /iblFetchBaseQuery/, /status:? (of )?500\b/] });
+    test.use({
+      allowedConsoleErrors: allowConsole(PERMISSIONS, /iblFetchBaseQuery/, /status:? (of )?500\b/),
+    });
 
     // The frame's own question: it alone asks about the connectors too (components/recruit/agent-frame.tsx).
     const framesAsk = (route: Route) => (route.request().postData() ?? "").includes("/mcpservers/");
@@ -1397,20 +1433,23 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
     test("rec-30: the SDK tabs' buttons show only with the admin's grants on Recruit, and a grant read that fails says so", async ({
       page,
     }) => {
-      await openTab(page, "Guardrails");
-      const edit = panel(page).getByRole("button", { name: "Edit" });
-      await expect(edit.first()).toBeVisible({ timeout: 60_000 });
+      // Sources' Add Resource follows these grants; Guardrails' Edit, the agent's own field permissions.
+      await openTab(page, "Sources");
+      const add = panel(page).getByRole("button", { name: "Add Resource" });
+      await expect(add).toBeVisible({ timeout: 60_000 });
 
       // The platform answers no grant on the agent.
       await page.route(PERMISSIONS, (route) =>
         framesAsk(route) ? route.fulfill({ json: {} }) : route.continue(),
       );
       await page.reload();
-      await tab(page, "Guardrails").click();
-      await expect(panel(page).getByRole("heading", { name: "Safety", exact: true })).toBeVisible({
-        timeout: 60_000,
-      });
-      await expect(edit).toHaveCount(0);
+      await tab(page, "Sources").click();
+      await expect(panel(page).getByRole("heading", { name: "Datasets", exact: true })).toBeVisible(
+        {
+          timeout: 60_000,
+        },
+      );
+      await expect(add).toHaveCount(0);
 
       await page.unroute(PERMISSIONS);
       await page.route(PERMISSIONS, (route) =>
@@ -1514,7 +1553,8 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
       const stored = await settingsOf(crm);
       expect(stored.handoffCounselorId).toBe(crm.userId);
       expect(stored.counselors?.[renamed.toLowerCase()]).toBe(crm.userId);
-      expect(stored.counselors?.[program]).toBeUndefined();
+      // Unset: the platform's merge never deletes a key, so a removed one stays as null.
+      expect(stored.counselors?.[program] ?? null).toBeNull();
     } finally {
       await crm.settings({ counselors: { [program]: null, [renamed.toLowerCase()]: null } });
       await restore();
@@ -1553,7 +1593,11 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
   test.describe("a save that fails", () => {
     // The SDK's data layer logs a failed write, and so does RTK Query in a production build.
     test.use({
-      allowedConsoleErrors: [METADATA, /iblFetchBaseQuery/, /status:? (of )?(400|502)\b/],
+      allowedConsoleErrors: allowConsole(
+        METADATA,
+        /iblFetchBaseQuery/,
+        /status:? (of )?(400|502)\b/,
+      ),
     });
 
     test("rec-36: a save that fails shows the platform's message, else “That didn’t save”", async ({

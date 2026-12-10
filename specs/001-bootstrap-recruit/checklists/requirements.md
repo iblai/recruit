@@ -41,7 +41,7 @@
   names), and the Chief of Staff's and Recruit's tool names (FR-153, FR-132), which are the
   agents' contract and are tested by name. Everything else implementation-level is in
   first-recruit-reference.md.
-- Counts from the assembled spec: 26 stories, 724 acceptance scenarios carrying 730 checkpoint ids
+- Counts from the assembled spec: 26 stories, 725 acceptance scenarios carrying 731 checkpoint ids
   in 36 journeys, all 52 of the first recruit's checkpoints cited, 108 functional requirements, 11
   success criteria. Every checkpoint id is unique and every FR referenced is defined.
 - The three clarifications this feature needed were asked and answered before writing (spec

@@ -55,6 +55,19 @@ describe("platformFetch", () => {
     });
   });
 
+  it("asks again after the wait a throttled call names", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ detail: "Expected available in 1 second." }), {
+          status: 429,
+          headers: { "Retry-After": "0.01" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: 2 })));
+    await expect(platformFetch("/api/z/")).resolves.toEqual({ ok: 2 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("answers an empty body as nothing", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await expect(platformFetch("/api/z/", { method: "DELETE" })).resolves.toBeUndefined();

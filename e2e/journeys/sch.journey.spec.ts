@@ -8,7 +8,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 import { format } from "date-fns";
 import { test, expect } from "../fixtures/test";
 import { crmOf, localAt, sweep, type Crm } from "../fixtures/crm";
-import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { APP_HOST, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
 import type { Activity, Deal, Organization, Person, Tag } from "../../lib/crm/types";
 
 const main = (page: Page) => page.locator("#main-content");
@@ -94,9 +94,12 @@ test.beforeEach(async ({ page }) => {
     metadata: { school_type: "high_school" },
   });
   await crm.tagRecord("organizations", lincoln.id, tag.id);
-  const abroad = await crm.call<Organization>("POST", "/organizations/", {
+  const made = await crm.call<Organization>("POST", "/organizations/", {
     name: name("Abroad"),
     address: { country: "Canada" },
+  });
+  // The platform makes the caller the owner of a school created with none; only an edit clears it.
+  const abroad = await crm.call<Organization>("PATCH", `/organizations/${made.id}/`, {
     owner: null,
   });
   const open = await crm.activity({
@@ -213,6 +216,9 @@ test.describe("Journey 10: Schools — the list", () => {
     const members = lists(page, "members");
     const tags = lists(page, "tags");
     await visit(page, schoolsUrl());
+    // The unfiltered list, which Clear brings back from the cache without asking again.
+    await expect(main(page).getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
+    const unfiltered = await main(page).getByRole("row").count();
     await searchBox(page).fill(run);
     await expect(row(main(page), seeded.abroad.name)).toBeVisible({ timeout: 30_000 });
 
@@ -242,9 +248,7 @@ test.describe("Journey 10: Schools — the list", () => {
     await expect(searchBox(page)).toHaveValue("");
     await expect(main(page).getByRole("button", { name: "Any counselor" })).toBeVisible();
     await expect(main(page).getByRole("button", { name: "Any tag" })).toBeVisible();
-    await expect
-      .poll(() => ["name", "owner", "tags"].some((k) => asked.at(-1)?.searchParams.has(k)))
-      .toBe(false);
+    await expect(main(page).getByRole("row")).toHaveCount(unfiltered);
   });
 
   test("sch-05: nothing matching says “No schools match these filters”; no schools at all says “No schools yet” with Add your first school", async ({
@@ -313,7 +317,9 @@ test.describe("Journey 10: Schools — New school", () => {
     await page.keyboard.press("Escape");
     for (const label of ["Street", "City", "State / region", "Postal code", "Country"])
       await expect(dialog.getByLabel(label, { exact: true })).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Counselor" })).toContainText("(me)");
+    await expect(dialog.getByRole("button", { name: "Counselor", exact: true })).toContainText(
+      "(me)",
+    );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
@@ -485,7 +491,7 @@ test.describe("Journey 10: Schools — a school’s record", () => {
       metadata: { graduation_year: "2027" },
     });
     await openRecord(page, tabbed.id);
-    const panel = main(page).getByRole("tabpanel");
+    const panel = tabPanel(main(page));
     await expect(panel.getByRole("columnheader")).toHaveText([
       "Name",
       "Stage",
@@ -529,9 +535,7 @@ test.describe("Journey 10: Schools — a school’s record", () => {
     await expect(
       main(page).getByText(`Add the students you are recruiting from ${empty.name}`),
     ).toBeVisible();
-    await expect(
-      main(page).getByRole("tabpanel").getByRole("button", { name: "Add prospect" }),
-    ).toBeVisible();
+    await expect(tabPanel(main(page)).getByRole("button", { name: "Add prospect" })).toBeVisible();
   });
 
   test("sch-14: Applications pages the school’s applications with New application prefilled; with none, “No prospect from <school> has started an application yet.”", async ({
@@ -546,7 +550,7 @@ test.describe("Journey 10: Schools — a school’s record", () => {
 
     const { deal } = await prospectOf(applied, {}, true);
     await openRecord(page, applied.id, "Applications");
-    const panel = main(page).getByRole("tabpanel");
+    const panel = tabPanel(main(page));
     await expect(row(panel, deal!.title)).toContainText("Open");
     await expect(panel.getByText("1 application", { exact: true })).toBeVisible();
     expect(
@@ -557,7 +561,7 @@ test.describe("Journey 10: Schools — a school’s record", () => {
           u.searchParams.get("page_size") === "50",
       ),
     ).toBe(true);
-    await panel.getByRole("button", { name: "New application" }).click();
+    await panel.getByRole("link", { name: "New application" }).click();
     const dialog = page.getByRole("dialog", { name: "New application" });
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await expect(dialog.getByLabel("School", { exact: true })).toContainText(applied.name);

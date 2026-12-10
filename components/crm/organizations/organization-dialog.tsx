@@ -119,12 +119,12 @@ export function OrganizationDialog({
           <div className="grid gap-3 px-4 pb-4">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
               <div className="grid gap-1.5">
-                <Label htmlFor="school-name" className="gap-1">
-                  {t("dialog.name")}
-                  <span className="text-destructive" aria-hidden>
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="school-name">{t("dialog.name")}</Label>
+                  <span className="text-destructive text-sm" aria-hidden>
                     *
                   </span>
-                </Label>
+                </div>
                 <Input
                   id="school-name"
                   ref={nameRef}

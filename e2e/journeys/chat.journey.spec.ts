@@ -8,11 +8,12 @@
  * served by the test at an address the browser never reaches.
  */
 import type { Browser, FrameLocator, Page, Response } from "@playwright/test";
-import { test, expect, audit } from "../fixtures/test";
+import { test, expect, allowConsole, audit, standing } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import { change, institutionOf, platformOf, settingsOf } from "../fixtures/agents";
+import { openShowing, pollShowing } from "../fixtures/kept";
 import { APP_URL, landOnHome, stamp } from "../fixtures/session";
-import { chatUrl, publicUrl, recruitOf, recruitTurns } from "../fixtures/visitor";
+import { chatUrl, publicUrl, recruitOf, recruitTurns, STAFF_LOOKUPS } from "../fixtures/visitor";
 import {
   STUDENT_PROMPTS,
   STUDENT_SAFETY_PROMPT,
@@ -104,6 +105,27 @@ async function ask(scope: Scope, text: string) {
   return replies.last().innerText();
 }
 
+/** The chat page as the server now sends it, no browser: its title and policy follow the settings it holds. */
+async function served(page: Page, url = chatUrl(org)) {
+  const res = await page.request.get(url);
+  const html = await res.text();
+  return {
+    html,
+    title: /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "",
+    policy: res.headers()["content-security-policy"] ?? "",
+  };
+}
+
+/** Waits until the chat page lets `site` frame it. */
+const framable = (page: Page, site: string) =>
+  pollShowing(async () => (await served(page)).policy).toContain(`frame-ancestors 'self' ${site}`);
+
+/** The AI line once the chat draws it, reading `text`: quick to fail on an older answer. */
+async function lineReads(page: Page, text: string) {
+  await expect(page.getByText(AI_LINE)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(AI_LINE)).toHaveText(text, { timeout: 1_000 });
+}
+
 /** The chat on the landing page open in `page`, scrolled into view so it loads. */
 async function chatOnPage(page: Page) {
   await page.getByTitle("Ask a question").scrollIntoViewIfNeeded();
@@ -127,7 +149,8 @@ async function browserIn(browser: Browser, locale: string) {
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(`${m.text()} ${m.location().url.split(/[?#]/)[0]}`);
+    const said = `${m.text()} ${m.location().url.split(/[?#]/)[0]}`;
+    if (m.type() === "error" && !standing(said)) errors.push(said);
   });
   page.on("pageerror", (e) => errors.push(e.message));
   return {
@@ -147,7 +170,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     });
     try {
       const school = await institutionOf(crm, org);
-      await page.goto(chatUrl(org));
+      await openShowing(page, chatUrl(org), () => lineReads(page, notice(school)));
       const band = page.getByRole("banner");
       await expect(band).toContainText(school, { timeout: 60_000 });
       await expect(band.getByText("Admissions", { exact: true })).toBeVisible();
@@ -166,8 +189,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     const restore = await change(crm, { studentMcpServerId: null });
     try {
       const school = await institutionOf(crm, org);
-      await page.goto(chatUrl(org));
-      await expect(page.getByText(AI_LINE)).toHaveText(answersOnly(school), { timeout: 60_000 });
+      await openShowing(page, chatUrl(org), () => lineReads(page, answersOnly(school)));
     } finally {
       await restore();
     }
@@ -193,6 +215,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     await unavailable();
     const restore = await change(crm, { studentAgentId: null });
     try {
+      await pollShowing(async () => (await served(page)).title).toBe("This chat is not available");
       await page.goto(chatUrl(org));
       await unavailable();
     } finally {
@@ -201,6 +224,8 @@ test.describe("Journey 13: The public chat — the chat page", () => {
   });
 
   test("chat-04: while the chat starts the SDK spinner shows alone", async ({ page }) => {
+    // chat-03 has just put Recruit back.
+    await pollShowing(async () => (await served(page)).title).toMatch(/^Chat with admissions/);
     // The page's scripts held: the chat as the server sends it, before it starts.
     let release = () => {};
     const gate = new Promise<void>((done) => (release = done));
@@ -249,31 +274,38 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     await expect(page.getByRole("button", { name: EXTRAS })).toHaveCount(0);
   });
 
-  test("chat-08: with a staff member signed in on the same browser the visitor stays anonymous, and no staff session rides along", async () => {
-    // The admin's own browser: their session sits in this origin's storage.
-    const secrets = await admin.evaluate(() =>
-      [localStorage.getItem("dm_token"), localStorage.getItem("axd_token")].filter(
-        (s): s is string => !!s,
-      ),
-    );
-    expect(secrets.length, "the staff member is signed in").toBeGreaterThan(0);
-    const carried: string[] = [];
-    admin.on("request", (r) => {
-      const seen = `${r.url()} ${Object.values(r.headers()).join(" ")}`;
-      if (secrets.some((s) => seen.includes(s))) carried.push(r.url().split(/[?#]/)[0]);
+  test.describe("a staff member signed in on the same browser", () => {
+    // The SDK's staff lookups in the visitor chat, until its fix: see STAFF_LOOKUPS.
+    test.use({ allowedConsoleErrors: allowConsole(...STAFF_LOOKUPS) });
+
+    test("chat-08: with a staff member signed in on the same browser the visitor stays anonymous, and no staff session rides along", async () => {
+      // The admin's own browser: their session sits in this origin's storage.
+      const secrets = await admin.evaluate(() =>
+        [localStorage.getItem("dm_token"), localStorage.getItem("axd_token")].filter(
+          (s): s is string => !!s,
+        ),
+      );
+      expect(secrets.length, "the staff member is signed in").toBeGreaterThan(0);
+      // Left first: the admin's own page may still be reading with their session.
+      await admin.goto("about:blank");
+      const carried: string[] = [];
+      admin.on("request", (r) => {
+        const seen = `${r.url()} ${Object.values(r.headers()).join(" ")}`;
+        if (secrets.some((s) => seen.includes(s))) carried.push(r.url().split(/[?#]/)[0]);
+      });
+      const { sent } = await recruitTurns(admin, null);
+      const started = admin.waitForResponse(startsSession, { timeout: 60_000 });
+      await admin.goto(chatUrl(org));
+      expect(new URL((await started).url()).pathname).toMatch(/\/users\/anonymous\/sessions\/$/);
+      await say(admin, `E2E: a visitor's question ${run}`);
+      const told = await turn(sent);
+      expect(told.flow?.username).toBe("anonymous");
+      expect(
+        secrets.some((s) => JSON.stringify(told).includes(s)),
+        "the turn carries the staff session",
+      ).toBe(false);
+      expect(carried, "requests carrying the staff session").toEqual([]);
     });
-    const { sent } = await recruitTurns(admin, null);
-    const started = admin.waitForResponse(startsSession, { timeout: 60_000 });
-    await admin.goto(chatUrl(org));
-    expect(new URL((await started).url()).pathname).toMatch(/\/users\/anonymous\/sessions\/$/);
-    await say(admin, `E2E: a visitor's question ${run}`);
-    const told = await turn(sent);
-    expect(told.flow?.username).toBe("anonymous");
-    expect(
-      secrets.some((s) => JSON.stringify(told).includes(s)),
-      "the turn carries the staff session",
-    ).toBe(false);
-    expect(carried, "requests carrying the staff session").toEqual([]);
   });
 
   test("chat-09: a returning visitor starts a new conversation, and earlier messages are not shown", async ({
@@ -437,6 +469,9 @@ test.describe("Journey 13: The public chat — refusals", () => {
 });
 
 test.describe("Journey 13: The public chat — what Recruit is told", () => {
+  // chat-16's school page loads the script from localhost: Chrome asks before a public page reaches loopback.
+  test.use({ permissions: ["local-network-access"] });
+
   test("chat-12: on a landing page Recruit is told the page, its event’s date and place, its lessons, and whether the form beside it is still open", async ({
     page,
   }) => {
@@ -496,6 +531,9 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
     try {
       const school = await institutionOf(crm, org);
       const draft = await crm.page(name("Draft"), { published: false });
+      await pollShowing(async () =>
+        (await served(page, chatUrl(org, `?page=${draft.slug}`))).html.includes(email),
+      ).toBe(true);
       const { sent } = await recruitTurns(page, null);
       for (const [n, query] of [`?page=${draft.slug}`, "?page=Not%20a%20page!"].entries()) {
         await page.goto(chatUrl(org, query));
@@ -526,6 +564,7 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
     const it = await crm.page(name("Where"));
     const restore = await change(crm, { websiteOrigins: [SITE] });
     try {
+      await framable(page, SITE);
       const { sent } = await recruitTurns(page, "E2E: noted.");
       await page.goto(chatUrl(org));
       await say(page, "E2E: One.");
@@ -558,11 +597,15 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
 });
 
 test.describe("Journey 13: The public chat — the launcher", () => {
+  // The school's https page loads the script from localhost: Chrome asks before a public page reaches loopback.
+  test.use({ permissions: ["local-network-access"] });
+
   test("chat-19: the launcher pasted with its platform puts “Ask admissions” at the bottom right (label and color settable), opening the chat in a panel of 400 × 640 at most that fits a phone, which the button hides and shows again", async ({
     page,
   }) => {
     const restore = await change(crm, { websiteOrigins: [SITE] });
     try {
+      await framable(page, SITE);
       await site(page, `${SITE}/`, `data-platform="${org}"`);
       const launcher = page.getByRole("button", { name: "Ask admissions", exact: true });
       await expect(launcher).toBeVisible({ timeout: 30_000 });
@@ -625,6 +668,7 @@ test.describe("Journey 13: The public chat — the launcher", () => {
   }) => {
     const restore = await change(crm, { websiteOrigins: [SITE] });
     try {
+      await framable(page, SITE);
       await site(page, `${ELSEWHERE}/`, `data-platform="${org}"`);
       const served = page.waitForResponse(
         (r) => new URL(r.url()).pathname === `/chat/${encodeURIComponent(org)}`,
@@ -648,6 +692,7 @@ test.describe("Journey 13: The public chat — the launcher", () => {
   }) => {
     const restore = await change(crm, { websiteOrigins: [SITE] });
     try {
+      await framable(page, SITE);
       const school = await institutionOf(crm, org);
       const { sent } = await recruitTurns(page, null);
       await site(page, `${SITE}/`, `data-platform="${org}"`);

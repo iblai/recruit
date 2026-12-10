@@ -56,9 +56,12 @@ export function FollowUpDialog({
   const tc = useTranslations("contact");
   const { username } = useSession();
   const { adminMode } = useAdminMode();
-  const { settings, branding } = useRecruitSettings();
+  const { settings, branding, isLoading: settingsLoading } = useRecruitSettings();
   const { send, quiet } = useOutbox();
-  const { data: person } = useGetPersonQuery(activity?.person ?? "", { skip: !activity?.person });
+  // `currentData`: the dialog stays mounted, and `data` would hold the last draft's person meanwhile.
+  const { currentData: person } = useGetPersonQuery(activity?.person ?? "", {
+    skip: !activity?.person,
+  });
   const [update] = useUpdateActivityMutation();
   const [markDone, done] = useMarkActivityDoneMutation();
   const [subject, setSubject] = useState("");
@@ -99,6 +102,8 @@ export function FollowUpDialog({
       ? t("left.noPostal")
       : "";
   const text = withLine(body, line);
+  // The text is whole once the person and recruit's settings are read (FR-178).
+  const whole = !!person && !settingsLoading;
   const tooLong = !!dm && text.length > DM_MAX;
   const window = sendCheck(settings);
   const via =
@@ -236,6 +241,7 @@ export function FollowUpDialog({
           </Button>
           <Button
             variant="outline"
+            disabled={!whole || !!refusal}
             onClick={async () => {
               await navigator.clipboard.writeText(text);
               toast.success(t("copied"));

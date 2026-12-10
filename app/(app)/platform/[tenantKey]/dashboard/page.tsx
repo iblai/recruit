@@ -352,10 +352,11 @@ function Panel({
     <section className="flex min-w-0 flex-col rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-4 py-2.5">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-1 text-sm font-semibold text-gray-900">
-            <span className="truncate">{title}</span>
+          {/* The tip beside the heading, not in it: its name stays the title. */}
+          <div className="flex items-center gap-1">
+            <h2 className="truncate text-sm font-semibold text-gray-900">{title}</h2>
             {tip && tipLabel ? <InfoTip label={tipLabel}>{tip}</InfoTip> : null}
-          </h2>
+          </div>
           {description ? (
             <p className="text-muted-foreground truncate text-xs">{description}</p>
           ) : null}

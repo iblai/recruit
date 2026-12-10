@@ -6,7 +6,7 @@
  * are `E2E`-named and swept after the run.
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, localAt, sweep, type Crm } from "../fixtures/crm";
 import { chiefOf, platformOf, withoutChief } from "../fixtures/agents";
 import { APP, APP_HOST, APP_URL, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
@@ -185,7 +185,7 @@ test.describe("Journey 11: Home — the conversation", () => {
 
   test("home-05: Funnel opens the Funnel dashboard", async ({ page }) => {
     await visit(page, homeUrl(org));
-    await main(page).getByRole("button", { name: "Funnel", exact: true }).click();
+    await main(page).getByRole("link", { name: "Funnel", exact: true }).click();
     await page.waitForURL((url) => url.pathname === `${home(org)}/dashboard`, { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Funnel" })).toBeVisible({
       timeout: 60_000,
@@ -458,7 +458,7 @@ test.describe("Journey 11: Home — the setup card", () => {
     });
     await expect(meet.getByLabel("Institution name (how the agent refers to you)")).toBeEditable();
     await expect(setUp(meet)).toBeEnabled();
-    await expect(meet.getByRole("button", { name: "Settings", exact: true })).toHaveAttribute(
+    await expect(meet.getByRole("link", { name: "Settings", exact: true })).toHaveAttribute(
       "href",
       `${home(org)}/settings?tab=agent`,
     );
@@ -533,7 +533,7 @@ test.describe("Journey 11: Home — the setup card", () => {
   });
 
   test.describe("an unreadable status", () => {
-    test.use({ allowedConsoleErrors: [METADATA, /data-layer/] });
+    test.use({ allowedConsoleErrors: allowConsole(METADATA, /data-layer/) });
 
     test("home-16: when the setup status cannot be read the error shows and Set up stays disabled", async ({
       page,

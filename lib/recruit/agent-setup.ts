@@ -243,7 +243,11 @@ async function mintKey(platform: string, name: string, ownerFallback: boolean) {
       body: { name, platform_key: platform, ...body },
     });
 
-  await drop();
+  // The last key, when the platform lists one: deleting a missing key is a 404 the browser logs.
+  const keys = await platformFetch<{ results?: { name: string }[] } | { name: string }[]>(
+    `${tokens}?platform_key=${enc(platform)}`,
+  );
+  if (rowsOf(keys).some((k) => k.name === name)) await drop();
   type Policy = { id: number; name: string };
   const policies = await platformFetch<{ results?: Policy[] } | Policy[]>(
     `/api/core/rbac/policies/?name=${enc(TOOLS_POLICY)}&include_users=false&include_groups=false`,
@@ -452,7 +456,8 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
     });
   }
 
-  // Best effort: a prompt is worth having without its category, and the run without the prompts.
+  // Best effort: the run is worth having without the prompts. No category: the platform's are global,
+  // and naming one it lacks is refused.
   try {
     const listed = rowsOf(
       await platformFetch<{ results?: { prompt: string }[] } | { prompt: string }[]>(
@@ -461,18 +466,11 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
     );
     const have = new Set(listed.map((p) => p.prompt));
     const path = `/api/ai-prompt/orgs/${enc(platform)}/users/${enc(username)}/prompt/`;
-    for (const prompt of spec.prompts.filter((p) => !have.has(p))) {
-      const body = { prompt, is_system: false, mentor: agentId, platform };
+    for (const prompt of spec.prompts.filter((p) => !have.has(p)))
       await platformFetch(path, {
         method: "POST",
-        body: { ...body, category: "Recruitment" },
-      }).catch((e) => {
-        const data = (e as { data?: unknown }).data;
-        if (failedWith(e) !== 400 || !data || typeof data !== "object" || !("category" in data))
-          throw e;
-        return platformFetch(path, { method: "POST", body });
+        body: { prompt, is_system: false, mentor: agentId, platform },
       });
-    }
     log({ key: "prompts" });
   } catch (e) {
     log({
@@ -501,11 +499,11 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
 export const toolEndpoint = (platform: string, appUrl = config.appUrl()) =>
   `${appUrl.replace(/\/+$/, "")}/api/mcp/${enc(platform)}`;
 
-/** Whether a tool endpoint answers at its https address: it takes only POST, so a GET's 405 proves it is there (home-17, cos-20). */
+/** Whether a tool endpoint answers at its https address: its DELETE's 204 proves it is there, where a GET's 405 would log an error (home-17, cos-20). */
 export async function endpointAnswers(url: string): Promise<boolean> {
   if (!url.startsWith("https://")) return false;
   try {
-    return (await fetch(url, { method: "GET", cache: "no-store" })).status === 405;
+    return (await fetch(url, { method: "DELETE", cache: "no-store" })).status === 204;
   } catch {
     return false;
   }

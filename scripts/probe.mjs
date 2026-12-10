@@ -159,8 +159,34 @@ const PROBES = [
     ),
   },
   {
-    name: "recruit's origin: the agent chat over HTTP",
+    name: "recruit's origin: the agent chat socket",
     needs: ["DOMAIN", "NEXT_PUBLIC_APP_URL"],
+    run: () =>
+      new Promise((resolve, reject) => {
+        // An unknown session, so no agent runs; the platform reading the frame is the pass.
+        const socket = new WebSocket(`wss://asgi.data.${env.DOMAIN}/ws/langflow/`, {
+          headers: { Origin: origin() },
+        });
+        const timer = setTimeout(() => done(new Error("no answer in 15 s")), 15_000);
+        const done = (result) => {
+          clearTimeout(timer);
+          socket.onmessage = socket.onerror = socket.onclose = null;
+          socket.close();
+          if (result instanceof Error) reject(result);
+          else resolve(result);
+        };
+        socket.onopen = () =>
+          socket.send(JSON.stringify({ session_id: randomUUID(), token: "", prompt: "probe" }));
+        socket.onmessage = () =>
+          done(`/ws/langflow/ answers a frame from ${origin()}; a whole turn is the journeys'`);
+        socket.onerror = () => done(new Error("the socket refused the connection"));
+        socket.onclose = (e) => done(new Error(`the socket closed (${e.code}) without an answer`));
+      }),
+  },
+  {
+    name: "recruit's origin: the agent chat over HTTP (the fallback)",
+    needs: ["DOMAIN", "NEXT_PUBLIC_APP_URL"],
+    optional: true,
     run: preflight(() => `https://asgi.data.${env.DOMAIN}/api/mentor/chat/`, ["content-type"]),
   },
   {
@@ -188,18 +214,21 @@ const PROBES = [
 const redact = (s) => (env.TOKEN ? String(s).split(env.TOKEN).join("****") : String(s));
 
 const results = await Promise.all(
-  PROBES.map(async ({ name, needs, run }) => {
+  PROBES.map(async ({ name, needs, run, optional }) => {
     const absent = missing(needs);
     if (absent.length)
       return { mark: "-", name, line: `skipped: needs ${absent.map(where).join(", ")}` };
     try {
       return { mark: "✓", name, line: await run() };
     } catch (e) {
-      return { mark: "✗", name, line: e.cause?.message ?? e.message };
+      // An optional probe reports a route recruit doesn't rely on; it never fails the run.
+      return { mark: optional ? "~" : "✗", name, line: e.cause?.message ?? e.message };
     }
   }),
 );
 for (const { mark, name, line } of results) console.log(redact(`${mark} ${name}: ${line}`));
 const count = (mark) => results.filter((r) => r.mark === mark).length;
-console.log(`\nprobe: ${count("✓")} passed, ${count("✗")} failed, ${count("-")} skipped`);
-if (count("✓") !== results.length) process.exit(1);
+console.log(
+  `\nprobe: ${count("✓")} passed, ${count("✗")} failed, ${count("-")} skipped, ${count("~")} optional unavailable`,
+);
+if (count("✓") + count("~") !== results.length) process.exit(1);

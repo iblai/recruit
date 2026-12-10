@@ -33,6 +33,9 @@ export async function inShell(
             // The SDK's network check: online until `shellOffline`.
             if (cmd === "check_network_status")
               return !(window as unknown as { __shellOffline?: boolean }).__shellOffline;
+            // Tauri's own event plugin, which every build answers.
+            if (cmd === "plugin:event|listen") return 0;
+            if (cmd === "plugin:event|unlisten") return null;
             if (cmd === "open_external_url") {
               opened.push(String(args?.url));
               return null;

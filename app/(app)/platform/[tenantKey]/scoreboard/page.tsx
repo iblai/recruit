@@ -200,7 +200,13 @@ export default function ScoreboardPage() {
   return (
     <>
       <PageHeader icon={<Gauge />} title={tn("scoreboard")} description={t("description")} />
-      <div className="flex-1 overflow-auto p-4 md:p-6">
+      {/* Holds nothing focusable, so it takes focus itself for keyboard scrolling. */}
+      <section
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- axe scrollable-region-focusable
+        tabIndex={0}
+        aria-label={tn("scoreboard")}
+        className="focus-visible:ring-ring/50 flex-1 overflow-auto p-4 outline-none focus-visible:ring-2 md:p-6"
+      >
         <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {tiles.map((tile) => (
             <div
@@ -222,7 +228,7 @@ export default function ScoreboardPage() {
                 )}
               </dd>
               {tile.note && !tile.error ? (
-                <p className="text-muted-foreground mt-1 text-xs">{tile.note}</p>
+                <dd className="text-muted-foreground mt-1 text-xs">{tile.note}</dd>
               ) : null}
             </div>
           ))}
@@ -250,7 +256,7 @@ export default function ScoreboardPage() {
             </div>
           )}
         </section>
-      </div>
+      </section>
     </>
   );
 }

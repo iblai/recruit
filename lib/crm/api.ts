@@ -17,6 +17,7 @@ import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
 import { LOCAL_STORAGE_KEYS, redirectToAuthSpa } from "@/lib/iblai/auth-utils";
 import { readCurrentTenantKey, tenantKeyFromPath } from "@/lib/iblai/tenant";
+import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
 import { CRM_APP, SCOPE_MISSING, isOwnRecords } from "@/lib/crm/app";
 import { detailOf } from "@/lib/crm/detail";
 import { sampleSession, sampleVisitor } from "@/lib/recruit/sample/mode";
@@ -95,7 +96,7 @@ function cleanParams<T extends object>(params?: T) {
   return out;
 }
 
-const rawBaseQuery = fetchBaseQuery({
+const fetchQuery = fetchBaseQuery({
   baseUrl: `${config.dmUrl()}/api/crm`,
   prepareHeaders: (headers) => {
     const token =
@@ -107,6 +108,16 @@ const rawBaseQuery = fetchBaseQuery({
     return headers;
   },
 });
+
+/** Every CRM call, asked again while the platform throttles it. */
+const rawBaseQuery: typeof fetchQuery = (args, api, extra) =>
+  retryThrottled(
+    () => fetchQuery(args, api, extra),
+    ({ error, meta }) =>
+      error?.status === 429
+        ? throttleWaitMs(meta?.response?.headers.get("Retry-After"), detailOf(error.data))
+        : undefined,
+  );
 
 type Extra = Parameters<typeof rawBaseQuery>[2];
 

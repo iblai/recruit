@@ -8,23 +8,34 @@ import {
   settingsUrl,
   type PublicSettings,
 } from "@/lib/security/policy";
+import { keptRead } from "@/lib/iblai/kept";
+import { retryThrottled, throttledWait } from "@/lib/iblai/throttle";
 
-/** A platform's public settings, read with no credential and kept nowhere: `{}` when it has none, null when the read failed. */
+/** The platform's answer to a settings read: `{}` when it has none; a failure throws. */
+async function settingsOf(platform: string): Promise<PublicSettings> {
+  const res = await retryThrottled(
+    () =>
+      fetch(settingsUrl(platform), {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      }),
+    throttledWait,
+  );
+  // An unknown or inactive platform.
+  if (res.status === 404 || res.status === 403) return {};
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body: unknown = await res.json();
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("the answer is not a JSON object");
+  }
+  return body;
+}
+
+/** A platform's public settings, read with no credential and kept a minute: null when the read failed. */
 async function readPublicSettings(platform: string): Promise<PublicSettings | null> {
   if (!platform) return {};
   try {
-    const res = await fetch(settingsUrl(platform), {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    // An unknown or inactive platform.
-    if (res.status === 404 || res.status === 403) return {};
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const body: unknown = await res.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      throw new Error("the answer is not a JSON object");
-    }
-    return body;
+    return await keptRead(`settings ${platform}`, () => settingsOf(platform));
   } catch (error) {
     console.error(`[proxy] The public settings of platform "${platform}" did not load: ${error}`);
     return null;

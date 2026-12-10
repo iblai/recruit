@@ -1,17 +1,18 @@
 <!--
 Sync Impact Report
-Version change: 2.0.0 → 3.0.0 (MAJOR: II and Platform & Stack redefined, from the maintainer's
-answer of 2026-12-01 while planning feature 001)
+Version change: 3.0.0 → 3.1.0 (MINOR: II expanded, from the maintainer's choice of 2026-12-09 for
+feature 001's public pages; nothing that complied stops complying, so not MAJOR)
 Modified principles:
-  II. Existing Endpoints, One Server: the server holds three things; the new first one is a
-      per-request content policy with a nonce for every page, the signed-in app's included, which
-      renders each page per request and fetches nothing for the signed-in ones
-Platform & Stack Constraints: the signed-in pages are rendered per request only to carry their
-policy; they fetch nothing on the server and talk to the platform from the browser
+  II. Existing Endpoints, One Server: the public side, and the content policy for the settings it
+      reads, may keep each answer the platform gives to a public read in the server's memory for
+      at most 60 seconds, shared by every request in that time; a read that fails is never kept,
+      and nothing else is kept between requests. The rationale says why: the platform throttles
+      signed-out reads per address, and a deployment's visitors all read through its server's
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
-Follow-up: the workspace CLAUDE.md's exception to "i18n is not optional" names only the CRM and
+Follow-up: feature 001's spec (FR-104, pub-04), contracts/public-side.md and research.md R3 carry
+the change. The workspace CLAUDE.md's exception to "i18n is not optional" names only the CRM and
 SIS; Principle V needs it to name recruit too (the maintainer writes that line).
 -->
 
@@ -65,18 +66,21 @@ has it.
   - the per-request content policy: it renders every page per request with a nonce-based content
     policy and its framing rule (the signed-in app refuses all framing; the chat names the sites
     the platform listed; a landing page allows the ad-tag hosts its platform set), reading only
-    the request and the platform's public settings, and keeping nothing between requests. The
-    signed-in pages are rendered this way only to carry the policy: they fetch nothing on the
-    server, read no session there, and talk to the platform from the browser;
+    the request and the platform's public settings, and keeping nothing between requests but
+    those settings, as the public side keeps its reads. The signed-in pages are rendered this way
+    only to carry the policy: they fetch nothing on the server, read no session there, and talk
+    to the platform from the browser;
   - the agents' tool endpoints, one per agent (the Chief of Staff's and Recruit's), each called
     by the platform with that agent's own key. They store nothing and keep no state between
     calls, call the platform only with the key the platform presents, so the DM authorizes every
     call, build each tool from existing endpoints, stop each call at a fixed budget of platform
     calls, and refuse the community platform;
   - the public side, which renders `/p/<platform>/<slug>` and `/chat/<platform>` per request from
-    the platform's public reads, holding no credential and keeping nothing between requests, with
-    each page's link preview, a content policy for that request, and the chat's frame rule naming
-    the sites the platform listed.
+    the platform's public reads, holding no credential, with each page's link preview, a content
+    policy for that request, and the chat's frame rule naming the sites the platform listed. It
+    keeps each answer the platform gives to a public read in the server's memory for at most 60
+    seconds, shared by every request in that time, and nothing else between requests: a read
+    that fails is never kept, and no copy older than 60 seconds is served.
 - Changing an existing route's behaviour, permissions, filters, columns or settings is allowed,
   in a paired checkout of the repo that owns it; a compat column or a new configuration key
   counts as a change. A new route is never written: it is proposed under "Waiting on the
@@ -103,8 +107,11 @@ all of 2026-12-01: the tool endpoints, so the agents can act on recruit's record
 recruit's do; the public side (2.0.0), so a shared page keeps its own link preview and only a
 school's listed sites can show the chat; and the per-request policy (3.0.0), chosen over static
 pages whose fixed policy would have to allow inline scripts, so every page keeps the nonce policy
-the first recruit, the CRM and the SIS have. Holding no secret and no state, it keeps nothing to
-leak.
+the first recruit, the CRM and the SIS have. Holding no secret, and no state but the platform's
+public answers for a minute, it keeps nothing to leak. The minute (3.1.0, the maintainer's choice
+of 2026-12-09) is there because the platform throttles signed-out reads per address and every
+visitor of a deployment reads through its server's: read per request, one burst of visitors could
+spend that budget for all of them.
 The community sample is the CRM's, so anyone can try the whole app on `main` and nobody works on
 main's real records here.
 
@@ -275,4 +282,4 @@ and offers a way to stop. The one-way Do not contact is the first recruit's less
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p recruit <term>`), which holds the first recruit's lessons.
 
-**Version**: 3.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 3.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-09

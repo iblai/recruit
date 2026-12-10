@@ -6,10 +6,10 @@
  * swept after the run.
  */
 import type { Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import { seeSettings } from "../fixtures/agents";
-import { APP_HOST, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { APP_HOST, MAIN, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
 import { recruitOf } from "../fixtures/visitor";
 import { formatDateTime } from "../../lib/crm/format";
 import type { Person } from "../../lib/crm/types";
@@ -31,7 +31,7 @@ const row = (page: Page, name: string) =>
 const adminSwitch = (page: Page) => page.getByRole("switch", { name: "Admin mode" });
 const notFound = (page: Page) =>
   main(page).getByRole("heading", { level: 2, name: "This conversation could not be loaded" });
-const back = (page: Page) => main(page).getByRole("button", { name: "Back to conversations" });
+const back = (page: Page) => main(page).getByRole("link", { name: "Back to conversations" });
 const at = (org: string, path = "") => `${APP_HOST}${home(org)}${path}`;
 const homeOf = (org: string) => new RegExp(`${esc(home(org))}/?(\\?|#|$)`);
 
@@ -185,7 +185,7 @@ test.describe("Journey 28: Conversations — a transcript", () => {
       await region(page, /^Handed to a person · /)
         .getByRole("listitem")
         .filter({ hasText: handoff.title })
-        .getByRole("button", { name: "Open conversation" })
+        .getByRole("link", { name: "Open conversation" })
         .click();
       await expect(page).toHaveURL(new RegExp(`${esc(home(org))}/conversations/${session}$`), {
         timeout: 30_000,
@@ -220,15 +220,17 @@ test.describe("Journey 28: Conversations — a transcript", () => {
     });
     await visit(page, at(org, `/prospects/${person.id}`));
     await main(page).getByRole("tab", { name: "Conversations", exact: true }).click();
-    const links = main(page).getByRole("tabpanel").getByRole("link");
+    const links = tabPanel(main(page)).getByRole("link");
     await expect(links).toHaveText(["Conversation 1", "Conversation 2"]);
     for (const [i, chat] of chats.entries())
       await expect(links.nth(i)).toHaveAttribute("href", `${home(org)}/conversations/${chat}`);
   });
 
   test.describe("unreadable", () => {
-    // An address the platform keeps no conversation for: its read fails or comes back empty.
-    test.use({ allowedConsoleErrors: [DETAILS] });
+    // An address the platform keeps no conversation for: its read fails or comes back empty, and the SDK logs the failure.
+    test.use({
+      allowedConsoleErrors: allowConsole(DETAILS, /^\{status: (\d+|PARSING_ERROR), data: /),
+    });
 
     test("conv-07: a transcript that cannot be read says “This conversation could not be loaded” / “It may be older than the platform keeps, or your role may not read conversations.” with Back to conversations", async ({
       page,

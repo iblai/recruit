@@ -41,8 +41,8 @@ const tile = (page: Page, label: string) =>
   main(page)
     .locator("dl > div")
     .filter({ has: page.getByRole("term").filter({ hasText: new RegExp(`^${esc(label)}$`) }) });
-const value = (page: Page, label: string) => tile(page, label).getByRole("definition");
-const note = (page: Page, label: string) => tile(page, label).locator("p");
+const value = (page: Page, label: string) => tile(page, label).getByRole("definition").first();
+const note = (page: Page, label: string) => tile(page, label).getByRole("definition").nth(1);
 const row = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Main navigation" })

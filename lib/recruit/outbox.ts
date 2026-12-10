@@ -173,8 +173,9 @@ export async function mailConnectors(platform: string, username: string) {
   type Page = { results?: Server[]; next?: string | null; next_page?: number | null } | Server[];
   const rows: Server[] = [];
   for (let page = 1; ; page++) {
+    // Not the MCP Registry's thousands of servers: the platform's own and the curated.
     const answer = await platformFetch<Page>(
-      `/api/ai-mentor/orgs/${enc(platform)}/users/${enc(username)}/mcp-servers/?page_size=100&page=${page}`,
+      `/api/ai-mentor/orgs/${enc(platform)}/users/${enc(username)}/mcp-servers/?registry=false&page_size=100&page=${page}`,
     );
     rows.push(...rowsOf(answer));
     if (Array.isArray(answer) || !(answer.next || answer.next_page)) break;

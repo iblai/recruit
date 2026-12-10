@@ -30,7 +30,7 @@ import { formatNumber } from "@/lib/crm/format";
 import config from "@/lib/iblai/config";
 import { isTrialUser } from "@/lib/iblai/house-journeys";
 import { platformName } from "@/lib/iblai/platform-name";
-import { needsYouQueries } from "@/lib/recruit/needs-you-query";
+import { canCountNeedsYou, needsYouQueries } from "@/lib/recruit/needs-you-query";
 import { cn } from "@/lib/utils";
 import type { IblaiRootState } from "@/store/iblai-store";
 
@@ -38,9 +38,12 @@ const EVERY_MINUTE = { pollingInterval: 60_000 } as const;
 
 /** Needs you's count from the platform's filters (nav-03); nothing until every count is in. */
 function useNeedsYouCount(): number | undefined {
-  const { userId } = useSession();
+  const { userId, tenantKey, isAdmin } = useSession();
   const { adminMode } = useAdminMode();
-  const queries = needsYouQueries({ adminMode, userId });
+  const permissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s));
+  const queries = canCountNeedsYou(permissions, tenantKey, isAdmin)
+    ? needsYouQueries({ adminMode, userId })
+    : [];
   const counts = [
     useListActivitiesQuery(queries[0] ?? skipToken, EVERY_MINUTE),
     useListActivitiesQuery(queries[1] ?? skipToken, EVERY_MINUTE),
@@ -319,6 +322,8 @@ function RecruitNav({
                   aria-hidden
                 />
                 <span className="min-w-0 flex-1 truncate">{t(row.key)}</span>
+                {/* Keeps the visible text "Needs you 3", part of its name (axe label-content-name-mismatch). */}
+                {count(row.key) ? " " : null}
                 {count(row.key) ? (
                   <span
                     aria-hidden

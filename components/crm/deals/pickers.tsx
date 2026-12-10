@@ -116,7 +116,8 @@ export function SourceSelect({
     <SearchSelect
       id={id}
       value={value ? String(value.id) : null}
-      valueLabel={value?.name}
+      // A name not read yet reads Loading…, never an empty button.
+      valueLabel={value?.name || undefined}
       noneLabel={none}
       searchPlaceholder={t("searchSources")}
       useResults={useSources}

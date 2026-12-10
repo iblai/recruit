@@ -6,10 +6,12 @@
  * its tags, and nothing reaches Google or Meta.
  */
 import type { Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { NO_TAGS, fakeTags, holdTags, leads, tagLine, told } from "../fixtures/ad-tags";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
+import { pollShowing } from "../fixtures/kept";
 import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { STAFF_LOOKUPS, withoutChat } from "../fixtures/visitor";
 import { choiceKey } from "../../lib/recruit/ad-tags";
 import { readRecruitSettings } from "../../lib/recruit/org-settings";
 
@@ -40,11 +42,23 @@ const field = (page: Page, label: string) => main(page).getByLabel(label, { exac
 const ads = (page: Page) => main(page).getByRole("region", { name: "Ad measurement" });
 const stored = async () => readRecruitSettings((await crm.publicSettings()).metadata);
 
+/** Opens Settings › Branding and waits for its settings, which the platform may throttle. */
+async function openBranding(page: Page) {
+  await visit(page, brandingTab());
+  await expect(main(page).getByRole("heading", { name: "Landing-page branding" })).toBeVisible({
+    timeout: 60_000,
+  });
+}
+
 /** The platform's own name as its pages show it: a generated one gives way to the key. */
 async function platformName() {
   const own = (await crm.publicSettings()).platform_name?.trim();
   return own && !/^[0-9a-f]{20,}$/i.test(own) ? own : org;
 }
+
+/** Whether the page as the server now sends it carries `text`; no browser, so no tag loads. */
+const serves = (page: Page, url: string, text: string) => async () =>
+  (await (await page.request.get(url)).text()).includes(text);
 
 /** Opens a public page and waits for its headline. */
 async function open(page: Page, url: string) {
@@ -80,7 +94,7 @@ test.describe("Journey 31: Branding — Settings", () => {
   }) => {
     await crm.settings(NO_BRANDING);
     const own = await platformName();
-    await visit(page, brandingTab());
+    await openBranding(page);
     await expect(main(page).getByRole("tab", { name: "Branding", exact: true })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -111,7 +125,7 @@ test.describe("Journey 31: Branding — Settings", () => {
     await crm.settings(NO_BRANDING);
     const save = main(page).getByRole("button", { name: "Save branding" });
     try {
-      await visit(page, brandingTab());
+      await openBranding(page);
       await field(page, "Accent color").fill("purple");
       await field(page, "Logo URL (https)").fill("http://images.e2e.test/logo.svg");
       await field(page, "Admissions contact email").fill("not an email");
@@ -144,58 +158,64 @@ test.describe("Journey 31: Branding — Settings", () => {
     }
   });
 
-  test("brand-03: with every field emptied, pages fall back to the platform’s name, logo and support email, and to blue", async ({
-    page,
-  }) => {
-    await crm.settings({
-      institutionName: `E2E Old ${run}`,
-      accentColor: "#7c3aed",
-      logoUrl: `${IMAGES}/old.svg`,
-      contactEmail: "old@e2e.example.edu",
-    });
-    const it = await crm.page(name("Fallback"));
-    try {
-      await visit(page, brandingTab());
-      for (const label of [
-        "Institution name",
-        "Logo URL (https)",
-        "Accent color",
-        "Admissions contact email",
-      ])
-        await field(page, label).fill("");
-      await main(page).getByRole("button", { name: "Save branding" }).click();
-      await expect(toast(page, "Branding saved")).toBeVisible();
-      // An emptied field is unset on the platform, not saved empty.
-      for (const key of ["institutionName", "logoUrl", "accentColor", "contactEmail"])
-        expect(await stored()).not.toHaveProperty(key);
+  test.describe("a page in the admin's own browser", () => {
+    // The SDK's staff lookups in the visitor chat, until its fix: see STAFF_LOOKUPS.
+    test.use({ allowedConsoleErrors: allowConsole(...STAFF_LOOKUPS) });
 
-      const { metadata } = await crm.publicSettings();
-      const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-      const logo = [metadata?.logo, metadata?.light_logo]
-        .map(text)
-        .find((v) => v.startsWith("https:"));
-      const support = text(metadata?.support_email);
-      await open(page, pub(it.slug));
-      const band = page.locator("header").first();
-      await expect(band).toContainText(await platformName());
-      if (logo) await expect(band.locator("img")).toHaveAttribute("src", logo);
-      else await expect(band.locator("img")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Request information" })).toHaveCSS(
-        "background-color",
-        "rgb(0, 88, 204)",
-      );
-      const mail = page.locator("footer").getByRole("link", { name: /@/ });
-      if (support) await expect(mail).toHaveAttribute("href", `mailto:${support}`);
-      else await expect(mail).toHaveCount(0);
-    } finally {
-      await crm.settings(NO_BRANDING);
-    }
+    test("brand-03: with every field emptied, pages fall back to the platform’s name, logo and support email, and to blue", async ({
+      page,
+    }) => {
+      await crm.settings({
+        institutionName: `E2E Old ${run}`,
+        accentColor: "#7c3aed",
+        logoUrl: `${IMAGES}/old.svg`,
+        contactEmail: "old@e2e.example.edu",
+      });
+      const it = await crm.page(name("Fallback"));
+      try {
+        await openBranding(page);
+        for (const label of [
+          "Institution name",
+          "Logo URL (https)",
+          "Accent color",
+          "Admissions contact email",
+        ])
+          await field(page, label).fill("");
+        await main(page).getByRole("button", { name: "Save branding" }).click();
+        await expect(toast(page, "Branding saved")).toBeVisible();
+        // An emptied field is unset on the platform, not saved empty.
+        for (const key of ["institutionName", "logoUrl", "accentColor", "contactEmail"])
+          expect(await stored()).not.toHaveProperty(key);
+
+        const { metadata } = await crm.publicSettings();
+        const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+        const logo = [metadata?.logo, metadata?.light_logo]
+          .map(text)
+          .find((v) => v.startsWith("https:"));
+        const support = text(metadata?.support_email);
+        await pollShowing(serves(page, pub(it.slug), `E2E Old ${run}`)).toBe(false);
+        await open(page, pub(it.slug));
+        const band = page.locator("header").first();
+        await expect(band).toContainText(await platformName());
+        if (logo) await expect(band.locator("img")).toHaveAttribute("src", logo);
+        else await expect(band.locator("img")).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Request information" })).toHaveCSS(
+          "background-color",
+          "rgb(0, 88, 204)",
+        );
+        const mail = page.locator("footer").getByRole("link", { name: /@/ });
+        if (support) await expect(mail).toHaveAttribute("href", `mailto:${support}`);
+        else await expect(mail).toHaveCount(0);
+      } finally {
+        await crm.settings(NO_BRANDING);
+      }
+    });
   });
 
   test("brand-04: Ad measurement offers Google tag ID, Google Ads conversion label and Meta Pixel ID with their hints, under what the tags do", async ({
     page,
   }) => {
-    await visit(page, brandingTab());
+    await openBranding(page);
     await expect(
       ads(page).getByText(
         "Landing pages can load these tags and report each sign-up as a conversion. Leave a field empty to load nothing.",
@@ -213,7 +233,7 @@ test.describe("Journey 31: Branding — Settings", () => {
     page,
   }) => {
     await crm.settings(NO_TAGS);
-    await visit(page, brandingTab());
+    await openBranding(page);
     const save = ads(page).getByRole("button", { name: "Save tags" });
     await expect(save).toBeEnabled();
     for (const [label, bad] of [
@@ -233,7 +253,7 @@ test.describe("Journey 31: Branding — Settings", () => {
 
   test.describe("a refused write", () => {
     // The refusal is stood in for below; the platform's 403 and the SDK's log of it are expected.
-    test.use({ allowedConsoleErrors: [METADATA, /updateTenantMetadata/] });
+    test.use({ allowedConsoleErrors: allowConsole(METADATA, /updateTenantMetadata/) });
 
     test("brand-06: Save tags confirms “Tags saved”, an emptied field stops that tag, and a failure reads “That didn’t save”", async ({
       page,
@@ -245,7 +265,7 @@ test.describe("Journey 31: Branding — Settings", () => {
       };
       await crm.settings(NO_TAGS);
       try {
-        await visit(page, brandingTab());
+        await openBranding(page);
         const save = ads(page).getByRole("button", { name: "Save tags" });
         await ads(page).getByLabel("Google tag ID", { exact: true }).fill(ids.googleTagId);
         await ads(page).getByLabel("Meta Pixel ID", { exact: true }).fill(ids.metaPixelId);
@@ -255,14 +275,14 @@ test.describe("Journey 31: Branding — Settings", () => {
           googleTagId: ids.googleTagId,
           metaPixelId: ids.metaPixelId,
         });
-        expect(await policy()).toContain("https://www.facebook.com");
+        await pollShowing(policy).toContain("https://www.facebook.com");
 
         // Emptied, the Pixel is unset, and pages no longer let it load.
         await ads(page).getByLabel("Meta Pixel ID", { exact: true }).fill("");
         await save.click();
         await expect.poll(async () => (await stored()).metaPixelId).toBeUndefined();
         expect((await stored()).googleTagId).toBe(ids.googleTagId);
-        expect(await policy()).not.toContain("https://www.facebook.com");
+        await pollShowing(policy).not.toContain("https://www.facebook.com");
         expect(await policy()).toContain("https://*.googletagmanager.com");
 
         await page.route(METADATA, (route) =>
@@ -287,7 +307,7 @@ test.describe("Journey 31: Branding — Settings", () => {
   test("brand-08: Settings reads “The Chief of Staff, funnels, sources and branding of this platform”", async ({
     page,
   }) => {
-    await visit(page, brandingTab());
+    await openBranding(page);
     await expect(
       main(page).getByText("The Chief of Staff, funnels, sources and branding of this platform"),
     ).toBeVisible();
@@ -298,7 +318,9 @@ test.describe("Journey 31: Branding — a visitor and the tags", () => {
   // The visitor holds no session.
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test.beforeEach(async ({ pageAs }) => {
+  test.beforeEach(async ({ page, pageAs }) => {
+    // The tags are this journey's; the chat in the page's frame is the chat journey's.
+    await withoutChat(page);
     const admin = await pageAs("admin");
     org = await landOnHome(admin);
     crm = await crmOf(admin, org);
@@ -312,6 +334,7 @@ test.describe("Journey 31: Branding — a visitor and the tags", () => {
     const googleTagId = `G-E2E${run.toUpperCase()}`;
     await crm.settings({ ...NO_TAGS, googleTagId, googleAdsLabel: "E2E_lead" });
     try {
+      await pollShowing(serves(page, pub(it.slug), googleTagId)).toBe(true);
       await open(page, pub(it.slug));
       await tagLine(page).getByRole("button", { name: "Allow", exact: true }).click();
       await signUp(page, visitor("Label"));
@@ -339,6 +362,7 @@ test.describe("Journey 31: Branding — a visitor and the tags", () => {
     const line = tagLine(page);
     const allow = line.getByRole("button", { name: "Allow", exact: true });
     try {
+      await pollShowing(serves(page, pub(it.slug), `E2E Consent ${run}`)).toBe(true);
       await open(page, pub(it.slug));
       await expect(line).toContainText(
         `This page can measure sign-ups for E2E Consent ${run}’s ads. Allow · No thanks`,

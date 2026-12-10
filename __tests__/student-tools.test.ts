@@ -679,6 +679,18 @@ describe("request_counselor", () => {
     expect(out(await call(open, "request_counselor", ask))).toEqual({ handed_off: true });
     expect(open.posted("activities")).toEqual([]);
   });
+
+  it("leaves a new person and their task with nobody when no counselor is set, though the platform would make them its key owner's", async () => {
+    const fake = platform({ keyOwner: 9 });
+    await call(fake, "request_counselor", { ...ask, program: "Art" });
+    expect(fake.rows.persons[0].owner).toBeNull();
+    expect(fake.rows.activities[0].owner).toBeNull();
+    // Someone named keeps them, with no second write.
+    const named = platform({ keyOwner: 9 });
+    await call(named, "request_counselor", ask, { counselors: { nursing: 44 } });
+    expect([named.rows.persons[0].owner, named.rows.activities[0].owner]).toEqual([44, 44]);
+    expect(named.writes().filter((s) => s.method === "PATCH")).toEqual([]);
+  });
 });
 
 describe("counselorFor", () => {

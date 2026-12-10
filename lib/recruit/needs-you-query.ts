@@ -39,3 +39,19 @@ export const needsYouQueries = (viewer: Viewer): (ActivityListParams | null)[] =
     const { ordering: _, page: __, ...count } = query;
     return count;
   });
+
+/** The DM's flag behind `Ibl.CRM/Activities/list`; a CRM Inviter lacks it, admins hold every flag. */
+export const LIST_ACTIVITIES = "can_view_crm_activities";
+
+/** Whether the count may be asked: an admin, or a member whose RBAC map holds the flag; false until it is in. */
+export function canCountNeedsYou(
+  permissions: object | undefined,
+  tenantKey: string,
+  isAdmin: boolean,
+): boolean {
+  if (isAdmin) return true;
+  const flags = (permissions as Record<string, Record<string, unknown> | undefined> | undefined)?.[
+    `/platforms/${tenantKey}/`
+  ];
+  return flags?.[LIST_ACTIVITIES] === true;
+}

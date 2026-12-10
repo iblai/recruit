@@ -205,6 +205,8 @@ function Providers({ children }: { children: ReactNode }) {
         >
           <TenantProvider
             skip={skip}
+            // The platform comes from the address, never from a custom domain.
+            skipCustomDomainCheck
             currentTenant={storedTenant}
             requestedTenant={requestedTenant}
             username={username}

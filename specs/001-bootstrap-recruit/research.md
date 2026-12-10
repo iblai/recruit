@@ -23,23 +23,27 @@ carries are in [first-recruit-reference.md](first-recruit-reference.md).
 
 ## R2. The SDK pin, and what 3.x changes
 
-- **Decision**: pin `@iblai/iblai-js` 3.5.0 exactly, the latest release (published 2026-12-01).
-  The first recruit's 2.59.0 is not carried (no bulk copy, R1). A later upgrade is a change of its
-  own and re-runs every journey (constitution VI).
+- **Decision**: pin `@iblai/iblai-js` 3.12.0 exactly, the last 3.x release (published
+  2026-12-03). The rebuild started on 3.5.0 (published 2026-12-01) and moved to 3.12.0 on
+  2026-12-04 with no typecheck, unit or journey change; every journey runs on it (T166). The first
+  recruit's 2.59.0 is not carried (no bulk copy, R1). A later upgrade, 4.x included, is a change
+  of its own and re-runs every journey (constitution VI).
 - **What 3.x changes against the spec**: on 3.1.0 every footer row opens one dialog named
   "Organization settings", Secrets and API replace Integrations, and the credit badge reaches
   Stripe only through its plan picker (memory `7f88f52b`). Scenarios nav-09, mem-07, house-22 and
-  house-23 follow the SDK as shipped (Principle I): slice 1 confirms the rows on 3.5.0 and updates
-  those scenarios' wording in the spec, and the journeys find the dialog by its name, as the OS's
-  journey 28 does.
+  house-23 follow the SDK as shipped (Principle I): slice 1 confirmed the rows on 3.5.0 and
+  updated those scenarios' wording in the spec, the journeys check them on the pin, and they find
+  the dialog by its name, as the OS's journey 28 does.
 - **SDK gaps**: the spec's waits (the "Organization" words, a dialog leaving the page
   unclickable, tokens in console logging, the voice hook under strict mode, the hard-coded `main`)
-  are each checked against 3.5.0 in slice 1 and dropped from the list if 3.5.0 fixed them. The
-  CRM found a sixth: the SDK's muted grey (`#717985`, 4.39:1 on white) fails AA contrast. Slice 1's
-  axe run checks it; if 3.5.0 still has it, recruit darkens its own copy of the style and the spec
-  lists the wait, as the CRM did.
+  are each checked against the pin (3.5.0 in slice 1, 3.12.0 since) and dropped from the list once
+  it fixes them; none has gone on 3.12.0. The CRM found a sixth: the SDK's muted grey (`#717985`, 4.39:1
+  on white) fails AA contrast. Slice 1's axe run checks it; while the pin still has it, recruit
+  darkens its own copy of the style and the spec lists the wait, as the CRM did.
 - **Alternatives considered**: 3.1.0, the CRM's pin (older, and recruit has no copied baseline to
-  hold steady); a caret range (the constitution requires an exact pin).
+  hold steady); 3.5.0, the first pin (3.12.0 changed nothing recruit relies on); 4.x (a new major,
+  published from 2026-12-05, after the move); a caret range (the constitution requires an exact
+  pin).
 
 ## R3. One server: the pages, the policy, the tools and the public side
 
@@ -48,13 +52,24 @@ carries are in [first-recruit-reference.md](first-recruit-reference.md).
      every page; `frame-ancestors 'none'` on the signed-in app; on `/chat/<platform>` the sites the
      platform listed; on `/p/<platform>/…` the ad-tag hosts when that platform set tags. For the
      last two it reads the platform's public settings once and forwards them to the page in a
-     request header, so a public request reads them once; nothing is cached (the first recruit
-     kept 60 seconds and served stale copies). Static assets and the tool endpoints are outside
-     its matcher. The root layout reads the nonce, so every page renders per request.
+     request header, so a public request reads them once; each answer is kept 60 seconds, as
+     below. Static assets and the tool endpoints are outside its matcher. The root layout reads
+     the nonce, so every page renders per request.
   2. **The tool endpoints**: two route handlers, `app/api/mcp/[tenantKey]/route.ts` (the Chief of
      Staff) and `app/api/mcp/[tenantKey]/recruit/route.ts` (Recruit) (R5).
   3. **The public side**: server components for `app/(public)/p/[tenantKey]/[slug]` and
      `app/(embed)/chat/[tenantKey]`, with `generateMetadata` (R6).
+- **Public reads kept a minute** (constitution 3.1.0, rei, 2026-12-09): `lib/iblai/kept.ts` keeps
+  each answer to the settings read and the form read in the server's memory for 60 seconds, by
+  platform and by page, and shares a read under way; a read that fails is never kept, and no copy
+  older than 60 seconds is served (the first recruit kept 60 seconds too, but served stale copies
+  past them). Why: the DM throttles signed-out reads per address (`AnonRateThrottle`,
+  `ANONYMOUS_THROTTLE_RATE` default 60/min, dm/v2@6f83450c0), and every visitor reads through
+  the server's, so per-request reads let one burst of visitors spend the budget for all of them.
+  Next's data cache can't hold them: `fetch`'s cache options have no effect in Proxy (Next 16),
+  so the memory is per server instance. Rejected: a credential held on the server for these
+  reads (a secret per platform), the platform keying the throttle per visitor or per platform
+  (its decision and timeline), and a shared store (a database, which Principle II rules out).
 - **Guard for FR-006**: every signed-in page is a client component, and the signed-in layout reads
   nothing on the server but the nonce. A unit test fails when a file under `app/(app)` reads
   cookies or headers (other than the nonce), fetches, or imports a server-only module, and when the
@@ -136,7 +151,7 @@ carries are in [first-recruit-reference.md](first-recruit-reference.md).
   (six checkpoints per 1,000 app lines) and line reach (95 % or more)
   ([contracts/journey-registry.md](contracts/journey-registry.md)). Journeys run axe-core on every
   page they visit (a11y-12) and fail a visit that logs a console error (con-01).
-- **Rationale**: the spec gives every scenario a unique id (730), and the CRM's checker already
+- **Rationale**: the spec gives every scenario a unique id (731), and the CRM's checker already
   does the rest.
 
 ## R9. The coverage gate

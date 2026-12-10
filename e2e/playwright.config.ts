@@ -7,7 +7,6 @@ dotenv.config({ path: path.resolve(__dirname, ".env.development"), quiet: true }
 const APP_HOST = process.env.APP_HOST || "http://localhost:3000";
 const app = new URL(APP_HOST);
 const PHONE = "journeys/mob.journey.spec.ts";
-const admin = path.resolve(__dirname, ".auth/admin.json");
 // This machine's Chrome, not Playwright's Chromium: `pnpm exec playwright install chrome` where it is missing.
 const chrome = { ...devices["Desktop Chrome"], channel: "chrome" };
 
@@ -15,7 +14,11 @@ const chrome = { ...devices["Desktop Chrome"], channel: "chrome" };
  * The journeys, on Chrome against the build that would ship, never in CI:
  *
  *   pnpm e2e:accounts   # once: the test accounts on the throwaway platform
- *   pnpm test:e2e       # each account signed in once (e2e/.auth/), then every journey: desktop, and mob at 390 × 844
+ *   pnpm e2e:sign-in    # when you choose: every account signed in ahead of a run, one at a time
+ *   pnpm e2e:sign-in:by-hand  # the same, each signed in by you in a visible Chrome
+ *   pnpm test:e2e       # every journey: desktop, and mob at 390 × 844
+ *
+ * An account is signed in when a journey first needs it and kept in e2e/.auth/ for later runs.
  */
 export default defineConfig({
   testDir: ".",
@@ -39,10 +42,28 @@ export default defineConfig({
       }
     : undefined,
   projects: [
-    { name: "setup", testMatch: /auth\.setup\.ts/, use: chrome },
+    // Only for pnpm e2e:sign-in.
+    ...(process.env.E2E_SIGN_IN
+      ? [
+          {
+            name: "sign-in",
+            testMatch: /sign-in\.setup\.ts/,
+            // By hand, a window the maintainer signs in with, which Chrome does not flag as automated.
+            use: process.env.E2E_BY_HAND
+              ? {
+                  ...chrome,
+                  headless: false,
+                  launchOptions: { ignoreDefaultArgs: ["--enable-automation"] },
+                }
+              : chrome,
+          },
+        ]
+      : []),
+    // One retry: a sign-in lost to the network (ERR_NETWORK_CHANGED) would skip every journey.
+    { name: "setup", testMatch: /settings\.setup\.ts/, use: chrome, retries: 1 },
     {
       name: "chrome",
-      use: { ...chrome, storageState: admin },
+      use: chrome,
       dependencies: ["setup"],
       testMatch: "journeys/**/*.spec.ts",
       testIgnore: PHONE,
@@ -53,7 +74,6 @@ export default defineConfig({
         ...devices["Pixel 7"],
         channel: "chrome",
         viewport: { width: 390, height: 844 },
-        storageState: admin,
       },
       dependencies: ["setup"],
       testMatch: PHONE,

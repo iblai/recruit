@@ -8,7 +8,7 @@
  * answer and the chat's socket are stood in for where a test only checks what was sent.
  */
 import type { BrowserContext, Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf } from "../fixtures/crm";
 import { chiefOf } from "../fixtures/agents";
 import {
@@ -438,9 +438,10 @@ test.describe("Journey 35: first run — the setup flow", () => {
     const said = (await (await record).json()) as {
       metadata?: { onboarding?: { completed?: boolean } };
     };
-    expect(said.metadata?.onboarding?.completed, "e2e/auth.setup.ts finished setup once").toBe(
-      true,
-    );
+    expect(
+      said.metadata?.onboarding?.completed,
+      "the admin's first sign-in walked setup once (e2e/fixtures/sign-in.ts)",
+    ).toBe(true);
     await expect(homeTitle(fresh)).toBeVisible({ timeout: 60_000 });
     await fresh.reload();
     await expect(homeTitle(fresh)).toBeVisible({ timeout: 60_000 });
@@ -464,7 +465,14 @@ test.describe("Journey 35: first run — the setup flow", () => {
   });
 
   test.describe("a check that fails", () => {
-    test.use({ allowedConsoleErrors: [/status of 503/, /data-layer/] });
+    test.use({
+      allowedConsoleErrors: allowConsole(
+        /status of 503/,
+        /data-layer/,
+        RECORD,
+        /^\{status: 503, data: /,
+      ),
+    });
 
     test("house-11: when the first-run check fails the page says so with Try again, and never lets the admin past", async ({
       page,
@@ -646,8 +654,10 @@ test.describe("Journey 35: the trial on the community platform", () => {
     const visitor = await pageAs("community");
     await visitor.route(atCheckout, (route) => route.fulfill(STUB));
     await visitor.goto(at(MAIN, "/tags"));
+    // Settled first: the page loads twice on arrival.
+    await expect(footerRow(visitor, "Invites")).toBeVisible({ timeout: 60_000 });
     const { user_email: email } = await userOf(visitor);
-    await footerRow(visitor, "Invites").click({ timeout: 60_000 });
+    await footerRow(visitor, "Invites").click();
     await expect(freePlan(visitor)).toHaveText("Upgrade for free");
     await freePlan(visitor).click();
     await visitor.waitForURL(atCheckout, { timeout: 30_000 });
@@ -660,8 +670,10 @@ test.describe("Journey 35: the trial on the community platform", () => {
     const visitor = await pageAs("community");
     await visitor.route(atCheckout, (route) => route.fulfill(STUB));
     await visitor.goto(at(MAIN, "/tags"));
+    // Settled first: the page loads twice on arrival.
+    await expect(footerRow(visitor, "Invites")).toBeVisible({ timeout: 60_000 });
     const data = await sessionPayload(visitor);
-    await footerRow(visitor, "Invites").click({ timeout: 60_000 });
+    await footerRow(visitor, "Invites").click();
     await freePlan(visitor).click();
     await visitor.waitForURL(atCheckout, { timeout: 30_000 });
     const sent = new URL(visitor.url()).searchParams;

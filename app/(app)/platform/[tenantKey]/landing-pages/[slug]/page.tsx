@@ -664,7 +664,7 @@ function ShareTab({
             "—"
           )}
           {" · "}
-          <Link href={href("/prospects")} className="text-[#0058cc] hover:underline">
+          <Link href={href("/prospects")} className="text-[#0058cc] underline underline-offset-2">
             {t("seeProspects")}
           </Link>
         </p>

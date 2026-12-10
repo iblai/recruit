@@ -7,7 +7,7 @@ description: "Task list for 001-bootstrap-recruit: port the first recruit module
 **Input**: design documents in `specs/001-bootstrap-recruit/`: plan.md, spec.md, research.md,
 data-model.md, contracts/, quickstart.md, first-recruit-reference.md
 
-**Tests**: required. FR-270 makes every acceptance scenario one Playwright checkpoint (730 ids),
+**Tests**: required. FR-270 makes every acceptance scenario one Playwright checkpoint (731 ids),
 the request asked that every path be tested, and constitution VI gates every change on the pure and
 server modules at ≥ 95 % of lines and the journeys' line reach at ≥ 95 % (research R8, R9). Each
 story phase writes its journey and its unit tests before its code.
@@ -57,10 +57,10 @@ sign-in and the shell. Each phase header gives the story's priority and slice.
 run against.
 
 - [X] T001 Prepare the repository at the workspace root of this checkout for iblai/recruit's `revamp` branch (R12): `git init -b revamp`, the iblai/recruit remote, and `.gitignore` (node_modules, .next, .env*, iblai.env, e2e/.env.development, e2e/.auth, test-results, playwright-report, src-tauri/target); the maintainer makes the root commit and pushes
-- [X] T002 Create `package.json` from the first recruit's (plan, Technical Context): name `ibl-recruit`, version `0.1.0` (the release makes it 0.2.0, R12), Node ≥ 22, pnpm 12; the carried dependencies with `@iblai/iblai-js` exactly `3.5.0` (R2) and `@tauri-apps/plugin-opener` dropped unless T022 finds an importer; dev dependencies carried plus `@axe-core/playwright` and `husky`; the carried scripts (reference: Stack, configuration and operations) plus `copy:check`, `test:coverage`, `e2e:coverage`, `e2e:accounts`, `e2e:stand-ins` and `probe`
+- [X] T002 Create `package.json` from the first recruit's (plan, Technical Context): name `ibl-recruit`, version `0.1.0` (the release makes it 0.2.0, R12), Node ≥ 22, pnpm 12; the carried dependencies with `@iblai/iblai-js` exactly `3.5.0` (R2; 3.12.0 since 2026-12-04) and `@tauri-apps/plugin-opener` dropped unless T022 finds an importer; dev dependencies carried plus `@axe-core/playwright` and `husky`; the carried scripts (reference: Stack, configuration and operations) plus `copy:check`, `test:coverage`, `e2e:coverage`, `e2e:accounts`, `e2e:stand-ins` and `probe`
 - [X] T003 [P] Port the root configuration: `tsconfig.json`, `next.config.ts` (`output: "standalone"` unless on Vercel; React strict mode off only while spec.md lists the voice-hook wait), `postcss.config.mjs`, `.oxlintrc.json`, `.oxfmtrc.json`, `components.json`, `pnpm-workspace.yaml`, `.tool-versions` (Node 26 and pnpm 12, as the first recruit runs), `vercel.json`, `.vercelignore`, `Dockerfile`, `.dockerignore` and `.env.example` (public keys only)
 - [X] T004 [P] Port `app/globals.css`, `app/iblai-styles.css` and the root `app/layout.tsx` (fonts, the title template "%s · ibl.ai/recruit", the viewport with `viewport-fit=cover`, the safe-area shell height; reference: Sign-in, storage and the shell); the layout reads the request's nonce and nothing else (R3)
-- [ ] T005 (maintainer) Create the throwaway platform's `iblai.env` with `/iblai-vibe-connect --origin http://localhost:3000` from an empty directory and move it here unprinted; the platform has role-based access on and accepts localhost, the tunnel host and staging as sign-in returns (quickstart, Prerequisites)
+- [X] T005 (maintainer) Create the throwaway platform's `iblai.env` with `/iblai-vibe-connect --origin http://localhost:3000` from an empty directory and move it here unprinted; the platform has role-based access on and accepts localhost, the tunnel host and staging as sign-in returns (quickstart, Prerequisites)
 - [ ] T006 (maintainer) Create recruit's staging Vercel project and the public https tunnel the agents' journeys use, the project matching `vercel.json` (quickstart, Prerequisites; R10)
 - [X] T007 Run `pnpm install` to write `pnpm-lock.yaml`, then `pnpm build` on the scaffold: it builds with no route but the root layout
 
@@ -91,7 +91,7 @@ run against.
 - [X] T021 Port the sample seam, conformed: `lib/recruit/sample/mode.ts` (everyone on `main`), `lib/recruit/sample/respond.ts`, `lib/recruit/sample/data.ts`, `lib/recruit/demo-data.ts` and `scripts/seed-demo.ts`; a sample write opens the upgrade dialog with no toast (FR-220, FR-221; R13; reference: The sample's answers); the stories add their answers
 - [X] T022 Port the shell frame the stories build on: `app/(app)/platform/[tenantKey]/layout.tsx` (the gates: first run, scope, the admin gate of reference: The admin gate; Admin mode), `components/crm/top-bar.tsx`, `components/crm/app-sidebar.tsx` (the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`, rows per FR-014), `components/crm/admin-mode.tsx`, `components/crm/admin-mode-switch.tsx`, `components/crm/page-header.tsx`, `components/crm/scope-gate.tsx` and `components/loading-screen.tsx` (the SDK spinner alone, the text its accessible name; FR-251); confirm which first-recruit dependencies 3.5.0 still needs (T002)
 - [X] T023 Check the SDK at 3.5.0 (R2): confirm the footer's rows and dialog and the credit badge, and reword spec.md's nav-09, mem-07, house-22 and house-23 to the SDK as shipped; check each SDK row of spec.md's Waiting table against 3.5.0 and drop the fixed ones; run axe on the shell for the muted grey and, if it still fails, darken recruit's copy in `app/iblai-styles.css` and add its Waiting row; keep the Waiting table current through every later phase
-- [ ] T024 Run `pnpm probe` against the throwaway platform and record each probe's result in the hand-over; rows of spec.md's Waiting table follow the results (R14)
+- [X] T024 Run `pnpm probe` against the throwaway platform and record each probe's result in the hand-over; rows of spec.md's Waiting table follow the results (R14)
 
 **Checkpoint**: the gates pass on the scaffold, the probes are recorded, and the registry check runs
 with no journey yet.
@@ -116,7 +116,7 @@ profile menu with a second tab open; an expired session; a log out (journey `aut
 - [X] T027 [US1] Port `app/(app)/page.tsx` and `components/tenant-redirect.tsx`, conformed: the remembered platform only while the user still belongs to it (auth-05; FR-012); memberships read once before anything renders, with the spinner, and a failed read says so with Try again (auth-07)
 - [X] T028 [P] [US1] Port `app/(app)/sso-login-complete/page.tsx` (the SDK's landing; its caption only the accessible name; FR-011) and replace the first recruit's hand-written `app/(app)/mobile-sso-login/page.tsx` with the SDK's landing: only the session's keys stored, a missing or invalid payload opens `/error/400` (auth-19, auth-20)
 - [X] T029 [US1] Wire sign-in, switch, sign-out and expiry in `lib/iblai/auth-utils.ts` and `providers/iblai-providers.tsx`: straight to the sign-in app as `mentor` with the address's platform (reference: Sign-in app addresses), the other tab following and the eight-second switch lock, a 401 signing in again, logout keeping only `tenant`, the cross-app cookies off on localhost and `*.iblai.me` (auth-06, auth-08 to auth-12, auth-16; FR-013)
-- [X] T030 [US1] The free checkout's return moving a session from `main` to the new platform, and a platform on its own domain, in `lib/iblai/house-journeys.ts` (auth-14, auth-17)
+- [X] T030 [US1] The free checkout's return moving a session from `main` to the new platform, in `lib/iblai/house-journeys.ts`, and the SDK's custom-domain lookup skipped in `providers/iblai-providers.tsx` (auth-14, auth-17)
 
 **Checkpoint**: journey `auth` green.
 
@@ -435,7 +435,7 @@ honeypot, unpublish (journeys `page`, `pub`).
 
 ### Implementation for User Story 6
 
-- [ ] T098 [US6] Run the public form probes (read and submit) in `scripts/probe.mjs` first and record them (R14)
+- [X] T098 [US6] Run the public form probes (read and submit) in `scripts/probe.mjs` first and record them (R14)
 - [X] T099 [US6] Port `lib/recruit/landing-pages.ts` (reference: Landing pages, the public side and Recruit): data-model.md Landing page.name, Landing page.slug (written from the title until edited, unique, fixed once made), Landing page.fields (the problems), Landing page.routing, Landing page.metadata (the page copy), Landing page.success_title and Landing page.success_message; a new page's defaults (FR-103) with the system question for data-model.md Prospect.email_consent (R11)
 - [X] T100 [US6] Port the list, conformed: `app/(app)/platform/[tenantKey]/landing-pages/page.tsx`: paged and ordered by the platform, each row's count with its own error, the Published switch on data-model.md Landing page.is_published with the problems, Copy link, Open, Duplicate at an address the platform reports free, Delete; the controls for admins in Admin mode only (page-01 to page-16; FR-100)
 - [X] T101 [US6] Port `components/recruit/landing-pages/landing-page-dialog.tsx`, conformed: the address following the title and checked on the platform, Program, Entry term, Funnel and Starting stage; no "From a brief" part until Recruit is set up (page-17 to page-21, page-60)
@@ -507,7 +507,7 @@ the panel as a member (journeys `home`, `cos`).
 
 ### Implementation for User Story 9
 
-- [ ] T115 [US9] Run the setup probes in `scripts/probe.mjs` (the token, policy and agent routes from recruit's origin; the platform reaching an https tool endpoint) first and record them (R14)
+- [X] T115 [US9] Run the setup probes in `scripts/probe.mjs` (the token, policy and agent routes from recruit's origin; the platform reaching an https tool endpoint) first and record them (R14)
 - [X] T116 [US9] Port the tool endpoint, conformed (R5; contracts/tool-endpoints.md): `lib/mcp/protocol.ts`, `lib/mcp/tools.ts` (28 tools) and a new `lib/mcp/budget.ts` as pure modules, and `app/api/mcp/[tenantKey]/route.ts`: the key forwarded as `Api-Token`, the settings and the scope read with it on every call, nothing kept between calls, the budget (300 by default), `main` refused; no tool sets data-model.md Prospect.opted_out, Prospect.email_consent, Prospect.sms_consent, Prospect.found or Prospect.conversations (FR-154); `create_prospect` refuses an email on file and a handle-only person (find-18); the reads use the platform's filters and paging (FR-153, FR-155)
 - [X] T117 [US9] Port the setup to the browser: `lib/recruit/agent-setup.ts` (from `lib/recruit/agent.ts`; reference: The agents, outreach and finding), `components/recruit/chief-of-staff/setup-card.tsx` and `components/recruit/settings/chief-of-staff-tab.tsx`: data-model.md Recruit's settings.agentId (saved at once), Recruit's settings.mcpServerId, Recruit's settings.setupCompletedAt, Recruit's settings.toolsAccess and Recruit's settings.institutionName; the https check with no configuration names; re-sync's warning; an existing agent; `main` refused; the agent made available to members (home-12 to home-17, cos-14 to cos-25; FR-152, FR-156)
 - [X] T118 [US9] Port Home and the panel, conformed: `app/(app)/platform/[tenantKey]/page.tsx`, `components/recruit/chief-of-staff/chat.tsx`, `brief.tsx`, `assistant-panel.tsx` and `lib/recruit/use-agent-permissions.ts`: the conversation, New conversation (a fresh thread in the panel too), Today and the panel remembered under data-model.md "On the device" (`recruit.home.brief`, `recruit.assistant.open`), the brief from the platform's counts with each part's own error, a refused member told so and never signed out (home-01 to home-11, home-18 to home-26; FR-150, FR-151)
@@ -554,7 +554,7 @@ quiet hours and without consent (journeys `out`, `sched`, `conn`).
 
 ### Implementation for User Story 12
 
-- [ ] T126 [US12] Run the agent-turn probe in `scripts/probe.mjs` (a one-shot turn from recruit's origin) first and record it; while it fails, Approve and send stays hidden and says why (R4, R14; spec Waiting)
+- [X] T126 [US12] Run the agent-turn probe in `scripts/probe.mjs` (a one-shot turn from recruit's origin) first and record it; while it fails, Approve and send stays hidden and says why (R4, R14; spec Waiting)
 - [X] T127 [US12] Port `lib/recruit/outreach.ts` and `lib/recruit/follow-ups.ts`, conformed: the cadence of FR-173; email consent required on data-model.md Prospect.email_consent (FR-174, FR-175); the link check catching bare domains (FR-178); the allowance of data-model.md Recruit's settings.dailyDrafts; and `list_outreach_due`, `queue_message` and `queue_event_messages` in `lib/mcp/tools.ts` on them, writing data-model.md Activity.follow_up (out-01 to out-16)
 - [X] T128 [US12] Write `lib/recruit/quiet-hours.ts`: the window of data-model.md Recruit's settings.sendWindow in the zone of Recruit's settings.timeZone, which has no default; add sched-13 to spec.md in the same change (new: with no time zone set, Approve and send, daily outreach and saved searches ask for it first) (out-39; FR-177; R11)
 - [X] T129 [US12] Port the review and send in the browser, conformed: `components/recruit/needs-you/follow-up-dialog.tsx`, `components/recruit/needs-you/approve-all-dialog.tsx` and `lib/recruit/outbox.ts`, with a new `lib/recruit/agent-turn.ts` sending through the SDK's chat transport (R4): the states and claim of data-model.md Activity.follow_up, the rechecks of consent, address and Do not contact at the press, quiet hours, Approve and send only for an admin in Admin mode, the batch's progress and stop, Open in mail app, Mark sent, Discard, Copy, the 900-character counter and the found-person line (out-17 to out-37, out-39, out-40; FR-176 to FR-178)
@@ -583,7 +583,7 @@ an unlisted site refused (journeys `chat`, `rec`, `page`, `tst`).
 
 ### Implementation for User Story 10
 
-- [ ] T135 [US10] Run the probes for Recruit in `scripts/probe.mjs` (keys limited by role, an agent turn from recruit's origin) first and record them (R14)
+- [X] T135 [US10] Run the probes for Recruit in `scripts/probe.mjs` (keys limited by role, an agent turn from recruit's origin) first and record them (R14)
 - [X] T136 [US10] Port Recruit's tool endpoint, conformed: `app/api/mcp/[tenantKey]/recruit/route.ts` and `lib/mcp/student-tools.ts` (contracts/tool-endpoints.md): the key, settings and scope on every call, the budget, `main` refused, no in-memory write limit (spec Waiting); `book_visit` filing as the page's form would (FR-133); the visit and the inquiry written with data-model.md Activity.booking and Activity.inquiry; data-model.md Prospect.email_consent set only where empty; the opt-out marking the CRM app's copy through `lib/recruit/crm-app.ts`; handoffs routed by data-model.md Recruit's settings.counselors and Recruit's settings.handoffCounselorId, one open per person; the argument limits and failures (rec-01 to rec-11, rec-13 to rec-16; FR-132)
 - [X] T137 [US10] Port Recruit's setup to the browser through `lib/recruit/agent-setup.ts` (reference: Recruit's setup): data-model.md Recruit's settings.studentAgentId, Recruit's settings.studentMcpServerId, Recruit's settings.studentSetupCompletedAt and Recruit's settings.studentVoice; refused without role-limited keys and on `main`; every step's outcome in the setup log, failures included; Run setup again; a voice save keeping the institution's name (rec-17 to rec-21, rec-23 to rec-25, rec-28, rec-37, rec-38; FR-130, FR-135)
 - [X] T138 [US10] Port `app/(app)/platform/[tenantKey]/recruit/page.tsx` and `components/recruit/agent-frame.tsx`, conformed: the nine tabs, the SDK's tabs as shipped with a failed grant read shown, Website (the chat page, data-model.md Recruit's settings.websiteOrigins, the launcher's line), Handoffs (a removed program written as `null` to data-model.md Recruit's settings.counselors), Channels, the spinner (rec-26, rec-27, rec-29 to rec-36; FR-134, FR-136)
@@ -715,13 +715,15 @@ tests).
 
 ## Phase 29: Polish & cross-cutting concerns
 
-- [ ] T166 Run every journey (`e2e/playwright.config.ts`) against the build that would ship: all 730 checkpoints, the pending ones listed with their Waiting rows, and the run named in the hand-over (SC-001)
+- [X] T166 Run every journey (`e2e/playwright.config.ts`) against the build that would ship: all 731 checkpoints, the pending ones listed with their Waiting rows, and the run named in the hand-over (SC-001)
 - [ ] T167 Drive the whole-app touch test live with `npx @playwright/cli@latest`, headless Chrome, one command at a time, at 1440 and at 390 pixels, as an admin, a member and a signed-out visitor; read SC-010's timings on staging, unthrottled (quickstart §6)
 - [X] T168 [P] Run `pnpm e2e:coverage` for the release: every route of spec.md's inventory has its journey, the density and the line reach hold (SC-002, SC-011)
-- [ ] T169 [P] Review spec.md's "Waiting on the Platform and the SDK" row by row: drop what shipped, add pull request links, and confirm every pending checkpoint has its row
+- [X] T169 [P] Review spec.md's "Waiting on the Platform and the SDK" row by row: drop what shipped, add pull request links, and confirm every pending checkpoint has its row
 - [X] T170 [P] Audit the copy in `messages/en.json`: `pnpm copy:check` clean; nothing says "tenant", or "organization" for the platform, or "the university" where the institution's name or "the school" belongs (FR-243)
-- [ ] T171 Remove every SDK workaround whose fix the pinned SDK now carries (T023, T045: `components/radix-pointer-events-guard.tsx`, the muted logging in `providers/iblai-providers.tsx`, strict mode in `next.config.ts`), re-running every journey
+- [X] T171 Remove every SDK workaround whose fix the pinned SDK now carries (T023, T045: `components/radix-pointer-events-guard.tsx`, the muted logging in `providers/iblai-providers.tsx`, strict mode in `next.config.ts`), re-running every journey
 - [ ] T172 (maintainer) Release 0.2.0 from `revamp` (`package.json`) when the maintainer decides, one step above `main`'s 0.1.0 (R12)
+- [X] T173 Sign each journey account in with its password only when a test first needs it, one at a time, and keep its session in `e2e/.auth/` while the sign-in app's own session lasts, at any of recruit's addresses; never send a password again that the sign-in app stopped (`e2e/fixtures/sign-in.ts`, `pnpm e2e:sign-in`, and `pnpm e2e:sign-in:by-hand` while its bot check refuses a headless browser; `pnpm e2e:accounts` at plus-addresses of `E2E_INBOX` when set; in place of `e2e/auth.setup.ts`'s six sign-ins on every run)
+- [X] T174 Keep each answer to the public side's platform reads 60 seconds in the server's memory and a failed read never (constitution 3.1.0; FR-104, pub-04; `lib/iblai/kept.ts`, `proxy.ts`, `lib/recruit/public-page.ts`), and make the journeys that change a public page's settings or form, then open it, live with the minute
 
 ---
 

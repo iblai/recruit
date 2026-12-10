@@ -28,8 +28,10 @@ const doneToggle = (page: Page) => main(page).getByRole("button", { name: /^Done
 function lists(page: Page) {
   const asked: URL[] = [];
   page.on("request", (r: Request) => {
-    if (r.method() === "GET" && /\/api\/crm\/activities\/\?/.test(r.url()))
-      asked.push(new URL(r.url()));
+    if (r.method() !== "GET" || !/\/api\/crm\/activities\/\?/.test(r.url())) return;
+    const url = new URL(r.url());
+    // Not the sidebar's Needs you counts.
+    if (!url.searchParams.has("metadata__has_key")) asked.push(url);
   });
   return asked;
 }
@@ -386,7 +388,9 @@ test.describe("Journey 6: Activities — New activity and Edit activity", () => 
     await main(page).getByRole("button", { name: "New activity" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New activity" });
     await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveText("Task");
-    await expect(dialog.getByRole("button", { name: "Counselor" })).toContainText("(me)");
+    await expect(dialog.getByRole("button", { name: "Counselor", exact: true })).toContainText(
+      "(me)",
+    );
     await dialog.getByRole("button", { name: "About the counselor field" }).hover();
     await expect(page.getByText("Whose list this shows up on under “Mine”")).toBeVisible();
     for (const label of ["Title", "Starts", "Ends", "Location / link", "Details"])
@@ -596,15 +600,16 @@ test.describe("Journey 6: Activities — a record’s timeline", () => {
     });
     await crm.done(second.id);
     await openRecord(page, url);
+    // Each list is its heading's own section, inside the record's column (a section too).
     const open = main(page).getByRole("heading", { level: 3, name: /^Open · 3/ });
     await expect(open).toBeVisible();
-    const openRows = main(page).locator("section").filter({ has: open }).getByRole("listitem");
+    const openRows = open.locator("..").getByRole("listitem");
     await expect(openRows).toHaveCount(3);
     await expect(openRows.nth(0)).toContainText(sooner.title);
     await expect(openRows.nth(1)).toContainText(later.title);
     await expect(openRows.nth(2)).toContainText(someday.title);
     const done = main(page).getByRole("heading", { level: 3, name: /^History · 2/ });
-    const doneRows = main(page).locator("section").filter({ has: done }).getByRole("listitem");
+    const doneRows = done.locator("..").getByRole("listitem");
     await expect(doneRows.nth(0)).toContainText(second.title);
     await expect(doneRows.nth(1)).toContainText(first.title);
   });

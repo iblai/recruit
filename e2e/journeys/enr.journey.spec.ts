@@ -7,7 +7,7 @@
  * `E2E`-named and swept after the run; settings a test changes are put back.
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import {
   change,
@@ -27,10 +27,11 @@ import {
   connectorsOn,
   keptStudent,
 } from "../fixtures/found";
-import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
 import { foundOf, profileUrl } from "../../lib/recruit/found";
 
+const HTTPS = APP_URL.startsWith("https://");
 const PUBLISHED = "https://e2e.example.edu/counselors";
 const SESSIONS = /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/sessions\/$/;
 const AGO = /^\d+ (second|minute|hour)s? ago$/;
@@ -140,11 +141,14 @@ test.describe("Journey 24: Enrichment — the Found section", () => {
 });
 
 test.describe("Journey 24: Enrichment — what a read saves", () => {
-  test.fixme("enr-02: Enrich from <channel> shows “Reading their <channel> profile…” while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; “Profile saved” confirms", async ({
+  test("enr-02: Enrich from <channel> shows “Reading their <channel> profile…” while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; “Profile saved” confirms", async ({
     page,
   }) => {
-    // Waits on the platform: its agent chat taking a turn from recruit's origin (spec, Waiting:
-    // the browser holding the agents' chat turns). The profile is the Apify stand-in's.
+    // The profile is the Apify stand-in's; the agent saves it with recruit's own tool.
+    expect(
+      HTTPS,
+      "the platform calls recruit's tools over https: run against an https APP_HOST",
+    ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const standIn = await apifyStandIn(platform, org);
     const restore = await connectorsOn(platform, agent, (held) => [
@@ -230,11 +234,14 @@ test.describe("Journey 24: Enrichment — what a read saves", () => {
     }
   });
 
-  test.fixme("enr-07: a private or missing profile, or a failed read, says “Not enriched: <the agent’s one sentence>”", async ({
+  test("enr-07: a private or missing profile, or a failed read, says “Not enriched: <the agent’s one sentence>”", async ({
     page,
   }) => {
-    // Waits on the platform: its agent chat taking a turn from recruit's origin (spec, Waiting:
-    // the browser holding the agents' chat turns). The stand-in's example.private.q is private.
+    // The stand-in's example.private.q is private.
+    expect(
+      HTTPS,
+      "the platform calls recruit's tools over https: run against an https APP_HOST",
+    ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const standIn = await apifyStandIn(platform, org);
     const restore = await connectorsOn(platform, agent, (held) => [
@@ -355,7 +362,7 @@ test.describe("Journey 24: Enrichment — when it can't run", () => {
   });
 
   test.describe("a refused turn", () => {
-    test.use({ allowedConsoleErrors: [/\/sessions\//, /status of 403/] });
+    test.use({ allowedConsoleErrors: allowConsole(/\/sessions\//, /status of 403/) });
 
     test("enr-10: for a member the platform does not let chat with the Chief of Staff, Enrich shows the platform's refusal", async ({
       page,

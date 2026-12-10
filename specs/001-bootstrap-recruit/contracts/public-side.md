@@ -3,7 +3,7 @@
 ## The per-request content policy (`proxy.ts`)
 
 For every page (not static files, not the tool endpoints), per request, keeping nothing between
-requests:
+requests but the platform settings it reads:
 
 | Pages                                                                    | Policy                                                                                                                   |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
@@ -15,10 +15,14 @@ requests:
 For the chat and landing pages it reads the platform's public settings once and forwards them to
 the page in a request header; it reads nothing else, and no session.
 
+Every answer the platform gives to a public read, the settings' and the form's, is kept 60 seconds
+in the server's memory and shared by every request in that time (constitution II, 3.1.0); a read
+that fails is never kept, and no copy older than 60 seconds is served.
+
 ## `/p/[tenantKey]/[slug]`
 
-- Reads, per request and with no credential: the platform's public form read (accepted only when
-  `app` is `recruit`) and the settings the proxy forwarded.
+- Reads, with no credential: the platform's public form read (accepted only when `app` is
+  `recruit`), kept as above, and the settings the proxy forwarded.
 - Renders: the institution's band, the copy, the event (in its own zone) or the course's lessons,
   the form, the chat when Recruit is set up, the ad-tag line when the platform set tags, the footer.
 - Metadata: title "<title> · <institution>", description, Open Graph image (the hero); an
@@ -29,7 +33,7 @@ the page in a request header; it reads nothing else, and no session.
 | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | published, in recruit's scope                                      | the page                                                             |
 | unknown address, a draft, another app's form, an inactive platform | "This page is not available" (hints at nothing)                      |
-| the platform fails or throttles                                    | "This page can’t load right now. Please try again in a few minutes." |
+| the platform fails or throttles, and no answer is kept             | "This page can’t load right now. Please try again in a few minutes." |
 | the community platform                                             | the sample's page; its form and chat send nothing and say so         |
 
 - The form posts from the visitor's browser to the platform's public route with the answers, the

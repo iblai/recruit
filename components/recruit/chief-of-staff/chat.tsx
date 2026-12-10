@@ -71,17 +71,23 @@ function ChatInner({ agentId, onHome }: { agentId: string; onHome: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
   }, [resume, agentId, tenantKey]);
 
-  // `?new`: a fresh thread once the chat holds a session, then the address loses the marker.
+  // `?new`: a fresh thread once the chat holds a session; the address loses the marker once it's in.
   const fresh = onHome ? searchParams.get("new") : null;
-  const pending = useRef<string | null>(null);
+  // The session the fresh thread replaces; the SDK calls back on every render, not only on a change.
+  const pending = useRef<{ from?: string } | null>(null);
   useEffect(() => {
-    pending.current = fresh;
+    pending.current = fresh ? {} : null;
   }, [fresh]);
-  const onSessionChange = () => {
-    if (!pending.current) return;
-    pending.current = null;
-    startNewConversation();
-    router.replace(pathname);
+  const onSessionChange = (sessionId: string) => {
+    const wait = pending.current;
+    if (!wait) return;
+    if (wait.from === undefined) {
+      wait.from = sessionId;
+      startNewConversation();
+    } else if (sessionId !== wait.from) {
+      pending.current = null;
+      router.replace(pathname);
+    }
   };
 
   if (access === "loading" || !seeded) return <LoadingScreen className="min-h-0 flex-1" />;

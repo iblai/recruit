@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsYouPage, needsYouQueries } from "@/lib/recruit/needs-you-query";
+import { canCountNeedsYou, needsYouPage, needsYouQueries } from "@/lib/recruit/needs-you-query";
 
 const open = (kind: string) => ({ is_done: false, metadata__has_key: kind, page_size: 1 });
 
@@ -46,5 +46,23 @@ describe("needsYouPage (FR-170, need-08)", () => {
       "owner",
     );
     expect(needsYouPage("handoff", { adminMode: false, userId: null })).toBeNull();
+  });
+});
+
+describe("canCountNeedsYou", () => {
+  const map = (flags: Record<string, unknown>) => ({ "/platforms/acme/": flags });
+
+  it("lets an admin count, whatever the map holds", () => {
+    expect(canCountNeedsYou(undefined, "acme", true)).toBe(true);
+  });
+
+  it("lets a member count only with the activities list flag", () => {
+    expect(canCountNeedsYou(map({ can_view_crm_activities: true }), "acme", false)).toBe(true);
+    expect(canCountNeedsYou(map({ can_crm_invite: true }), "acme", false)).toBe(false);
+    expect(canCountNeedsYou(map({ can_view_crm_activities: true }), "other", false)).toBe(false);
+  });
+
+  it("waits for the map", () => {
+    expect(canCountNeedsYou(undefined, "acme", false)).toBe(false);
   });
 });

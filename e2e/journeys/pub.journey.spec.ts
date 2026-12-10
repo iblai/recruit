@@ -7,11 +7,13 @@
  * from the platform (a throttle, a failure, no connection) are stood in for at the network boundary.
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { NO_TAGS, fakeTags, holdTags, leads, tagLine, told } from "../fixtures/ad-tags";
 import { change } from "../fixtures/agents";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
+import { openShowing, pollShowing, untilShown } from "../fixtures/kept";
 import { APP_HOST, APP_URL, MAIN, landOnHome, stamp } from "../fixtures/session";
+import { STAFF_LOOKUPS, withoutChat } from "../fixtures/visitor";
 import type {
   Activity,
   Deal,
@@ -75,7 +77,8 @@ async function answer(page: Page, who: { first?: string; last?: string; email?: 
 const visitor = (what: string) => ({
   first: "E2E",
   last: `${what} ${run}-${++serial}`,
-  email: `e2e.${what.toLowerCase()}.${run}.${serial}@example.edu`,
+  // One word in the address: the platform refuses a space (pub-32's "Failing tag").
+  email: `e2e.${what.toLowerCase().replace(/\W+/g, "-")}.${run}.${serial}@example.edu`,
 });
 
 const submissions = async (slug: string) =>
@@ -104,9 +107,10 @@ test.describe("Journey 8: Public pages — the page", () => {
       logoUrl: `${IMAGES}/logo.svg`,
     });
     try {
-      await open(page, pub(org, it.slug));
       const band = page.locator("header").first();
-      await expect(band.getByText(`E2E Institution ${run}`)).toBeVisible();
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(band.getByText(`E2E Institution ${run}`)).toBeVisible({ timeout: 15_000 }),
+      );
       await expect(band.getByText("Admissions", { exact: true })).toBeVisible();
       await expect(band.locator(`img[src="${IMAGES}/logo.svg"]`)).toBeVisible();
       await expect(
@@ -189,7 +193,7 @@ test.describe("Journey 8: Public pages — the page", () => {
     }
   });
 
-  test.fixme("pub-04: a platform that fails or throttles reads “This page can’t load right now. Please try again in a few minutes.”, and no old copy is served", async () => {
+  test.fixme("pub-04: a platform that fails or throttles, with no answer kept from the last minute, reads “This page can’t load right now. Please try again in a few minutes.”, and no older copy is served", async () => {
     // The public read runs on recruit's server, where a journey can't make a healthy platform
     // fail; lib/recruit/public-page.ts's unit tests prove the state.
   });
@@ -300,9 +304,10 @@ test.describe("Journey 8: Public pages — the page", () => {
       contactEmail: "admissions@e2e.example.edu",
     });
     try {
-      await open(page, pub(org, it.slug));
       const footer = page.locator("footer");
-      await expect(footer).toContainText(`E2E Footer ${run}`);
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(footer).toContainText(`E2E Footer ${run}`, { timeout: 15_000 }),
+      );
       await expect(
         footer.getByRole("link", { name: "admissions@e2e.example.edu" }),
       ).toHaveAttribute("href", "mailto:admissions@e2e.example.edu");
@@ -322,19 +327,25 @@ test.describe("Journey 8: Public pages — the page", () => {
     const it = await crm.page(name("Brand"));
     const band = page.locator("header").first();
     const button = send(page);
+    const own = (await crm.publicSettings()).platform_name?.trim();
+    // Unset first: each step then differs from the one before it, so its own answer shows.
     try {
-      await crm.settings({ accentColor: "#7c3aed" });
-      await open(page, pub(org, it.slug));
-      await expect(band).toHaveCSS("background-image", /rgb\(124, 58, 237\)/);
-      await expect(button).toHaveCSS("background-color", "rgb(124, 58, 237)");
-      await crm.settings({ accentColor: "purple" });
-      await open(page, pub(org, it.slug));
-      await expect(button).toHaveCSS("background-color", "rgb(0, 88, 204)");
       await crm.settings({ accentColor: null });
-      await open(page, pub(org, it.slug));
-      await expect(button).toHaveCSS("background-color", "rgb(0, 88, 204)");
-      const own = (await crm.publicSettings()).platform_name?.trim();
-      await expect(band).toContainText(own && !/^[0-9a-f]{20,}$/i.test(own) ? own : org);
+      await openShowing(page, pub(org, it.slug), async () => {
+        await expect(band).toContainText(own && !/^[0-9a-f]{20,}$/i.test(own) ? own : org, {
+          timeout: 15_000,
+        });
+        await expect(button).toHaveCSS("background-color", "rgb(0, 88, 204)");
+      });
+      await crm.settings({ accentColor: "#7c3aed" });
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(button).toHaveCSS("background-color", "rgb(124, 58, 237)", { timeout: 15_000 }),
+      );
+      await expect(band).toHaveCSS("background-image", /rgb\(124, 58, 237\)/);
+      await crm.settings({ accentColor: "purple" });
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(button).toHaveCSS("background-color", "rgb(0, 88, 204)", { timeout: 15_000 }),
+      );
     } finally {
       await crm.settings({ accentColor: null });
     }
@@ -350,8 +361,9 @@ test.describe("Journey 8: Public pages — the page", () => {
     });
     await crm.settings({ institutionName: `E2E Card ${run}` });
     try {
-      await open(page, pub(org, it.slug));
-      await expect(page).toHaveTitle(`${it.name} · E2E Card ${run}`);
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(page).toHaveTitle(`${it.name} · E2E Card ${run}`, { timeout: 15_000 }),
+      );
       const meta = (property: string) => page.locator(`meta[property="${property}"]`);
       await expect(meta("og:title")).toHaveAttribute("content", "Find your place here.");
       await expect(meta("og:description")).toHaveAttribute(
@@ -426,22 +438,28 @@ test.describe("Journey 8: Public pages — the page", () => {
   });
 
   test.describe("the chat", () => {
-    // The chat's own page comes with Recruit (US10); what loads inside the frame isn't this journey's.
-    test.use({ allowedConsoleErrors: [/\/chat\//] });
-
     test("pub-27: once Recruit is set up a chat titled “Ask a question” sits under the copy, beside the form on a large screen, loading when it scrolls into view", async ({
       page,
     }) => {
       const it = await crm.page(name("Chat"));
+      // The chat's own page comes with Recruit (US10), not this journey: a blank page stands in.
+      await page.route(/\/chat\/[^/?]+\?page=/, (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: '<!doctype html><html lang="en"><title>Chat</title></html>',
+        }),
+      );
       // A Recruit already set up is put back after.
       const restore = await change(crm, { studentAgentId: `e2e-${run}` });
       try {
         await page.setViewportSize({ width: 1440, height: 900 });
-        await open(page, pub(org, it.slug));
         const chat = page.getByTitle("Ask a question");
-        await expect(chat).toHaveAttribute(
-          "src",
-          `/chat/${encodeURIComponent(org)}?page=${it.slug}&frame=page`,
+        await openShowing(page, pub(org, it.slug), () =>
+          expect(chat).toHaveAttribute(
+            "src",
+            `/chat/${encodeURIComponent(org)}?page=${it.slug}&frame=page`,
+            { timeout: 15_000 },
+          ),
         );
         await expect(chat).toHaveAttribute("loading", "lazy");
         const box = (await chat.boundingBox())!;
@@ -455,17 +473,30 @@ test.describe("Journey 8: Public pages — the page", () => {
   });
 
   test("pub-28: until Recruit is set up the page has no chat", async ({ page }) => {
+    // A kept answer may still hold pub-27's stand-in Recruit, whose chat must not load.
+    await withoutChat(page);
     const it = await crm.page(name("No chat"));
-    await open(page, pub(org, it.slug));
-    await expect(page.getByTitle("Ask a question")).toHaveCount(0);
-    await expect(page.locator("iframe")).toHaveCount(0);
+    // A Recruit already set up is taken away for the visit, then put back.
+    const restore = await change(crm, { studentAgentId: null });
+    try {
+      await openShowing(page, pub(org, it.slug), async () => {
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByTitle("Ask a question")).toHaveCount(0, { timeout: 5_000 });
+        await expect(page.locator("iframe")).toHaveCount(0, { timeout: 5_000 });
+      });
+    } finally {
+      await restore();
+    }
   });
 
   test("pub-33: a school’s site showing the page with the embed snippet shows it inside", async ({
     page,
   }) => {
     const it = await crm.page(name("Embedded"), { headline: "Embedded here" });
-    const site = "http://school.e2e.test/";
+    // The school's page is public and recruit's on localhost: Chrome lets only a secure page it
+    // was allowed reach loopback.
+    await page.context().grantPermissions(["local-network-access"]);
+    const site = "https://school.e2e.test/";
     await page.route(site, (route) =>
       route.fulfill({
         contentType: "text/html",
@@ -492,7 +523,9 @@ test.describe("Journey 8: Public pages — the page", () => {
     await expect(page.locator("header").first()).toContainText("Northfield University");
     await answer(page, visitor("Sample"));
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText("This is a sample page, so nothing was sent.");
+    await expect(form(page).getByRole("alert")).toHaveText(
+      "This is a sample page, so nothing was sent.",
+    );
     expect(sent).toEqual([]);
     await open(page, pub(MAIN, "open-house"));
     await expect(page.getByRole("heading", { name: "This page is not available" })).toBeVisible();
@@ -579,7 +612,7 @@ test.describe("Journey 8: Public pages — the form", () => {
     await open(page, pub(org, it.slug));
     await form(page).getByLabel("Email").fill("not an email");
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText("Please fix the highlighted fields.", {
+    await expect(form(page).getByRole("alert")).toHaveText("Please fix the highlighted fields.", {
       timeout: 30_000,
     });
     const first = form(page).getByLabel("First name");
@@ -604,9 +637,12 @@ test.describe("Journey 8: Public pages — the form", () => {
     await open(page, pub(org, it.slug));
     await form(page).getByLabel("Note").fill("Hello");
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText("A name or an email address is required.", {
-      timeout: 30_000,
-    });
+    await expect(form(page).getByRole("alert")).toHaveText(
+      "A name or an email address is required.",
+      {
+        timeout: 30_000,
+      },
+    );
   });
 
   test("pub-11: a page unpublished after it opened says “This page is no longer accepting requests.”", async ({
@@ -617,9 +653,12 @@ test.describe("Journey 8: Public pages — the form", () => {
     await crm.call("PATCH", `/web-forms/${it.slug}/`, { is_published: false });
     await answer(page, visitor("Closing"));
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText("This page is no longer accepting requests.", {
-      timeout: 30_000,
-    });
+    await expect(form(page).getByRole("alert")).toHaveText(
+      "This page is no longer accepting requests.",
+      {
+        timeout: 30_000,
+      },
+    );
   });
 
   test("pub-12: over 20 submissions a minute from one network says “Too many requests from your network. Please try again in a minute.”", async ({
@@ -632,7 +671,7 @@ test.describe("Journey 8: Public pages — the form", () => {
     );
     await answer(page, visitor("Throttled"));
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText(
+    await expect(form(page).getByRole("alert")).toHaveText(
       "Too many requests from your network. Please try again in a minute.",
     );
   });
@@ -647,13 +686,13 @@ test.describe("Journey 8: Public pages — the form", () => {
     );
     await answer(page, visitor("Failing"));
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText(
+    await expect(form(page).getByRole("alert")).toHaveText(
       "We could not send your request right now. Please try again in a few minutes.",
     );
     await page.unroute(SUBMIT);
     await page.route(SUBMIT, (route) => route.abort());
     await send(page).click();
-    await expect(page.getByRole("alert")).toHaveText(
+    await expect(form(page).getByRole("alert")).toHaveText(
       "We could not reach the server. Check your connection and try again.",
     );
   });
@@ -785,8 +824,9 @@ test.describe("Journey 8: Public pages — the form", () => {
 
 // Google's and Meta's scripts are held back (e2e/fixtures/ad-tags.ts): nothing reaches Google or Meta.
 test.describe("Journey 8: Public pages — ad tags", () => {
-  const allow = (page: Page) =>
-    tagLine(page).getByRole("button", { name: "Allow", exact: true }).click();
+  const allowButton = (page: Page) =>
+    tagLine(page).getByRole("button", { name: "Allow", exact: true });
+  const allow = (page: Page) => allowButton(page).click();
 
   test("pub-29: once allowed, the tags report the page view, and the footer says “This page uses a Google tag / a Meta Pixel / Google and Meta tags to measure sign-ups.”", async ({
     page,
@@ -796,7 +836,9 @@ test.describe("Journey 8: Public pages — ad tags", () => {
     const { googleTagId, metaPixelId } = fakeTags(run);
     try {
       await crm.settings({ ...NO_TAGS, googleTagId });
-      await open(page, pub(org, it.slug));
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(allowButton(page)).toBeVisible({ timeout: 15_000 }),
+      );
       await allow(page);
       await expect(tagLine(page)).toContainText("This page uses a Google tag to measure sign-ups.");
       await expect
@@ -806,8 +848,11 @@ test.describe("Journey 8: Public pages — ad tags", () => {
 
       // The choice is kept: the next visits load at once.
       await crm.settings({ ...NO_TAGS, metaPixelId });
-      await open(page, pub(org, it.slug));
-      await expect(tagLine(page)).toContainText("This page uses a Meta Pixel to measure sign-ups.");
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(tagLine(page)).toContainText("This page uses a Meta Pixel to measure sign-ups.", {
+          timeout: 15_000,
+        }),
+      );
       await expect
         .poll(async () => (await told(page)).meta)
         .toEqual(
@@ -819,9 +864,11 @@ test.describe("Journey 8: Public pages — ad tags", () => {
       expect((await told(page)).google).toEqual([]);
 
       await crm.settings({ ...NO_TAGS, googleTagId, metaPixelId });
-      await open(page, pub(org, it.slug));
-      await expect(tagLine(page)).toContainText(
-        "This page uses Google and Meta tags to measure sign-ups.",
+      await openShowing(page, pub(org, it.slug), () =>
+        expect(tagLine(page)).toContainText(
+          "This page uses Google and Meta tags to measure sign-ups.",
+          { timeout: 15_000 },
+        ),
       );
       await expect
         .poll(async () => (await told(page)).google)
@@ -846,8 +893,16 @@ test.describe("Journey 8: Public pages — ad tags", () => {
       return [who.email, who.last].filter((answer) => sent.includes(answer));
     };
     try {
-      await open(page, pub(org, it.slug));
-      await allow(page);
+      // Until the page loads this test's Pixel, asking anew each try: a kept answer may hold another.
+      await untilShown(async () => {
+        if (page.url().startsWith(APP_HOST))
+          await page.evaluate((key) => localStorage.removeItem(key), choiceKey(org));
+        await page.goto(pub(org, it.slug));
+        await allowButton(page).click({ timeout: 15_000 });
+        await expect
+          .poll(async () => (await told(page)).meta, { timeout: 10_000 })
+          .toContainEqual(["init", ids.metaPixelId]);
+      });
       await answer(page, who);
       await send(page).click();
       await expect(page.getByText("Thanks — we have your request")).toBeVisible({
@@ -875,38 +930,55 @@ test.describe("Journey 8: Public pages — ad tags", () => {
     }
   });
 
-  test("pub-31: with a staff member signed in on the same site in that browser, no tag loads", async ({
-    pageAs,
-  }) => {
-    const staff = await pageAs("admin");
-    const held = await holdTags(staff);
-    const it = await crm.page(name("Staff"));
-    await crm.settings({ ...NO_TAGS, ...fakeTags(run) });
-    try {
-      await open(staff, pub(org, it.slug));
-      // Not even an Allow kept on this device loads them while the session is here.
-      await staff.evaluate((key) => localStorage.setItem(key, "allow"), choiceKey(org));
-      await open(staff, pub(org, it.slug));
-      await staff.waitForLoadState("networkidle");
-      await expect(tagLine(staff)).not.toContainText("measure sign-ups");
-      await expect(tagLine(staff).getByRole("button")).toHaveCount(0);
-      expect(held.asked).toEqual([]);
-      expect(await told(staff)).toEqual({ google: [], meta: [] });
-    } finally {
-      await crm.settings(NO_TAGS);
-    }
+  test.describe("a staff member signed in", () => {
+    // The SDK's staff lookups in the visitor chat, until its fix: see STAFF_LOOKUPS.
+    test.use({ allowedConsoleErrors: allowConsole(...STAFF_LOOKUPS) });
+
+    test("pub-31: with a staff member signed in on the same site in that browser, no tag loads", async ({
+      pageAs,
+    }) => {
+      const staff = await pageAs("admin");
+      const held = await holdTags(staff);
+      const it = await crm.page(name("Staff"));
+      await crm.settings({ ...NO_TAGS, ...fakeTags(run) });
+      try {
+        // The page holds both tags, which the staff member's visit must not load.
+        const hosts = ["https://*.googletagmanager.com", "https://www.facebook.com"];
+        await pollShowing(async () => {
+          const headers = (await staff.request.get(pub(org, it.slug))).headers();
+          const policy =
+            headers["content-security-policy"] ??
+            headers["content-security-policy-report-only"] ??
+            "";
+          return hosts.filter((host) => !policy.includes(host));
+        }).toEqual([]);
+        await open(staff, pub(org, it.slug));
+        // Not even an Allow kept on this device loads them while the session is here.
+        await staff.evaluate((key) => localStorage.setItem(key, "allow"), choiceKey(org));
+        await open(staff, pub(org, it.slug));
+        await staff.waitForLoadState("networkidle");
+        await expect(tagLine(staff)).not.toContainText("measure sign-ups");
+        await expect(tagLine(staff).getByRole("button")).toHaveCount(0);
+        expect(held.asked).toEqual([]);
+        expect(await told(staff)).toEqual({ google: [], meta: [] });
+      } finally {
+        await crm.settings(NO_TAGS);
+      }
+    });
   });
 
   test.describe("a tag that fails", () => {
     // The held scripts fail on purpose: Google's throws, Meta's never loads.
-    test.use({ allowedConsoleErrors: [/E2E tag failure/, /connect\.facebook\.net/] });
+    test.use({ allowedConsoleErrors: allowConsole(/E2E tag failure/, /connect\.facebook\.net/) });
 
     test("pub-32: when a tag fails, the page and the form still work", async ({ page }) => {
       await holdTags(page, { failing: true });
       const it = await crm.page(name("Failing tag"));
       await crm.settings({ ...NO_TAGS, ...fakeTags(run) });
       try {
-        await open(page, pub(org, it.slug));
+        await openShowing(page, pub(org, it.slug), () =>
+          expect(allowButton(page)).toBeVisible({ timeout: 15_000 }),
+        );
         await allow(page);
         await expect(tagLine(page)).toContainText(
           "This page uses Google and Meta tags to measure sign-ups.",

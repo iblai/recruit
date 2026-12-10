@@ -7,7 +7,7 @@
  * boundary. Settings a test changes are put back; records are `E2E`-named and swept after the run.
  */
 import type { Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import {
   chiefOf,
@@ -264,7 +264,18 @@ test.describe("Journey 26: Settings → Connectors", () => {
   test("conn-12: below the cards, “Connectors give the Chief of Staff tools…” and the platform's own connector list, with Add Connector, for the Chief of Staff", async ({
     page,
   }) => {
-    await chiefOf(page, crm, org);
+    const chief = await chiefOf(page, crm, org);
+    // The SDK lists connectors once the agent holds its MCP tool, which setup adds at an https address.
+    await page.route(new RegExp(`/mentors/${chief}/settings/(\\?|$)`), async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const json = (await response.json()) as { mentor_tools?: { slug?: string }[] };
+      const tools = (json.mentor_tools ?? []).filter((t) => t.slug !== "mcp");
+      await route.fulfill({
+        response,
+        json: { ...json, mentor_tools: [...tools, { slug: "mcp" }] },
+      });
+    });
     await visit(page, connectorsUrl(org));
     const body = main(page).getByText(
       "Connectors give the Chief of Staff tools from other systems. The platform’s list below is where they are added and connected.",
@@ -436,7 +447,9 @@ test.describe("Journey 26: Settings → Connectors — finding students", () => 
   });
 
   test.describe("a status that can't be read", () => {
-    test.use({ allowedConsoleErrors: [/\/mentors\/[^/]+\/settings\//, /status of 500/] });
+    test.use({
+      allowedConsoleErrors: allowConsole(/\/mentors\/[^/]+\/settings\//, /status of 500/),
+    });
 
     test("conn-11: when the connector's status can't be read, the card shows the platform's message instead of no warning", async ({
       page,

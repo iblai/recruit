@@ -85,11 +85,12 @@ describe("the public chat (FR-131)", () => {
     expect(told).toMatch(/Its lessons:\n1\. Clinicals\nYou train in hospitals\./);
 
     answer(form({ event: { startsAt: "2027-03-01T15:00:00Z", timeZone: "America/New_York" } }));
-    const closed = await readPublicChat("acme", settings(recruit), "open-day", true, now);
+    // Other pages: the platform's answer for a page is kept a minute.
+    const closed = await readPublicChat("acme", settings(recruit), "past-day", true, now);
     expect((closed as { pageContent: string }).pageContent).toMatch(/sign-ups on it have closed/);
 
     answer(form({}));
-    const linked = await readPublicChat("acme", settings(recruit), "open-day", false, now);
+    const linked = await readPublicChat("acme", settings(recruit), "tour-day", false, now);
     expect((linked as { pageContent: string }).pageContent).toMatch(
       /They came from the page "Open day"\./,
     );

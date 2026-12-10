@@ -7,6 +7,7 @@ import {
   SETTINGS_HEADER,
   settingsUrl,
 } from "@/lib/security/policy";
+import { KEPT_MS } from "@/lib/iblai/kept";
 import { config, proxy } from "@/proxy";
 
 // The SDK's ESM build imports `next/server` without an extension, so the real `applyCsp` loads
@@ -20,7 +21,12 @@ vi.mock("@iblai/iblai-js/security/next", async () => {
 const BUCKET = "https://iblai-app-dm-media.s3.amazonaws.com";
 const fetchMock = vi.fn<typeof fetch>();
 
+// Each test ten minutes after the last: the platform's answers are kept a minute.
+let minute = Date.now();
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime((minute += 10 * KEPT_MS));
   vi.stubGlobal("fetch", fetchMock);
   vi.stubEnv("CSP_MODE", "");
   vi.stubEnv("CSP_REPORT_URI", "");
@@ -31,6 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 /** The platform's next answer to a settings read. */
@@ -110,7 +117,7 @@ describe("the chat", () => {
     const error = vi.spyOn(console, "error");
     for (const status of [404, 403]) {
       answer({ detail: "Not found." }, status);
-      const response = await visit("/chat/nobody");
+      const response = await visit(`/chat/nobody-${status}`);
       expect(directive(response, "frame-ancestors")).toBe("frame-ancestors 'self'");
       expect(forwarded(response)).toEqual({});
     }
@@ -150,6 +157,30 @@ describe("a landing page", () => {
     expect(directive(response, "connect-src")).not.toContain("https://*.googletagmanager.com");
     expect(directive(response, "connect-src")).not.toContain("https://www.facebook.com");
     expect(directive(response, "frame-src")).not.toContain("https://www.googletagmanager.com");
+  });
+});
+
+describe("a platform's settings (constitution II, 3.1.0)", () => {
+  const listed = { metadata: { apps: { recruit: { websiteOrigins: ["https://www.acme.edu"] } } } };
+  const frame = async (path: string) => directive(await visit(path), "frame-ancestors");
+
+  it("are kept a minute for every public page of the platform, then read again", async () => {
+    answer(listed);
+    expect(await frame("/chat/acme")).toBe("frame-ancestors 'self' https://www.acme.edu");
+    await visit("/p/acme/open-day");
+    vi.setSystemTime(Date.now() + KEPT_MS - 1);
+    expect(await frame("/chat/acme")).toBe("frame-ancestors 'self' https://www.acme.edu");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    answer({});
+    vi.setSystemTime(Date.now() + 1);
+    expect(await frame("/chat/acme")).toBe("frame-ancestors 'self'");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("are read once for visitors arriving together", async () => {
+    answer(listed);
+    await Promise.all([visit("/chat/acme"), visit("/p/acme/a"), visit("/p/acme/b")]);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
 

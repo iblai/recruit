@@ -49,7 +49,7 @@
         "auth-13": "deleting the account from the profile logs them out",
         "auth-14": "back from the free checkout still on the community platform, they are moved to the new one",
         "auth-16": "the session's platform, the list with admin flag and paywall, and the permissions are stored",
-        "auth-17": "on a platform's own domain the app works on that platform",
+        "auth-17": "a platform's own domain is never asked for: the address and the session name the platform",
         "auth-18": "no session token appears in the console",
         "auth-19": "the native return hands the SDK's landing the session's keys only and opens the remembered page",
         "auth-20": "a native return with no data or data that isn't valid shows the 400 notice and never spins"
@@ -256,7 +256,7 @@
       "routes": ["/platform/[tenantKey]", "/platform/[tenantKey]/notifications[/id]"],
       "checkpoints": {
         "notif-01": "the bell holds the user's notifications for this platform, on a desktop and a phone",
-        "notif-02": "from the bell, the page opens on that notification, or on none from View all",
+        "notif-02": "from the bell, the page opens on that notification, or on the newest from View all",
         "notif-03": "off a trial, the footer's Notifications opens the notifications page",
         "notif-04": "Notifications — Recruit events and platform alerts for you, with the admin's tools",
         "notif-05": "on a trial, the footer's Notifications opens the upgrade dialog; the bell still works"
@@ -676,7 +676,7 @@
         "pub-02": "on a phone the form comes last; on a large screen it sits on the right and stays in view",
         "pub-03": "an unknown address, a draft or another app's form reads This page is not available",
         "pub-04": {
-          "description": "a platform that fails or throttles reads This page can’t load right now, with no old copy",
+          "description": "a platform that fails or throttles, with no answer kept from the last minute, reads This page can’t load right now",
           "status": "pending"
         },
         "pub-05": "each question's label, red * when required, help and placeholder; dropdowns' first choice; full-width questions",
@@ -1061,27 +1061,15 @@
         "out-22": "Copy copies the whole text, the added line included: Copied",
         "out-23": "when consent changed since the draft, Open, Mark sent and Approve and send are disabled with the reason",
         "out-24": "a direct message reads To @handle on <channel>, Open profile opens the profile, N of 900 characters counts it (red when over), and Mark sent is disabled while over",
-        "out-25": {
-          "description": "Approve and send, for an admin in Admin mode with a mail connector, sends the email unchanged through the school's mail, says Sent through <connector> and takes it off the list",
-          "status": "pending"
-        },
+        "out-25": "Approve and send, for an admin in Admin mode with a mail connector, sends the email unchanged through the school's mail, says Sent through <connector> and takes it off the list",
         "out-26": "a last-moment problem (opted out, address changed, someone already sending, no longer waiting, too long, an empty subject) reads It was not sent. <why>",
-        "out-27": {
-          "description": "when the sending agent says no, It was not sent. <its reason> shows, and the person can retry or send it by hand",
-          "status": "pending"
-        },
+        "out-27": "when the sending agent says no, It was not sent. <its reason> shows, and the person can retry or send it by hand",
         "out-28": "with no clear answer the dialog says it is not known whether it went out; Approve and send is hidden and Discard disabled",
         "out-29": "a member who is not an admin in Admin mode is not offered Approve and send; they open it in their own mail",
         "out-30": "a second approval of one draft within three minutes reads Someone is already sending this.",
         "out-31": "Approve and send all lists every email that would go (name, address, subject; expand for the whole text) and why each other one won't",
-        "out-32": {
-          "description": "Send N messages sends them one at a time (<done> of <total>) and ends with <sent> sent · <failed> not sent · <unknown> not known and each failure's reason",
-          "status": "pending"
-        },
-        "out-33": {
-          "description": "once a batch is under way, closing the dialog sends nothing after the message in flight",
-          "status": "pending"
-        },
+        "out-32": "Send N messages sends them one at a time (<done> of <total>) and ends with <sent> sent · <failed> not sent · <unknown> not known and each failure's reason",
+        "out-33": "once a batch is under way, closing the dialog sends nothing after the message in flight",
         "out-34": "when a person can't be read the batch says Could not read the messages: …; with nothing to send, Send is disabled",
         "out-35": "with Do not contact on, agents don't draft, review refuses and sending refuses",
         "out-36": "Do not contact's hint reads Set by a person only. Agents cannot change it.",
@@ -1181,18 +1169,12 @@
       "routes": ["/platform/[tenantKey]/prospects/[id]", "/api/mcp/[tenantKey]"],
       "checkpoints": {
         "enr-01": "a found prospect's record shows Found: the channel's @handle opening the profile, What they said with Open post, What was asked for, Where the agent looked, Why the school may write and when",
-        "enr-02": {
-          "description": "Enrich from <channel> shows Reading their <channel> profile… while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; Profile saved confirms",
-          "status": "pending"
-        },
+        "enr-02": "Enrich from <channel> shows Reading their <channel> profile… while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; Profile saved confirms",
         "enr-03": "a new read replaces the last one, and fills program, city, state and class year only where they are empty",
         "enr-04": "a read puts Read their public <channel> profile — Saved from their profile: … on the timeline, and Profile read <when> shows",
         "enr-05": "for a student who opted out Enrich is disabled, with They asked not to be contacted, so nothing more is gathered about them.",
         "enr-06": "with no basis, a record retired by a merge, or someone not found on a social channel, Enrich says Not enriched: <why>",
-        "enr-07": {
-          "description": "a private or missing profile, or a failed read, says Not enriched: <the agent’s one sentence>",
-          "status": "pending"
-        },
+        "enr-07": "a private or missing profile, or a failed read, says Not enriched: <the agent’s one sentence>",
         "enr-08": "with no Chief of Staff, Enrich says Not enriched: Set the Chief of Staff up first.",
         "enr-09": "a read that takes over a minute says Still reading after a minute: reload the page shortly to see whether it was saved.",
         "enr-10": "for a member the platform does not let chat with the Chief of Staff, Enrich shows the platform's refusal",

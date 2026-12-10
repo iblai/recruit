@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import type { APIResponse, Browser, Page } from "@playwright/test";
 import type { Activity, Deal, Organization, Person, Tag, WebForm } from "../../lib/crm/types";
 import {
   newLandingPage,
@@ -7,9 +7,32 @@ import {
   type LandingPage,
 } from "../../lib/recruit/landing-pages";
 import { APP_HOST, home, landOnHome, stamp } from "./session";
-import { stateOf } from "./test";
+import { sessionOf } from "./sign-in";
 
 type Row = Record<string, unknown> & { id: string | number };
+
+/** A 429 is the platform's throttle under one fast user: the harness waits what it names, up to a minute, four times. */
+async function patient(send: () => Promise<APIResponse>, again = false): Promise<APIResponse> {
+  for (let attempt = 1; ; attempt++) {
+    const response = await send().catch((error: Error) => {
+      // A dropped connection is asked again only by a write that lands the same twice (`again`).
+      if (again && attempt <= 2 && /ECONNRESET|ETIMEDOUT|socket hang up/.test(error.message))
+        return null;
+      throw error;
+    });
+    if (!response) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      continue;
+    }
+    if (response.status() !== 429 || attempt > 4) return response;
+    const detail = await response.text().catch(() => "");
+    const named =
+      Number(response.headers()["retry-after"]) ||
+      Number(detail.match(/available in (\d+) second/)?.[1]) ||
+      2;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(named, 60) * 1000));
+  }
+}
 
 /**
  * The platform's CRM as a signed-in page's session reaches it, in recruit's scope: a journey seeds
@@ -34,13 +57,18 @@ export async function crmOf(page: Page, platform: string) {
   ): Promise<T> {
     const url = new URL(`${base}${path}`);
     if (app) url.searchParams.set("app", app);
-    const response = await page.request.fetch(url.toString(), {
-      method,
-      data,
-      headers: { Authorization: `Token ${token}` },
-    });
+    const response = await patient(() =>
+      page.request.fetch(url.toString(), {
+        method,
+        data,
+        headers: { Authorization: `Token ${token}` },
+      }),
+    );
     if (response.status() === 404 && method === "DELETE") return undefined as T;
-    if (!response.ok()) throw new Error(`${method} ${path} → HTTP ${response.status()}`);
+    if (!response.ok())
+      throw new Error(
+        `${method} ${path} → HTTP ${response.status()}: ${(await response.text()).slice(0, 300)}`,
+      );
     return (response.status() === 204 ? undefined : await response.json()) as T;
   }
 
@@ -81,8 +109,16 @@ export async function crmOf(page: Page, platform: string) {
       await call("POST", `/deals/${deal}/move-stage/`, { stage_id: stages[1].id });
       return stages.map((s) => s.name);
     },
-    activity: (body: Partial<Activity>) =>
-      call<Activity>("POST", "/activities/", { type: "task", owner: userId, ...body }),
+    activity: async (body: Partial<Activity>) => {
+      const made = await call<Activity>("POST", "/activities/", {
+        type: "task",
+        owner: userId,
+        ...body,
+      });
+      // The platform makes the caller the owner of an activity created with none; only an edit clears it.
+      if (body.owner !== null) return made;
+      return call<Activity>("PATCH", `/activities/${made.id}/`, { owner: null });
+    },
     done: (id: number) => call<Activity>("POST", `/activities/${id}/done/`, {}),
     tag: (name: string, color = "#64748b") => call<Tag>("POST", "/tags/", { name, color }),
     tagRecord: (kind: "persons" | "organizations" | "deals", id: string | number, tag: number) =>
@@ -103,18 +139,26 @@ export async function crmOf(page: Page, platform: string) {
         ),
       ),
     /** The platform's public settings, as the public side reads them. */
-    publicSettings: async () =>
-      (await (await page.request.get(settingsAt())).json()) as {
+    publicSettings: async () => {
+      const response = await patient(() => page.request.get(settingsAt()));
+      // A refused read is not settings that are unset.
+      if (!response.ok()) throw new Error(`GET recruit's settings → HTTP ${response.status()}`);
+      return (await response.json()) as {
         platform_name?: string;
         metadata?: Record<string, unknown>;
-      },
+      };
+    },
     /** Merges `patch` into recruit's settings on the platform, as an admin; `null` unsets a key. */
     settings: async (patch: Record<string, unknown>) => {
       const url = settingsAt();
-      const response = await page.request.put(url, {
-        data: { metadata: { apps: { recruit: patch } } },
-        headers: { Authorization: `Token ${token}` },
-      });
+      const response = await patient(
+        () =>
+          page.request.put(url, {
+            data: { metadata: { apps: { recruit: patch } } },
+            headers: { Authorization: `Token ${token}` },
+          }),
+        true,
+      );
       if (!response.ok()) throw new Error(`PUT recruit's settings → HTTP ${response.status()}`);
     },
   };
@@ -136,7 +180,7 @@ const SWEPT = [
 
 /** Deletes every `E2E` record on the platform, as the admin; a failed delete stops it loudly. */
 export async function sweep(browser: Browser) {
-  const context = await browser.newContext({ storageState: stateOf("admin") });
+  const context = await browser.newContext({ storageState: await sessionOf(browser, "admin") });
   try {
     const page = await context.newPage();
     const crm = await crmOf(page, await landOnHome(page));

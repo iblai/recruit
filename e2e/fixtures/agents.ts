@@ -183,7 +183,12 @@ export async function platformOf(page: Page, platform: string) {
       ).map((p) => p.prompt),
     /** The platform's connectors. */
     servers: async () =>
-      rows(await call<{ results?: Server[] }>("GET", `${as}/mcp-servers/?page_size=100`)),
+      rows(
+        await call<{ results?: Server[] }>(
+          "GET",
+          `${as}/mcp-servers/?registry=false&page_size=100`,
+        ),
+      ),
     /** An agent's scheduled tasks, by title. */
     tasks: async (agent: string, title?: string) =>
       rows(

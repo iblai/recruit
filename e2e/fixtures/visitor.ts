@@ -27,9 +27,34 @@ export async function recruitOf(page: Page, crm: Crm, platform: string): Promise
 export const chatUrl = (platform: string, query = "") =>
   `${APP_URL}/chat/${encodeURIComponent(platform)}${query}`;
 
+/**
+ * SDK defect, allowed until its fix: in a browser signed in to recruit, the visitor chat asks for that staff
+ * member's memory status and disclaimers with no token (401), as web-utils' `useMentorSettings` and
+ * `useUserAgreement` read `useUsername()`, not `Chat`'s `username={null}`. Remove with the fix.
+ */
+export const STAFF_LOOKUPS = [
+  /status of 401 .*\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/(memsearch-status|disclaimers)\/$/,
+  // The data layer's log of each, and RTK Query's of the error thrown: another 401 still fails on its address.
+  /^\{"context":"iblFetchBaseQuery","url":"\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/(memsearch-status|disclaimers)\/"/,
+  /^\{status: 401, data: Object\} /,
+];
+
 /** A public page at recruit's one address. */
 export const publicUrl = (platform: string, slug: string) =>
   `${APP_URL}/p/${encodeURIComponent(platform)}/${slug}`;
+
+/** A page's chat frame left empty, for a test not about the chat: no SDK and no anonymous calls. */
+export async function withoutChat(page: Page) {
+  const app = new URL(APP_URL).origin;
+  await page.route(
+    (url) => url.origin === app && url.pathname.startsWith("/chat/"),
+    (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><html lang="en"><title>E2E chat</title></html>',
+      }),
+  );
+}
 
 /** A turn's answer at the agents' chat socket: its text, a refusal before it starts, or none at all. */
 export type TurnAnswer = string | { error: string; status: number } | null;

@@ -155,7 +155,13 @@ export function PipelinesTab() {
                     </span>
                   ) : null}
                 </span>
-                <span className="text-muted-foreground flex items-center gap-2 text-xs">
+                <span
+                  className={cn(
+                    "flex items-center gap-2 text-xs",
+                    // The muted grey is 4.3:1 on the picked row's tint; the sidebar's grey keeps AA.
+                    f.id === selected?.id ? "text-[#5f5f61]" : "text-muted-foreground",
+                  )}
+                >
                   <span className="truncate font-mono">{f.code}</span>
                   <span aria-hidden>·</span>
                   <span className="shrink-0">
@@ -346,8 +352,11 @@ function FunnelEditor({
             onDeleted();
             toast.success(t("deleted"));
           } catch (err) {
-            if (stillInUse(err)) toast.error(t("inUse"));
-            else toastApiError(err);
+            // Nothing to retry while records sit in it: the toast says what to do first.
+            if (stillInUse(err)) {
+              setConfirming(false);
+              toast.error(t("inUse"));
+            } else toastApiError(err);
           }
         }}
       />
@@ -571,8 +580,11 @@ function StageRow({ stage, funnelId }: { stage: PipelineStage; funnelId: number 
             setConfirming(false);
             toast.success(t("deleted"));
           } catch (err) {
-            if (stillInUse(err)) toast.error(t("inUse"));
-            else toastApiError(err);
+            // Nothing to retry while records sit in it: the toast says what to do first.
+            if (stillInUse(err)) {
+              setConfirming(false);
+              toast.error(t("inUse"));
+            } else toastApiError(err);
           }
         }}
       />

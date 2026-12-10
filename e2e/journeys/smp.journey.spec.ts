@@ -6,7 +6,8 @@
  * show is the sample itself, built here for the same visitor and day as the page builds it.
  */
 import type { Locator, Page, Request } from "@playwright/test";
-import { test, expect, type Account } from "../fixtures/test";
+import { test, expect } from "../fixtures/test";
+import type { Account } from "../fixtures/sign-in";
 import { APP_HOST, MAIN, MEMBERSHIPS, home, visit } from "../fixtures/session";
 import { formatDate, formatNumber } from "../../lib/crm/format";
 import type {

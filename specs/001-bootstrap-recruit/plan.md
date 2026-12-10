@@ -9,16 +9,17 @@ research R12) | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
 
 Rebuild recruit by porting the first recruit (iblai/recruit at `c687339`) module by module, each
 module conformed to the spec before it merges (research R1). It keeps the first recruit's routes,
-identity, agents and native shell, and the spec's 26 stories and 730 checkpoints define done.
+identity, agents and native shell, and the spec's 26 stories and 731 checkpoints define done.
 
-Constitution 3.0.0 governs it:
+Constitution 3.1.0 governs it:
 
 - recruit's one server holds three things: the per-request content policy on every page, the
-  agents' tool endpoints, and the public side (R3); a signed-in page fetches nothing on the server
+  agents' tool endpoints, and the public side (R3), which keeps each public read a minute; a
+  signed-in page fetches nothing on the server
 - every record comes from the platform's production routes, and lists, counts and order come from
   the platform (contracts/platform-api.md); what waits on the platform stays out, listed in the spec
 - English only, from one catalog, with the SDK pinned to English (R7)
-- the spinner alone for loading, the SDK as shipped (3.5.0, R2), WCAG 2.1 AA checked by axe in
+- the spinner alone for loading, the SDK as shipped (3.12.0, R2), WCAG 2.1 AA checked by axe in
   every journey
 - outreach only with consent and inside the school's quiet hours, and the carve-out for people
   found in public exactly as constitution VII words it (R11)
@@ -57,7 +58,7 @@ No platform or SDK change runs beside them: what would need one stays out, liste
 **Primary Dependencies**:
 
 - Carried from the first recruit: Next.js 16 (App Router) and React 19; `@iblai/iblai-js` pinned
-  exactly at 3.5.0 (R2); next-intl 4; Redux Toolkit and React Redux (the SDK's store); Base UI with
+  exactly at 3.12.0 (R2); next-intl 4; Redux Toolkit and React Redux (the SDK's store); Base UI with
   shadcn/ui, Tailwind 4, class-variance-authority, clsx, tailwind-merge and tw-animate-css;
   dnd-kit (the board and stage order); recharts (Funnel); cmdk (⌘K); date-fns, sonner and
   lucide-react; LiveKit (the SDK's voice and video peers); Tauri 2 with the opener and os plugins.
@@ -74,7 +75,7 @@ pages, the first-run marker and the sidebar state ([data-model.md](data-model.md
 
 - Vitest 5 with v8 coverage at 95 % of lines over every pure module and recruit's server modules
   (R9), plus the server-shape guard (R3) and the registry check (R8) in `pnpm test`.
-- Playwright with axe-core: 36 journeys and 730 checkpoints on desktop Chrome, the phone journey
+- Playwright with axe-core: 36 journeys and 731 checkpoints on desktop Chrome, the phone journey
   at 390 × 844, run locally against the build that would ship on a throwaway platform, with
   stand-ins for Apify and the mail connector (R10).
 - The touch test with `npx @playwright/cli@latest`; for the shell, `cargo test`, the smoke test and
@@ -105,18 +106,18 @@ calls (R5).
 
 **Scale/Scope**:
 
-- 26 stories, 36 journeys, 730 checkpoints, 108 functional requirements, 25 signed-in page routes,
+- 26 stories, 36 journeys, 731 checkpoints, 108 functional requirements, 25 signed-in page routes,
   2 public routes and 2 tool endpoints.
 - To port from the first recruit: 211 source files (34k lines of app code), 7.4k lines of unit
   tests, 2.4k lines of journeys and scripts, 1k lines of Rust, and 301 English message keys.
 
 ## Constitution Check
 
-_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Constitution v3.0.0)
+_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Constitution v3.1.0)
 
 | Principle                          | What this plan does                                                                                                                                                                                                                                                                                                                                                  | Before research | After design |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------ |
-| I. Looks and behaves like the OS   | the SDK shell as shipped (3.5.0, footer per R2); spinner-only loading; first run inside the shell; WCAG AA with axe in every journey; each local SDK workaround listed in the spec and checked against 3.5.0                                                                                                                                                         | PASS            | PASS         |
+| I. Looks and behaves like the OS   | the SDK shell as shipped (3.12.0, footer per R2); spinner-only loading; first run inside the shell; WCAG AA with axe in every journey; each local SDK workaround listed in the spec and checked against 3.12.0                                                                                                                                                       | PASS            | PASS         |
 | II. Existing endpoints, one server | every call to a production route (contracts/platform-api.md), none written or changed; the server holds exactly the policy, the two tool endpoints and the public side, guarded by a test (R3); lists, counts and order from the platform; the sample answers every read (R13); the public addresses name the platform outside `/platform/[tenantKey]`, as II allows | PASS            | PASS         |
 | III. Fail loudly, never fake       | probes before each slice's features (R14); errors where the user acted, never an empty list or a zero; the scope confirmed before the first list; a missing time zone asks rather than guesses (R11); the sample is the one stand-in                                                                                                                                 | PASS            | PASS         |
 | IV. Student records stay private   | sessions from the SDK and the sign-in app; each agent's key minted in the page and never stored (R4); the public side holds no credential; no records on the device, in logs or with the ad tags; synthetic fixtures; `E2E` records swept; admin surfaces need admin AND Admin mode except on `main`                                                                 | PASS            | PASS         |
@@ -127,6 +128,8 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Const
 | Development workflow               | Spec Kit end to end; the plan names its platform routes, its tools and its sample answers (contracts/, data-model.md); gaps go under the spec's "Waiting on the Platform and the SDK"; no paired checkout, since no platform or SDK change is made                                                                                                                   | PASS            | PASS         |
 
 No violation, re-checked against 3.0.0 on 2026-12-01 after Phase 1. Complexity Tracking is empty.
+Re-checked against 3.1.0 on 2026-12-09: II now lets the public side keep each answer to a public
+read a minute, and the plan keeps it in the server's memory and nothing else (R3): no violation.
 
 ## Project Structure
 
@@ -134,7 +137,7 @@ No violation, re-checked against 3.0.0 on 2026-12-01 after Phase 1. Complexity T
 
 ```text
 specs/001-bootstrap-recruit/
-├── spec.md                       # what recruit does (26 stories, 730 checkpoints)
+├── spec.md                       # what recruit does (26 stories, 731 checkpoints)
 ├── first-recruit-reference.md    # the first recruit's implementation facts, folded in
 ├── plan.md                       # this file
 ├── research.md                   # Phase 0 decisions (R1–R16)

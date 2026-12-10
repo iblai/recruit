@@ -231,6 +231,8 @@ function Question({
     required: field.required,
     "aria-invalid": !!error,
     "aria-describedby": note,
+    // A question still being written (the editor's preview) is named all the same.
+    ...(!field.label.trim() && { "aria-label": t("untitled") }),
   };
 
   if (field.type === "checkbox") {

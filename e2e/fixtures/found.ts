@@ -5,7 +5,7 @@ import { foundPerson, type FoundCandidate } from "../../lib/recruit/found";
 import type { Platform } from "./agents";
 import { crmOf, type Crm } from "./crm";
 import { landOnHome } from "./session";
-import { stateOf } from "./test";
+import { sessionOf } from "./sign-in";
 
 /**
  * Finding students in the journeys (US17): the basis an admin writes, the Apify stand-in on the
@@ -203,7 +203,7 @@ export async function dropCopies(crm: Crm, prefix: string) {
 
 /** After a run, as the admin: the shortlists titled with `marker` and the copies named `prefix…`. */
 export async function sweepFound(browser: Browser, marker: string, prefix: string) {
-  const context = await browser.newContext({ storageState: stateOf("admin") });
+  const context = await browser.newContext({ storageState: await sessionOf(browser, "admin") });
   try {
     const page = await context.newPage();
     const crm = await crmOf(page, await landOnHome(page));

@@ -33,6 +33,8 @@ const apiHost = new URL(process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.ibl
 const baseDomain = process.env.NEXT_PUBLIC_PLATFORM_BASE_DOMAIN?.replace(/^\./, "");
 const remotePatterns = [
   { protocol: "https" as const, hostname: apiHost },
+  // An agent's image in its settings, from the platform's S3 bucket (as the OS allows).
+  { protocol: "https" as const, hostname: "s3.*.amazonaws.com" },
   ...(baseDomain ? [{ protocol: "https" as const, hostname: `*.${baseDomain}` }] : []),
 ];
 

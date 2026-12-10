@@ -201,7 +201,12 @@ describe("syncCrmCopy", () => {
 describe("keeping a student found on a social channel (find-19, find-23)", () => {
   type Hit = { method: string; path: string; body?: Row };
   /** The CRM app with the keep path's routes: a copy made, its tag and its once-only note. */
-  function keeping({ people = [] as Row[], notes = [] as Row[], app = "" } = {}) {
+  function keeping({
+    people = [] as Row[],
+    notes = [] as Row[],
+    tags = [] as Row[],
+    app = "",
+  } = {}) {
     const sent: Hit[] = [];
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
@@ -214,7 +219,7 @@ describe("keeping a student found on a social channel (find-19, find-23)", () =>
         return json(200, { results: people, next_page: null });
       if (method === "POST" && path === "/persons/")
         return json(201, { id: "c9", app, tags: [], ...body });
-      if (method === "GET" && path === "/tags/") return json(200, { results: [] });
+      if (method === "GET" && path === "/tags/") return json(200, { results: tags });
       if (method === "POST" && path === "/tags/") return json(201, { id: 7, app, ...body });
       if (method === "POST" && path.endsWith("/tags/")) return json(201, {});
       if (method === "GET" && path === "/activities/") return json(200, { results: notes });
@@ -258,6 +263,16 @@ describe("keeping a student found on a social channel (find-19, find-23)", () =>
     expect(await syncCrmCopy("Token s", found(), true)).toEqual({ copy: "on_file", stopped: true });
     expect(sent.some((c) => c.method === "POST" && c.path === "/persons/")).toBe(false);
     expect(sent.some((c) => c.method === "POST" && c.path === "/activities/")).toBe(false);
+  });
+
+  it("leaves a channel tag the copy already carries alone, so the browser logs no 409 (find-23)", async () => {
+    const tag = { id: 7, app: "", name: "Found on Reddit" };
+    const sent = keeping({ people: [copy([tag])], notes: [{ id: 3 }], tags: [tag] });
+    expect(await syncCrmCopy("Token s", found(), true)).toEqual({
+      copy: "on_file",
+      stopped: false,
+    });
+    expect(sent.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
   it("never makes a copy for someone who asked not to be contacted, or without a pick", async () => {

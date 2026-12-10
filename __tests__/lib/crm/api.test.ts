@@ -362,6 +362,22 @@ describe("a failed call", () => {
     await failing(401, { detail: "Invalid token." });
     expect(redirectToAuthSpa).toHaveBeenCalledWith(undefined, undefined, true);
   });
+
+  it("asks again after the wait a throttled call names", async () => {
+    freshPlatform();
+    let throttled = 1;
+    answer = (call) =>
+      call.path === "/overview/"
+        ? keepsApart(call)
+        : throttled-- > 0
+          ? new Response(JSON.stringify({ detail: "Expected available in 1 second." }), {
+              status: 429,
+              headers: { "Retry-After": "0.01" },
+            })
+          : json({ results: [] });
+    await expect(run(newStore().store, "listPersons")).resolves.toBeDefined();
+    expect(sent().filter((c) => c.startsWith("GET /persons/"))).toHaveLength(2);
+  });
 });
 
 describe("errorMessage and errorStatus", () => {

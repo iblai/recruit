@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicWebForm } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
+import { KEPT_MS } from "@/lib/iblai/kept";
 import { whiteTextContrast } from "@/lib/recruit/org-settings";
 import {
   pageBranding,
@@ -12,11 +13,19 @@ import {
 const fetchMock = vi.fn<typeof fetch>();
 const now = new Date("2026-10-15T12:00:00Z");
 
-beforeEach(() => vi.stubGlobal("fetch", fetchMock));
+// Each test ten minutes after the last: the platform's answers are kept a minute.
+let minute = Date.now();
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime((minute += 10 * KEPT_MS));
+  vi.stubGlobal("fetch", fetchMock);
+});
 afterEach(() => {
   fetchMock.mockReset();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 const form: PublicWebForm = {
@@ -55,7 +64,7 @@ const answer = (body: unknown, status = 200) =>
   );
 
 describe("readPublicPage (contracts/public-side.md)", () => {
-  it("reads the platform's public form once, with no credential and no cache", async () => {
+  it("reads the platform's public form with no credential, and keeps its answer a minute", async () => {
     answer(form);
     const page = await readPublicPage("acme", "open-day", settings(), now);
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -73,6 +82,9 @@ describe("readPublicPage (contracts/public-side.md)", () => {
       branding: { name: "Acme", accentColor: "#0058cc" },
     });
     expect(page).not.toHaveProperty("chatSrc");
+    vi.setSystemTime(Date.now() + KEPT_MS - 1);
+    expect(await readPublicPage("acme", "open-day", settings(), now)).toEqual(page);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("puts Recruit's chat on the page once Recruit is set up (pub-27, pub-28)", async () => {
@@ -83,7 +95,6 @@ describe("readPublicPage (contracts/public-side.md)", () => {
   });
 
   it("hands the page the ad tags its platform set, valid ones only (FR-121)", async () => {
-    answer(form);
     answer(form);
     const tagged = settings({
       googleTagId: "AW-1234567",
@@ -100,10 +111,9 @@ describe("readPublicPage (contracts/public-side.md)", () => {
     answer({ detail: "Not found." }, 404);
     answer({ detail: "Forbidden." }, 403);
     answer({ ...form, app: "" });
-    for (let i = 0; i < 3; i++)
-      expect(await readPublicPage("acme", "open-day", settings())).toEqual({
-        state: "unavailable",
-      });
+    for (const slug of ["gone", "inactive", "theirs"])
+      expect(await readPublicPage("acme", slug, settings())).toEqual({ state: "unavailable" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(await readPublicPage("", "open-day", settings())).toEqual({ state: "unavailable" });
     expect(await readPublicPage("acme", "", settings())).toEqual({ state: "unavailable" });
   });
@@ -114,13 +124,23 @@ describe("readPublicPage (contracts/public-side.md)", () => {
     ["the network fails", () => fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"))],
     ["the answer is not JSON", () => answer("<html>OK</html>")],
     ["the answer is not a form", () => answer({ detail: "?" })],
-  ])("can't load when %s, and keeps no old copy (pub-04)", async (_, fail) => {
+  ])("can't load when %s, and keeps no failure (pub-04)", async (_, fail) => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     fail();
     expect(await readPublicPage("acme", "open-day", settings())).toEqual({ state: "failed" });
     expect(error.mock.calls[0][0]).toMatch(/"open-day" of platform "acme" did not load/);
     answer(form);
     expect(await readPublicPage("acme", "open-day", settings())).toMatchObject({ state: "page" });
+  });
+
+  it("serves the answer it keeps for a minute, then reads again and serves no older copy (pub-04)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    answer(form);
+    expect(await readPublicPage("acme", "open-day", settings())).toMatchObject({ state: "page" });
+    vi.setSystemTime(Date.now() + KEPT_MS);
+    answer("<html>Bad gateway</html>", 502);
+    expect(await readPublicPage("acme", "open-day", settings())).toEqual({ state: "failed" });
+    expect(error).toHaveBeenCalledOnce();
   });
 
   it("can't load when the proxy's read of the platform's settings failed", async () => {

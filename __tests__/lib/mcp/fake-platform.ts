@@ -30,6 +30,7 @@ const RESOURCES = [
   "members",
 ] as const;
 type Resource = (typeof RESOURCES)[number];
+const OWNED = new Set<string>(["persons", "organizations", "deals", "activities"]);
 
 export interface Seed extends Partial<Record<Resource, Row[]>> {
   /** Submissions by page slug. */
@@ -43,6 +44,8 @@ export interface Seed extends Partial<Record<Resource, Row[]>> {
   fail?: (s: Sent) => Response | undefined;
   /** When rows made here are created. */
   now?: string;
+  /** The key's owner: a record made with no owner gets it, as the DM's `perform_create` does. */
+  keyOwner?: number;
 }
 
 const SEARCHED = [
@@ -240,6 +243,7 @@ export function fakePlatform(seed: Seed = {}): Fake {
         ...body,
       };
       if (resource === "activities" && row.is_done && !row.done_at) row.done_at = now;
+      if (seed.keyOwner && OWNED.has(resource) && !row.owner) row.owner = seed.keyOwner;
       rows[resource].push(row);
       return json(row, 201);
     }

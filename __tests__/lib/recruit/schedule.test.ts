@@ -106,4 +106,18 @@ describe("what the runs are told", () => {
       /Where to look: public hashtags/,
     );
   });
+
+  it("tells a scheduled run to ask nothing and that only the shortlist call proposes anyone", () => {
+    const prompt = findingPrompt({
+      program: "Nursing",
+      area: "Queens",
+      channels: ["instagram", "reddit"],
+      every: "week",
+    });
+    expect(prompt).toMatch(/ask nothing, and wait for no confirmation/);
+    expect(prompt).toMatch(
+      /Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them/,
+    );
+    expect(prompt).toMatch(/a run that ends without it proposed nobody/);
+  });
 });

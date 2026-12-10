@@ -6,7 +6,7 @@
  * name the checkpoints they prove; `e2e/coverage.json` points at them.
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, audit } from "../fixtures/test";
+import { test, expect, audit, allowConsole } from "../fixtures/test";
 import { withoutChief } from "../fixtures/agents";
 import {
   APP,
@@ -120,7 +120,7 @@ async function opensCheckoutOutside(p: Page) {
 
 test.describe("Journey 36: the shell offline", () => {
   // The offline page and its requests answer 503; cut off, the app's own reads fail.
-  test.use({ allowedConsoleErrors: [/status of 503/, /ERR_INTERNET_DISCONNECTED/] });
+  test.use({ allowedConsoleErrors: allowConsole(/status of 503/, /ERR_INTERNET_DISCONNECTED/) });
 
   test("nat-16: a shell that goes offline gets “You’re offline” from recruit’s catalog with Try again for a page, and 503 for a request", async ({
     page,

@@ -156,6 +156,8 @@ test.describe("Journey 1: sign-in, admin", () => {
     await mirrorPlatform(page, own, other);
     const data = await sessionPayload(page, other);
     await context.route(signInApp("/login/complete"), (route) => route.fulfill(STUB));
+    // Left first: this platform's Home may still be reading its brief.
+    await page.goto("about:blank");
     const crm: string[] = [];
     page.on("request", (r) => {
       if (r.url().includes("/api/crm/")) crm.push(new URL(r.url()).pathname);
@@ -295,13 +297,19 @@ test.describe("Journey 1: sign-in, admin", () => {
       context,
     }) => {
       const own = await landOnHome(page);
+      // Left first: a 401 to Home's own reads would end the session before the page asked.
+      await page.goto("about:blank");
       await page.route(/\/api\/crm\//, (route) =>
         route.fulfill({ status: 401, json: { detail: "Invalid token." } }),
       );
       await page.route(signInApp("/login"), (route) => route.fulfill(STUB));
       const prospects = `${home(own)}/prospects`;
       await page.goto(`${APP_HOST}${prospects}`);
-      await page.waitForURL(signInApp("/login"), { timeout: 60_000 });
+      // page.url() polled: each refused read navigates to sign-in, and waitForURL (behind
+      // toHaveURL's predicate) fails at once when the next navigation aborts the first.
+      await expect
+        .poll(() => signInApp("/login")(new URL(page.url())), { timeout: 60_000 })
+        .toBe(true);
       expect(new URL(page.url()).searchParams.get("logout")).toBe("1");
       const stored = await appStorage(context);
       for (const key of ["axd_token", "dm_token", "userData"])
@@ -347,7 +355,7 @@ test.describe("Journey 1: sign-in, admin", () => {
     await profileMenu(page).click();
     await page.getByRole("menuitem", { name: "Profile" }).click();
     const profile = page.getByRole("dialog");
-    await profile.getByText("Security", { exact: true }).click();
+    await profile.getByRole("tab", { name: "Security" }).click();
     await profile.getByRole("button", { name: "Delete account" }).click();
     await page
       .getByRole("dialog", { name: "Are you sure?" })
@@ -398,31 +406,33 @@ test.describe("Journey 1: sign-in, admin", () => {
     expect(kept?.show_paywall).toBe(given?.show_paywall);
   });
 
-  test("auth-17: on a platform's own domain the app works on that platform", async ({
+  test("auth-17: a platform's own domain is never asked for: the address and the session name the platform", async ({
     page,
     context,
   }) => {
     const own = await landOnHome(page);
-    const other = `e2e-second-${stamp()}`;
-    await mirrorPlatform(page, own, other);
-    const data = await sessionPayload(page, other);
-    // This host is the other platform's own domain.
-    await context.route(/\/api\/custom-domains\/\?/, (route) =>
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().includes("/api/custom-domains")) asked.push(r.url());
+    });
+    // Were it asked, this host would be another platform's own domain.
+    await context.route(/\/api\/custom-domains\b/, (route) =>
       route.fulfill({
         json: {
           custom_domains: [
-            { name: new URL(APP_HOST).hostname, platform_key: other, platform_metadata: {} },
+            {
+              name: new URL(APP_HOST).hostname,
+              platform_key: `e2e-second-${stamp()}`,
+              platform_metadata: {},
+            },
           ],
         },
       }),
     );
-    await context.route(signInApp("/login/complete"), (route) => route.fulfill(STUB));
     await page.goto(APP_HOST);
-    await page.waitForURL(signInApp("/login/complete"), { timeout: 60_000 });
-    expect(new URL(page.url()).searchParams.get("tenant")).toBe(other);
-    await page.goto(landing(data));
-    await page.waitForURL(onPath(home(other)), { timeout: 90_000 });
+    await page.waitForURL(onPath(home(own)), { timeout: 60_000 });
     await expect(shell(page)).toBeVisible({ timeout: 60_000 });
+    expect(asked).toEqual([]);
   });
 
   test("auth-18: no session token appears in the console", async ({ page }) => {

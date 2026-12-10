@@ -10,7 +10,7 @@
 import { devices, type Locator, type Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
 import { crmOf, sweep } from "../fixtures/crm";
-import { APP_HOST, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { APP_HOST, MAIN, MEMBERSHIPS, home, landOnHome, stamp, visit } from "../fixtures/session";
 
 const WIDTH = 390;
 const HEIGHT = 844;
@@ -18,7 +18,6 @@ const HEIGHT = 844;
 const PHONE = { ...devices["Pixel 7"], viewport: { width: WIDTH, height: HEIGHT } };
 // An iPhone's status bar and home indicator.
 const NOTCH = { top: 47, bottom: 34 };
-const METADATA = /\/api\/core\/orgs\/[^/]+\/metadata\/(\?|$)/;
 const RECORD = /\/api\/core\/users\/platform-metadata\//;
 
 const main = (page: Page) => page.locator("#main-content");
@@ -94,19 +93,25 @@ async function notch(page: Page) {
 }
 
 /** The platform and the admin with no sector on record, as the setup flow reads them: it asks for one. */
-async function forgetSector(page: Page) {
-  type Read = { metadata?: { sector?: unknown; onboarding?: { sector?: unknown } } | null };
-  const edit = (url: RegExp, drop: (json: Read) => void) =>
+async function forgetSector(page: Page, org: string) {
+  type Sector = { sector?: unknown } | null;
+  const edit = <T>(url: RegExp, drop: (json: T) => void) =>
     page.route(url, async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const response = await route.fetch();
       if (!response.ok()) return route.fulfill({ response });
-      const json = (await response.json()) as Read;
+      const json = (await response.json()) as T;
       drop(json);
       await route.fulfill({ response, json });
     });
-  await edit(METADATA, (json) => delete json.metadata?.sector);
-  await edit(RECORD, (json) => delete json.metadata?.onboarding?.sector);
+  // The SDK reads the platform's metadata from the memberships list.
+  await edit<{ key: string; metadata?: Sector }[]>(MEMBERSHIPS, (list) => {
+    for (const entry of list) if (entry.key === org) delete entry.metadata?.sector;
+  });
+  await edit<{ metadata?: { onboarding?: Sector } | null }>(
+    RECORD,
+    (json) => delete json.metadata?.onboarding?.sector,
+  );
 }
 
 const run = stamp();
@@ -338,7 +343,7 @@ test.describe("Journey 33: Phone — the sample and the onboarding", () => {
     expect(await scrollsSideways(visitor)).toBe(false);
 
     // The setup flow inside the shell, with no sector on record, so the grid is asked.
-    await forgetSector(page);
+    await forgetSector(page, org);
     await visit(page, `${APP_HOST}${home(org)}/onboarding?flow=admin`);
     const sectors = page.getByRole("radiogroup");
     // A platform whose name is only a hash is asked its name first; nothing is saved before the

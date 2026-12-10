@@ -283,7 +283,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     const draft = await crm.page(name("Approve me"), { published: false });
     await visit(page, needsUrl(org));
     const row = item(region(page, /^Pages to approve · /), draft.name);
-    await row.getByRole("button", { name: "Review", exact: true }).click();
+    await row.getByRole("link", { name: "Review", exact: true }).click();
     await page.waitForURL((url) => url.pathname === `${home(org)}/landing-pages/${draft.slug}`, {
       timeout: 30_000,
     });
@@ -388,14 +388,14 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
     await expect(row).toContainText(REASON);
     await expect(row).toContainText(SUMMARY);
     await expect(row).toContainText(me);
-    await expect(row.getByRole("button", { name: "Open conversation" })).toHaveAttribute(
+    await expect(row.getByRole("link", { name: "Open conversation" })).toHaveAttribute(
       "href",
       `${home(org)}/conversations/${conversation}`,
     );
     await expect(row.getByRole("button", { name: "Done", exact: true })).toBeVisible();
     const loose = item(handed, nobody.title);
     await expect(loose).toContainText("No counselor yet");
-    await expect(loose.getByRole("button", { name: "Open conversation" })).toHaveCount(0);
+    await expect(loose.getByRole("link", { name: "Open conversation" })).toHaveCount(0);
   });
 
   test.describe("Done refused", () => {
@@ -425,6 +425,8 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
     page,
     pageAs,
   }) => {
+    // Four live hand-overs, then their records cleared.
+    test.slow();
     const member = await pageAs("member");
     await landOnHome(member);
     const { id: counselor } = await whoAmI(member);

@@ -7,7 +7,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import { format } from "date-fns";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import {
   APP,
@@ -128,7 +128,7 @@ const defaultFunnel = async () =>
 
 /** Opens Settings on Funnels and picks `funnel` in the list. */
 async function openFunnel(page: Page, funnel: string) {
-  await visit(page, settingsUrl(org));
+  await visit(page, settingsUrl(org, "?tab=pipelines"));
   await listed(page, funnel).getByRole("button").click();
   await expect(editor(page, funnel)).toBeVisible();
 }
@@ -147,11 +147,18 @@ const shownOrder = (page: Page) =>
       handles.map((h) => h.getAttribute("aria-label")?.replace(/^Reorder /, "")),
     );
 
-/** Picks a stage up by keyboard, moves it `steps` up, and drops it. */
+/** Picks a stage up by keyboard, moves it `steps` up, and drops it; each key waits for the last one's announcement. */
 async function moveUp(page: Page, handle: Locator, steps: number) {
+  const stage = ((await handle.getAttribute("aria-label")) ?? "").replace(/^Reorder /, "");
+  const from = (await shownOrder(page)).indexOf(stage) + 1;
+  const said = page.locator('[id^="DndLiveRegion-"]');
   await handle.focus();
   await page.keyboard.press("Space");
-  for (let i = 0; i < steps; i++) await page.keyboard.press("ArrowUp");
+  await expect(handle).toHaveAttribute("aria-pressed", "true");
+  for (let i = 1; i <= steps; i++) {
+    await page.keyboard.press("ArrowUp");
+    await expect(said).toContainText(`${stage} is at position ${from - i} of`);
+  }
   await page.keyboard.press("Space");
 }
 
@@ -210,21 +217,26 @@ test.describe("Journey 17: Settings — who opens it", () => {
     });
   });
 
-  test("set-02: a member who is neither an admin nor a CRM Manager, or an admin in User mode, opening Settings goes Home", async ({
-    page,
-    pageAs,
-  }) => {
-    for (const account of ["member", "viewer", "inviter"] as const) {
-      const who = await pageAs(account);
-      const own = await landOnHome(who);
-      await who.goto(settingsUrl(own));
-      await who.waitForURL(onPath(home(own)), { timeout: 60_000 });
-      await expect(main(who).getByRole("tab")).toHaveCount(0);
-    }
-    await visit(page, `${APP_HOST}${home(org)}`);
-    await setAdminMode(page, false);
-    await page.goto(settingsUrl(org));
-    await page.waitForURL(onPath(home(org)), { timeout: 60_000 });
+  test.describe("a CRM Inviter among them", () => {
+    // Home's lists refuse a CRM Inviter, who reads the permission message there (pro-45).
+    test.use({ allowedConsoleErrors: [/status of 403 .*\/api\/crm\/activities\//] });
+
+    test("set-02: a member who is neither an admin nor a CRM Manager, or an admin in User mode, opening Settings goes Home", async ({
+      page,
+      pageAs,
+    }) => {
+      for (const account of ["member", "viewer", "inviter"] as const) {
+        const who = await pageAs(account);
+        const own = await landOnHome(who);
+        await who.goto(settingsUrl(own));
+        await who.waitForURL(onPath(home(own)), { timeout: 60_000 });
+        await expect(main(who).getByRole("tab")).toHaveCount(0);
+      }
+      await visit(page, `${APP_HOST}${home(org)}`);
+      await setAdminMode(page, false);
+      await page.goto(settingsUrl(org));
+      await page.waitForURL(onPath(home(org)), { timeout: 60_000 });
+    });
   });
 
   test("set-03: an admin on Settings who switches to User mode is taken Home", async ({ page }) => {
@@ -244,7 +256,9 @@ test.describe("Journey 17: Settings — who opens it", () => {
     });
     await visit(visitor, settingsUrl(MAIN));
     await expect(adminSwitch(visitor)).toBeChecked();
-    await expect(tab(visitor, "Funnels")).toHaveAttribute("aria-selected", "true");
+    // Every tab, the first being the Chief of Staff's.
+    await expect(tab(visitor, "Chief of Staff")).toHaveAttribute("aria-selected", "true");
+    await tab(visitor, "Funnels").click();
     await expect(editor(visitor, SAMPLE_FUNNEL)).toBeVisible({ timeout: 30_000 });
     await expect(stageRow(visitor, "Inquiry")).toBeVisible();
     await tab(visitor, "Sources").click();
@@ -314,6 +328,7 @@ test.describe("Journey 17: Settings — who opens it", () => {
     await expect(main(manager).getByRole("rowheader", { name: "CRM Manager" })).toBeVisible();
     await expect(main(manager).getByRole("link", { name: "Manage roles" })).toHaveCount(0);
     // A CRM User: the platform lists funnels and sources to them, and refuses a change.
+    await funnelOf("Read");
     const member = await pageAs("member");
     const theirs = await crmOf(member, await landOnHome(member));
     const funnels = await theirs.call<Paginated<Pipeline>>("GET", "/pipelines/?page_size=1");
@@ -333,7 +348,7 @@ test.describe("Journey 17: Settings — Funnels", () => {
     const made = await funnelOf("List", ["One", "Two"]);
     const { results } = await crm.call<Paginated<Pipeline>>("GET", "/pipelines/?page_size=100");
     const preset = results.find((p) => p.is_default);
-    await visit(page, settingsUrl(org));
+    await visit(page, settingsUrl(org, "?tab=pipelines"));
     const item = listed(page, made.name);
     await expect(item).toContainText(made.code);
     await expect(item).toContainText("2 stages");
@@ -645,7 +660,7 @@ test.describe("Journey 17: Settings — Funnels refused", () => {
   test("set-15: New funnel asks a Name, a Code fixed once made, Stale after (30) and “Make it the default”; “Funnel “<name>” created”", async ({
     page,
   }) => {
-    await visit(page, settingsUrl(org));
+    await visit(page, settingsUrl(org, "?tab=pipelines"));
     await main(page).getByRole("button", { name: "New funnel" }).click();
     const dialog = page.getByRole("dialog", { name: "New funnel" });
     await expect(
@@ -775,6 +790,9 @@ test.describe("Journey 17: Settings — Sources", () => {
     await main(page).getByRole("button", { name: "Next page" }).click();
     await expect.poll(() => asked.at(-1)?.searchParams.get("page")).toBe("2");
     expect(asked.at(-1)?.searchParams.get("page_size")).toBe("100");
+    // Back to a page the platform has before its real answers return.
+    await main(page).getByRole("button", { name: "Previous page" }).click();
+    await expect(main(page).getByText("1–100 of 250 sources")).toBeVisible();
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
@@ -923,7 +941,7 @@ test.describe("Journey 17: recruit’s own records", () => {
           json: { ...body, results: [{ ...(body.results[0] ?? { id: 1 }), app: "" }] },
         });
       });
-      await page.goto(settingsUrl(org));
+      await page.goto(settingsUrl(org, "?tab=pipelines"));
       await expect(main(page).getByText(SCOPE_TITLE)).toBeVisible({ timeout: 60_000 });
       await expect(
         main(page).getByText(/^This platform’s CRM doesn’t keep apps’ records apart yet/),
@@ -952,7 +970,7 @@ test.describe("Journey 17: recruit’s own records", () => {
   });
 
   test.describe("an expired session and a lost connection", () => {
-    test.use({ allowedConsoleErrors: [/status of 401/, /ERR_INTERNET_DISCONNECTED/] });
+    test.use({ allowedConsoleErrors: allowConsole(/status of 401/, /ERR_INTERNET_DISCONNECTED/) });
 
     test("set-27: a lost connection reads “Network error — check your connection.”, and an expired session starts sign-in again", async ({
       page,
@@ -976,7 +994,11 @@ test.describe("Journey 17: recruit’s own records", () => {
       );
       await page.route(signInApp("/login"), (route) => route.fulfill(STUB));
       await page.goto(settingsUrl(org));
-      await page.waitForURL(signInApp("/login"), { timeout: 60_000 });
+      // page.url() polled: each refused read navigates to sign-in, and waitForURL (behind
+      // toHaveURL's predicate) fails at once when the next navigation aborts the first.
+      await expect
+        .poll(() => signInApp("/login")(new URL(page.url())), { timeout: 60_000 })
+        .toBe(true);
       expect(new URL(page.url()).searchParams.get("logout")).toBe("1");
     });
   });
@@ -989,13 +1011,15 @@ test.describe("Journey 17: recruit’s own records", () => {
     visitor.on("request", (r) => {
       if (r.url().includes("/api/crm/")) sent.push(`${r.method()} ${r.url()}`);
     });
-    await visit(visitor, settingsUrl(MAIN));
+    await visit(visitor, settingsUrl(MAIN, "?tab=pipelines"));
     const it = editor(visitor, SAMPLE_FUNNEL);
     await expect(it).toBeVisible({ timeout: 30_000 });
     const order = await shownOrder(visitor);
-    // A stage moved: the upgrade dialog, and the order as it was.
+    // A stage moved: the upgrade dialog, and once it is closed the order as it was.
     await moveUp(visitor, it.getByRole("button", { name: "Reorder Engaged", exact: true }), 1);
     await expect(upgrade(visitor)).toBeVisible({ timeout: 30_000 });
+    await visitor.keyboard.press("Escape");
+    await expect(upgrade(visitor)).toHaveCount(0);
     await expect.poll(() => shownOrder(visitor)).toEqual(order);
     // A rename, on a fresh visit.
     await visitor.reload();

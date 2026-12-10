@@ -110,6 +110,9 @@ function scrape(actor, args) {
   return named.size ? [...named].flatMap((handle) => profiles[handle] ?? []) : items;
 }
 
+/** A domain whose mailboxes refuse mail: the sending agent's "no" (out-27, out-32). */
+export const REFUSED = /@refused\.example\.edu$/i;
+
 const MAIL = {
   send_email: {
     description: "Send one plain-text email.",
@@ -124,6 +127,7 @@ const MAIL = {
     call: ({ to, subject, body }) => {
       if (![to, subject, body].every((v) => typeof v === "string" && v.trim()))
         return answer("to, subject and body are required.", true);
+      if (REFUSED.test(to)) return answer(`550 ${to}: this mailbox does not accept mail.`, true);
       mkdirSync(dirname(MAIL_LOG), { recursive: true });
       appendFileSync(
         MAIL_LOG,

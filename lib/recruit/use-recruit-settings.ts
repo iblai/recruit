@@ -30,7 +30,8 @@ export function useRecruitSettings() {
     branding: pageBranding(settings ?? null, tenantKey),
     /** The platform's public settings as read: a preview brands from them. */
     publicSettings: settings,
-    isLoading: !sample && query.isLoading,
+    /** False once a read failed, even while it is asked again: a reader remounted on it would ask again, in a loop. */
+    isLoading: !sample && query.isLoading && !query.error,
     error: sample ? undefined : query.error,
     refetch: query.refetch,
     /** Writes `patch` (an emptied value unsets its key); false when the sample opened the upgrade dialog instead. */

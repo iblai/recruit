@@ -116,11 +116,11 @@ export async function syncCrmCopy(
   }
   if (kept) {
     // On every pick, so a retry after a half-made copy finishes it.
-    await attach(call, copy.id, await tagNamed(call, channelTag(found.platform)));
+    await attach(call, copy, await tagNamed(call, channelTag(found.platform)));
     await noteOnce(call, copy.id, found);
   }
   const marked = copy.tags?.some((t) => t.name === DO_NOT_CONTACT_TAG) ?? false;
-  if (optedOut && !marked) await attach(call, copy.id, await tagNamed(call, DO_NOT_CONTACT_TAG));
+  if (optedOut && !marked) await attach(call, copy, await tagNamed(call, DO_NOT_CONTACT_TAG));
   return { copy: outcome, stopped: optedOut || marked };
 }
 
@@ -167,10 +167,11 @@ async function tagNamed(call: Call, name: string): Promise<Tag> {
   return own(await call<Tag>("/tags/", { method: "POST", body: { name, color: "#6b7280" } }));
 }
 
-/** Attaches a tag; one already there (409) is success. */
-async function attach(call: Call, person: string, tag: Tag) {
+/** Attaches a tag the copy doesn't carry yet; one attached meanwhile (409) is success. */
+async function attach(call: Call, copy: Person, tag: Tag) {
+  if (copy.tags?.some((held) => held.id === tag.id)) return;
   try {
-    await call(`/persons/${person}/tags/`, { method: "POST", body: { tag_id: tag.id } });
+    await call(`/persons/${copy.id}/tags/`, { method: "POST", body: { tag_id: tag.id } });
   } catch (e) {
     if ((e as CrmApiError).status !== 409) throw e;
   }

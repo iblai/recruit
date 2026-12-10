@@ -54,15 +54,15 @@ function platform(routes: Record<string, unknown | Handler> = {}) {
     if (typeof answer === "function") answer = (answer as Handler)(call);
     const [status, body] =
       Array.isArray(answer) && typeof answer[0] === "number" ? answer : [200, answer];
-    return new Response(JSON.stringify(body), { status });
+    return new Response(status === 204 ? null : JSON.stringify(body), { status });
   });
   return calls;
 }
 
 const fresh = {
-  // recruit's own endpoints, answering a GET as they do: only POST is served.
-  "GET /api/mcp/acme": [405, {}],
-  "GET /api/mcp/acme/recruit": [405, {}],
+  // recruit's own endpoints, answering a DELETE as they do.
+  "DELETE /api/mcp/acme": [204, {}],
+  "DELETE /api/mcp/acme/recruit": [204, {}],
   "GET /metadata/": { metadata: { apps: { recruit: {} } } },
   "POST /mentor-with-settings/": { unique_id: "agent-1" },
   "GET /mcp-servers/?page_size=100&search=ibl.ai%2Frecruit": { results: [] },
@@ -120,7 +120,7 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
         .every((c) => c.auth === "Token dm-1"),
     ).toBe(true);
     expect(calls.filter(own).map((c) => [c.method, c.path, c.auth])).toEqual([
-      ["GET", "/api/mcp/acme", ""],
+      ["DELETE", "/api/mcp/acme", ""],
     ]);
     const metadata = writes(calls, "PUT", "/metadata/");
     expect(metadata[0]).toEqual({ metadata: { apps: { recruit: { agentId: "agent-1" } } } });
@@ -148,6 +148,8 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
     expect(writes(calls, "POST", "/platform/api-tokens/")).toEqual([
       { name: "recruit-tools", platform_key: "acme", mode: "token_policies", policies_to_add: [4] },
     ]);
+    // No last key listed, none deleted: its 404 would show in the browser's console.
+    expect(calls.some((c) => c.method === "DELETE" && c.path.includes("/api-tokens/"))).toBe(false);
     expect(writes(calls, "POST", "/mcp-server-connections/")).toEqual([
       {
         server: 11,
@@ -160,12 +162,10 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
     expect(JSON.stringify(metadata)).not.toContain("k-1");
     // The key was proved on recruit's records before it was trusted.
     expect(calls.find((c) => c.auth === "Api-Token k-1")?.path).toMatch(/\/api\/crm\/pipelines\/$/);
-    // The prompts it lacked, with their category.
+    // The prompts it lacked, naming no category the platform might lack.
     expect(writes(calls, "POST", "/prompt/")).toHaveLength(SUGGESTED_PROMPTS.length - 1);
-    expect(writes(calls, "POST", "/prompt/")[0]).toMatchObject({
-      category: "Recruitment",
-      mentor: "agent-1",
-    });
+    expect(writes(calls, "POST", "/prompt/")[0]).toMatchObject({ mentor: "agent-1" });
+    expect(writes(calls, "POST", "/prompt/")[0]).not.toHaveProperty("category");
   });
 
   it("resumes from the saved agent, moves its endpoint, refreshes the connection and rotates the key (cos-18, cos-21)", async () => {
@@ -178,6 +178,7 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
         { id: 11, url: "https://old.example/api/mcp/acme" },
       ],
       "GET /mcp-server-connections/?page_size=100": [{ id: 21, server: { id: 11 } }],
+      "GET /platform/api-tokens/?platform_key=acme": [{ name: "recruit-tools" }],
     });
     const log: LogLine[] = [];
     const result = await setupChiefOfStaff({
@@ -194,7 +195,9 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
       { credentials: "k-1", authorization_scheme: "Bearer", is_active: true },
     ]);
     // The old key goes first.
-    expect(calls.find((c) => c.method === "DELETE")?.path).toMatch(/\/api-tokens\/recruit-tools$/);
+    expect(
+      calls.find((c) => c.method === "DELETE" && c.path.includes("/api-tokens/"))?.path,
+    ).toMatch(/\/api-tokens\/recruit-tools$/);
     expect(writes(calls, "POST", "/mentor-with-settings/")).toEqual([]);
   });
 
@@ -238,7 +241,7 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
       throw new TypeError("Failed to fetch");
     };
     for (const down of [[502, {}], unreachable]) {
-      const calls = platform({ ...fresh, "GET /api/mcp/acme": down });
+      const calls = platform({ ...fresh, "DELETE /api/mcp/acme": down });
       const log: LogLine[] = [];
       const result = await setupChiefOfStaff({
         platform: "acme",
@@ -274,8 +277,10 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
     expect(result.toolsAccess).toBe("owner");
     expect(probes).toBe(1);
     expect(log).toContainEqual({ key: "keyOwner", values: { username: "ada" } });
-    // The refused scoped key is dropped too.
-    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(2);
+    // The refused scoped key is dropped; the fresh platform listed no last key.
+    expect(
+      calls.filter((c) => c.method === "DELETE" && c.path.includes("/api-tokens/")),
+    ).toHaveLength(1);
     expect(writes(calls, "POST", "/mcp-server-connections/")[0]).toMatchObject({
       credentials: "owner",
     });
@@ -339,13 +344,13 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("keeps going without the suggested prompts, retrying one without its category", async () => {
+  it("keeps going without the suggested prompts", async () => {
     let posts = 0;
     platform({
       ...fresh,
-      "POST /prompt/": (c: Call) => {
+      "POST /prompt/": () => {
         posts += 1;
-        return c.body?.category ? [400, { category: ["Unknown."] }] : {};
+        return {};
       },
     });
     const log: LogLine[] = [];
@@ -356,7 +361,7 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
       tools: TOOLS,
       log: (l) => log.push(l),
     });
-    expect(posts).toBe((SUGGESTED_PROMPTS.length - 1) * 2);
+    expect(posts).toBe(SUGGESTED_PROMPTS.length - 1);
     expect(log.map((l) => l.key)).toContain("prompts");
 
     platform({

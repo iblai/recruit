@@ -190,7 +190,7 @@ test.describe("Journey 2: Shell and navigation — the sidebar", () => {
       return new URL(page.url()).searchParams.get("new");
     };
     const first = await fresh(null);
-    await expect(page.getByRole("heading", { name: "Chief of Staff" })).toBeVisible({
+    await expect(page.getByTestId("welcome-heading")).toHaveText("Chief of Staff", {
       timeout: 60_000,
     });
     await fresh(first);
@@ -225,6 +225,10 @@ test.describe("Journey 2: Shell and navigation — the sidebar", () => {
     await stubNeedsYou(page, () => 1);
     const org = await gotoHome(page);
     await page.goto(platformUrl(org, "/notifications"));
+    // The shortcut listens once the app is up: the SDK footer renders only then.
+    await expect(sidebar(page).getByRole("button", { name: "Advanced" })).toBeVisible({
+      timeout: 60_000,
+    });
     await page.keyboard.press("ControlOrMeta+b");
     await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
       "data-state",
@@ -290,6 +294,9 @@ test.describe("Journey 2: Shell and navigation — the footer", () => {
       "Monetization",
       "Advanced",
     ];
+    await expect(sidebar(page).getByRole("button", { name: "Advanced" })).toBeVisible({
+      timeout: 60_000,
+    });
     const shown = await sidebar(page)
       .getByRole("button")
       .evaluateAll(
@@ -362,41 +369,47 @@ test.describe("Journey 2: Shell and navigation — the footer", () => {
     expect(page.url()).toMatch(/\/platform\//);
   });
 
-  test("nav-12: Management › Onboarding's agent link is this site's onboarding address", async ({
-    page,
-  }) => {
-    const org = await gotoHome(page);
-    // The platform's onboarding names an agent; only the read is answered, nothing is saved.
-    await page.route(new RegExp(`/api/core/orgs/${esc(org)}/metadata/`), async (route) => {
-      if (route.request().method() !== "GET") return route.continue();
-      const response = await route.fetch();
-      const body = (await response.json()) as { metadata?: Record<string, unknown> };
-      await route.fulfill({
-        response,
-        json: {
-          ...body,
-          metadata: {
-            ...body.metadata,
-            user_onboarding_form: {
-              version: 1,
-              enabled: true,
-              title: "",
-              sections: [],
-              agents: [{ mentor_unique_id: "e2e-agent", name: "E2E Agent" }],
+  test.describe("an onboarding agent the platform doesn't have", () => {
+    // The SDK reads the stubbed agent's public settings, which the platform answers 404.
+    test.use({ allowedConsoleErrors: [/\/mentors\/e2e-agent\/public-settings\//] });
+
+    test("nav-12: Management › Onboarding's agent link is this site's onboarding address", async ({
+      page,
+    }) => {
+      // The platform's onboarding names an agent; only the read is answered, nothing is saved.
+      // Stubbed before the first visit: the SDK reuses the read it cached there.
+      await page.route(/\/api\/core\/orgs\/[^/]+\/metadata\//, async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const response = await route.fetch();
+        const body = (await response.json()) as { metadata?: Record<string, unknown> };
+        await route.fulfill({
+          response,
+          json: {
+            ...body,
+            metadata: {
+              ...body.metadata,
+              user_onboarding_form: {
+                version: 1,
+                enabled: true,
+                title: "",
+                sections: [],
+                agents: [{ mentor_unique_id: "e2e-agent", name: "E2E Agent" }],
+              },
             },
           },
-        },
+        });
       });
+      const org = await gotoHome(page);
+      await footerRow(page, "Management").click();
+      await settings(page)
+        .getByRole("navigation", { name: "Organization settings", exact: true })
+        .getByRole("button", { name: "Onboarding", exact: true })
+        .click();
+      await expect(settings(page).getByTestId("onboarding-agent-link-e2e-agent")).toHaveText(
+        `${APP_URL}/platform/${encodeURIComponent(org)}/onboarding/e2e-agent`,
+        { timeout: 30_000 },
+      );
     });
-    await footerRow(page, "Management").click();
-    await settings(page)
-      .getByRole("navigation", { name: "Organization settings", exact: true })
-      .getByRole("button", { name: "Onboarding", exact: true })
-      .click();
-    await expect(settings(page).getByTestId("onboarding-agent-link-e2e-agent")).toHaveText(
-      `${APP_URL}/platform/${encodeURIComponent(org)}/onboarding/e2e-agent`,
-      { timeout: 30_000 },
-    );
   });
 });
 
@@ -472,6 +485,7 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
     await member.getByRole("button", { name: "More options" }).click();
     await expect(member.getByRole("menuitem", { name: "Profile", exact: true })).toBeVisible();
     await expect(member.getByRole("menuitem", { name: "Account", exact: true })).toHaveCount(0);
+    await member.keyboard.press("Escape");
   });
 
   test("nav-16: User / Admin moves the admin rows, is kept per platform, and leaving Admin mode on an admin page goes Home", async ({
@@ -610,9 +624,13 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
     const said: string[] = [];
     other.on("console", (m) => said.push(m.text()));
     await other.setContent(`<iframe src="${url}" title="framed"></iframe>`);
+    // Chrome's wording changes ("Refused to frame …", now "Framing … violates …"); the directive doesn't.
     await expect
-      .poll(() => said.find((m) => m.includes("Refused to frame")), { timeout: 30_000 })
-      .toContain("frame-ancestors 'none'");
+      .poll(() => said.find((m) => m.includes("frame-ancestors 'none'")), { timeout: 30_000 })
+      .toMatch(/blocked|Refused/);
+    await expect
+      .poll(() => other.frames().some((f) => f.url().startsWith("chrome-error://")))
+      .toBe(true);
     await other.close();
   });
 });

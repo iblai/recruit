@@ -155,6 +155,12 @@ export function TagPicker({
                 value={query}
                 onValueChange={setQuery}
               />
+              {/* Outside the list: a listbox holds options only. */}
+              {!shown.length && (settled || error) ? (
+                <p className="text-muted-foreground px-3 py-4 text-center text-sm">
+                  {error ? apiErrorMessage(error) : q ? t("noMatch") : t("none")}
+                </p>
+              ) : null}
               <CommandList>
                 {shown.length ? (
                   <CommandGroup>
@@ -174,10 +180,6 @@ export function TagPicker({
                       </CommandItem>
                     ))}
                   </CommandGroup>
-                ) : settled || error ? (
-                  <p className="text-muted-foreground px-3 py-4 text-center text-sm">
-                    {error ? apiErrorMessage(error) : q ? t("noMatch") : t("none")}
-                  </p>
                 ) : null}
                 {q && settled && !match ? (
                   <>

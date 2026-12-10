@@ -126,6 +126,25 @@ describe("recruit's records", () => {
     expect(describeError(offline)).not.toMatch(/secret-key/);
   });
 
+  it("asks a throttled request again after the wait the platform names, counting it once", async () => {
+    vi.useFakeTimers();
+    let throttled = 1;
+    const fake = fakePlatform({
+      persons: [ada],
+      fail: () =>
+        throttled-- > 0
+          ? json({ detail: "Request was throttled. Expected available in 2 seconds." }, 429)
+          : undefined,
+    });
+    const spend = budget();
+    const answer = crmClient("k", spend).get<{ results: Person[] }>("/persons/");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await answer).results.map((p) => p.id)).toEqual([ada.id]);
+    expect(fake.sent).toHaveLength(2);
+    expect(spend.used).toBe(1);
+    vi.useRealTimers();
+  });
+
   it("takes an empty answer as nothing", async () => {
     fakePlatform({ fail: () => new Response(null, { status: 204 }) });
     expect(await crmClient("k").send("POST", "/activities/9/done/", {})).toBeNull();

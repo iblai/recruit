@@ -143,10 +143,10 @@ export function findingTitle(s: SavedSearch): string {
 /** What the Chief of Staff is told on each run: the search, then the rules every shortlist keeps. */
 export function findingPrompt(s: SavedSearch): string {
   const criteria = `Students interested in ${s.program} who live or study in ${s.area}${s.classYear ? `, class of ${s.classYear}` : ""}`;
-  return `Run the saved search "${criteria}".
+  return `Run the saved search "${criteria}". No one answers during a scheduled run: ask nothing, and wait for no confirmation.
 Channels: ${s.channels.map((p) => CHANNELS[p].label).join(", ")}. Where to look: ${s.where?.trim() || "public hashtags, subreddits, search terms and videos you choose to fit the program and the area"}.
 1. On each channel, look the way your instructions say, with the Apify connector's scrapers: at most 50 results a call, public posts only.
 2. Keep only people who say in their own words that they are interested in this program or its field, and that they live or study in this area. Leave out anyone who says or appears to be under 16, and anyone not writing about themselves.
-3. Call shortlist_found_students once with the people you keep, at most 50 (the best matches), the criteria "${criteria}", and where you looked as the source. If it refuses, stop and report why.
-4. Finish with one line: how many you proposed on each channel, and why any channel gave none.`;
+3. Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them, at most 50 (the best matches), the criteria "${criteria}", and where you looked as the source. Only that call proposes them: a run that ends without it proposed nobody. If it refuses, stop and report why.
+4. Finish with one line: how many you proposed on each channel in that call, and why any channel gave none.`;
 }

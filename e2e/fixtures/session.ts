@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 /** Sign-in state for the journeys (tokens are read and handed on, never printed), and the shell's pages. */
 
@@ -9,6 +9,10 @@ export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || APP_HOST).replace(/\/
 export const MAIN = process.env.NEXT_PUBLIC_MAIN_TENANT_KEY || "main";
 
 export const stamp = () => Date.now().toString(36);
+
+/** The tab panel on show: a tab switch keeps the panel it leaves in the page, inert, for a moment. */
+export const tabPanel = (scope: Page | Locator) =>
+  scope.getByRole("tabpanel").and(scope.locator(":not([inert])"));
 
 /** A platform's home. */
 export const home = (key: string) => `/platform/${encodeURIComponent(key)}`;
@@ -38,9 +42,9 @@ export const ADMIN_PAGES = [
 /** Opens `url` and waits until its page is drawn and settled. */
 export async function visit(page: Page, url: string) {
   await page.goto(url);
-  await expect(page.getByRole("heading", { level: 1 }).first(), url).toBeVisible({
-    timeout: 60_000,
-  });
+  // A dialog the address opens (`?new=1`) hides the title behind it.
+  const drawn = page.getByRole("heading", { level: 1 }).or(page.getByRole("dialog"));
+  await expect(drawn.first(), url).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 }
 
@@ -102,7 +106,12 @@ export async function appStorage(context: BrowserContext): Promise<Record<string
 export async function mirrorPlatform(page: Page, own: string, other: string) {
   const context = page.context();
   await context.route(MEMBERSHIPS, async (route) => {
-    const response = await route.fetch();
+    // A read still in flight when its test ends has no one left to answer.
+    const response = await route.fetch().catch((error: unknown) => {
+      if (String(error).includes("Test ended")) return null;
+      throw error;
+    });
+    if (!response) return;
     const held = (await response.json()) as { key: string }[];
     const mine = held.find((p) => p.key === own);
     const json = mine
@@ -110,11 +119,14 @@ export async function mirrorPlatform(page: Page, own: string, other: string) {
       : held;
     await route.fulfill({ response, json });
   });
+  // By its address or its body: the permission check names the platform in the body only.
   await context.route(
-    (url) => url.origin !== APP && url.href.includes(other),
+    (url) => url.origin !== APP,
     (route) => {
       const request = route.request();
-      const postData = request.postData()?.replaceAll(other, own);
+      const body = request.postData();
+      if (!request.url().includes(other) && !body?.includes(other)) return route.fallback();
+      const postData = body?.replaceAll(other, own);
       return route.continue({
         url: request.url().replaceAll(other, own),
         ...(postData === undefined ? {} : { postData }),

@@ -51,6 +51,8 @@ async function gotoShell(page: Page): Promise<string> {
 }
 
 async function openPalette(page: Page) {
+  // The last one gone first: its close hands focus back to where it opened.
+  await expect(palette(page)).toHaveCount(0);
   await page.keyboard.press("ControlOrMeta+k");
   await expect(input(page)).toBeFocused();
 }
@@ -164,12 +166,14 @@ test.describe("Journey 3: Command palette", () => {
     ]) {
       await openPalette(page);
       await option(page, name).click();
-      await expect(page).toHaveURL(new RegExp(`${esc(path)}\\?new=1$`), { timeout: 30_000 });
+      // The page opens its dialog once and drops `?new=1` from the address.
+      await expect(page).toHaveURL(new RegExp(`${esc(path)}(\\?new=1)?$`), { timeout: 30_000 });
       expect(page.url()).toContain(`/platform/${encodeURIComponent(org)}/`);
       await expect(palette(page)).toBeHidden();
       await expect(page.getByRole("dialog")).toBeVisible({ timeout: 60_000 });
       await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).toBeHidden();
+      // The palette and the New dialog may still be fading out together.
+      await expect(page.locator('[role="dialog"]:not([data-closed])')).toHaveCount(0);
     }
   });
 

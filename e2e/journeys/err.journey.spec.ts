@@ -196,6 +196,8 @@ test.describe("Journey 19: error states", () => {
     page,
   }) => {
     const own = await landOnHome(page);
+    // Home's own requests end with it, so the first recorded is the new visit's.
+    await page.goto("about:blank");
     const asked: string[] = [];
     page.on("request", (r) => {
       const url = new URL(r.url());

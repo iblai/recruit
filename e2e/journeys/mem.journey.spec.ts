@@ -61,6 +61,8 @@ test.describe("Journey 18: Team and members — Users & roles", () => {
         timeout: 30_000,
       });
     await main(page).getByRole("tab", { name: "Policies", exact: true }).click();
+    // The list pages by ten; its search finds recruit's four.
+    await main(page).getByRole("textbox", { name: "Search policies" }).fill("CRM");
     for (const role of ["Viewer", "User", "Manager", "Inviter"])
       await expect(main(page).getByText(`CRM ${role}`, { exact: true }).first()).toBeVisible({
         timeout: 30_000,
@@ -78,7 +80,7 @@ test.describe("Journey 18: Team and members — Users & roles", () => {
   test("mem-03: Pending invites opens the SDK's invited-users dialog", async ({ page }) => {
     await gotoUsersAndRoles(page);
     await main(page).getByRole("button", { name: "Pending invites", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "Invited Users Dialog" })).toBeVisible({
+    await expect(page.getByRole("dialog", { name: "Invited Users", exact: true })).toBeVisible({
       timeout: 30_000,
     });
   });
@@ -92,10 +94,7 @@ test.describe("Journey 18: Team and members — Users & roles", () => {
   test("mem-05: Manage roles in Settings › About opens Users & roles", async ({ page }) => {
     const org = await gotoHome(page);
     await page.goto(platformUrl(org, "/settings?tab=about"));
-    await main(page)
-      .getByRole("link", { name: "Manage roles" })
-      .or(main(page).getByRole("button", { name: "Manage roles" }))
-      .click({ timeout: 60_000 });
+    await main(page).getByRole("link", { name: "Manage roles" }).click({ timeout: 60_000 });
     await expect(page).toHaveURL(at(org, "/admin/users"), { timeout: 30_000 });
     await expect(usersAndRoles(page)).toBeVisible({ timeout: 60_000 });
   });

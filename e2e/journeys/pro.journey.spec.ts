@@ -7,9 +7,10 @@
  * what only an admin may do.
  */
 import type { Locator, Page, Request } from "@playwright/test";
-import { test, expect, stateOf } from "../fixtures/test";
+import { test, expect } from "../fixtures/test";
+import { sessionOf } from "../fixtures/sign-in";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
-import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { APP_HOST, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
 import type { Person } from "../../lib/crm/types";
 
 type Row = Record<string, unknown> & { id: string | number };
@@ -24,8 +25,12 @@ const field = (page: Page, label: string) =>
   main(page)
     .locator("dl > div")
     .filter({ has: page.locator("dt").getByText(label, { exact: true }) });
-/** A text field's read-mode button (its label's info tip is a button too). */
-const value = (page: Page, label: string) => field(page, label).locator("dd").getByRole("button");
+/** A text field's read-mode button: not its label's info tip, nor Save and Cancel while it saves. */
+const value = (page: Page, label: string) =>
+  field(page, label)
+    .locator("dd")
+    .getByRole("button")
+    .and(page.locator("button:not([aria-label])"));
 const searchBox = (page: Page) => main(page).getByRole("searchbox", { name: "Search prospects" });
 const stageFilter = (page: Page) => main(page).getByRole("combobox", { name: "Stage" });
 const originFilter = (page: Page) => main(page).getByRole("combobox", { name: "Origin" });
@@ -159,7 +164,7 @@ test.beforeEach(async ({ page }) => {
 test.afterAll(async ({ browser }) => {
   await sweep(browser);
   // The CRM app's copies, which recruit's sweep can't see.
-  const context = await browser.newContext({ storageState: stateOf("admin") });
+  const context = await browser.newContext({ storageState: await sessionOf(browser, "admin") });
   try {
     const page = await context.newPage();
     org = await landOnHome(page);
@@ -256,8 +261,14 @@ test.describe("Journey 4: Prospects — the list", () => {
       "Search by name, email, program…",
     );
     asked.length = 0;
-    // Typed faster than the pause: one request, for the whole text.
+    // Typed faster than the pause: one request, for the whole text. The row is on page 1 already.
+    const whole = member.waitForRequest(
+      (r) =>
+        /\/api\/crm\/persons\/\?/.test(r.url()) &&
+        new URL(r.url()).searchParams.get("search") === seeded.rich.name,
+    );
     await searchBox(member).pressSequentially(seeded.rich.name, { delay: 30 });
+    await whole;
     await expect(row(member, seeded.rich.name)).toBeVisible({ timeout: 30_000 });
     const searched = asked.filter((u) => u.searchParams.has("search"));
     expect(searched.map((u) => u.searchParams.get("search"))).toEqual([seeded.rich.name]);
@@ -314,7 +325,10 @@ test.describe("Journey 4: Prospects — the list", () => {
     const members = page.waitForRequest((r) => /\/api\/crm\/members\/\?.*query=E2E/.test(r.url()));
     await page.getByPlaceholder("Search counselors…").fill("E2E Member");
     await members;
-    await expect(page.getByRole("option", { name: "E2E Member" })).toBeVisible();
+    // Several members on the platform share the name.
+    await expect(
+      page.getByRole("option", { name: "E2E Member", exact: true }).first(),
+    ).toBeVisible();
     await page.getByPlaceholder("Search counselors…").fill("");
     await page.getByRole("option", { name: /\(me\)$/ }).click();
     await expect(counselorFilter(page)).toContainText("(me)");
@@ -999,7 +1013,7 @@ test.describe("Journey 4: Prospects — the record", () => {
     await main(member).getByRole("tab", { name: "Conversations" }).click();
     for (const [i, id] of chats.entries())
       await expect(
-        member.getByRole("tabpanel").getByRole("link", { name: `Conversation ${i + 1}` }),
+        tabPanel(member).getByRole("link", { name: `Conversation ${i + 1}` }),
       ).toHaveAttribute("href", `${home(org)}/conversations/${id}`);
   });
 
@@ -1010,7 +1024,7 @@ test.describe("Journey 4: Prospects — the record", () => {
     const who = await seed({ name: name(`Applicant ${stamp()}`) });
     await openRecord(member, who.id);
     await main(member).getByRole("tab", { name: "Applications" }).click();
-    const panel = member.getByRole("tabpanel");
+    const panel = tabPanel(member);
     await expect(panel.getByRole("heading", { name: "No applications yet" })).toBeVisible({
       timeout: 30_000,
     });
@@ -1339,7 +1353,7 @@ test.describe("Journey 4: Prospects — invite, link, merge and delete", () => {
         timeout: 20_000,
       });
       await main(member).getByRole("tab", { name: "Applications" }).click();
-      await expect(member.getByRole("tabpanel")).toContainText(moved.title, { timeout: 20_000 });
+      await expect(tabPanel(member)).toContainText(moved.title, { timeout: 20_000 });
       await openRecord(member, twin.id);
       await expect(header(member).getByRole("button", { name: "Inactive" })).toBeVisible();
     });
@@ -1463,10 +1477,10 @@ test.describe("Journey 4: Prospects — roles and the phone", () => {
         ),
       ).toHaveCount(0);
       await main(inviter).getByRole("tab", { name: "Applications" }).click();
-      await expect(inviter.getByRole("tabpanel").getByText(refused)).toBeVisible({
+      await expect(tabPanel(inviter).getByText(refused)).toBeVisible({
         timeout: 30_000,
       });
-      await expect(inviter.getByRole("tabpanel").getByText("No applications yet")).toHaveCount(0);
+      await expect(tabPanel(inviter).getByText("No applications yet")).toHaveCount(0);
     });
   });
 

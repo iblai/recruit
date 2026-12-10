@@ -10,7 +10,17 @@ import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
 import { change, seeSettings } from "../fixtures/agents";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
-import { APP, APP_HOST, APP_URL, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
+import {
+  APP,
+  APP_HOST,
+  APP_URL,
+  MAIN,
+  home,
+  landOnHome,
+  stamp,
+  visit,
+  tabPanel,
+} from "../fixtures/session";
 import { recruitOf, recruitTurns, type TurnAnswer } from "../fixtures/visitor";
 import type { Paginated, Pipeline, PipelineStage, WebForm } from "../../lib/crm/types";
 import { fromWebForm, slugify, wallTime, type PageEvent } from "../../lib/recruit/landing-pages";
@@ -27,14 +37,16 @@ const row = (page: Page, title: string) =>
     .getByRole("row")
     .filter({ has: page.getByRole("link", { name: title, exact: true }) });
 const menu = async (page: Page, title: string) => {
-  await row(page, title)
-    .getByRole("button", { name: `Actions for ${title}` })
-    .click();
-  return page.getByRole("menu");
+  const name = `Actions for ${title}`;
+  await row(page, title).getByRole("button", { name }).click();
+  // By name: the menu closed just before may still be fading out.
+  return page.getByRole("menu", { name });
 };
 const newDialog = (page: Page) => page.getByRole("dialog", { name: "New landing page" });
 const tab = (page: Page, name: string | RegExp) => main(page).getByRole("tab", { name });
-const panel = (page: Page) => main(page).getByRole("tabpanel");
+const panel = (page: Page) => tabPanel(main(page));
+/** The open picker's choices: the live preview's own dropdowns hold options too. */
+const choices = (page: Page) => page.getByRole("listbox").getByRole("option");
 const preview = (page: Page) => main(page).getByRole("region", { name: "Live preview" });
 const problems = (page: Page) => main(page).getByRole("list", { name: "Problems" });
 const save = (page: Page) => main(page).getByRole("button", { name: "Save", exact: true });
@@ -485,8 +497,8 @@ test.describe("Journey 7: Landing pages — New landing page", () => {
       "B.S. Nursing",
     );
     await dialog.getByRole("combobox", { name: "Entry term (optional)" }).click();
-    await expect(page.getByRole("option")).toHaveCount(9);
-    await expect(page.getByRole("option").first()).toHaveText("Any term");
+    await expect(choices(page)).toHaveCount(9);
+    await expect(choices(page).first()).toHaveText("Any term");
     await page.keyboard.press("Escape");
     const pick = dialog.getByRole("button", { name: "Funnel" });
     await expect(pick).toHaveText(fallback.name, { timeout: 20_000 });
@@ -494,11 +506,7 @@ test.describe("Journey 7: Landing pages — New landing page", () => {
     await page.getByPlaceholder("Search funnels…").fill(funnel.name);
     await page.getByRole("option", { name: funnel.name }).click();
     await dialog.getByRole("combobox", { name: "Starting stage" }).click();
-    await expect(page.getByRole("option")).toHaveText([
-      "First stage",
-      "E2E Inquiry",
-      "E2E Applied",
-    ]);
+    await expect(choices(page)).toHaveText(["First stage", "E2E Inquiry", "E2E Applied"]);
   });
 
   test("page-20: Create page makes a draft with the standard questions and copy, says so and opens the editor", async ({
@@ -724,7 +732,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     await expect(panel(page).getByLabel("Label of question 1", { exact: true })).toBeDisabled();
     await expect(panel(page).getByRole("button", { name: "Add a question" })).toBeDisabled();
     await tab(page, "Routing").click();
-    await expect(panel(page).getByLabel("Source code")).toBeDisabled();
+    await expect(panel(page).getByLabel("Source code", { exact: true })).toBeDisabled();
   });
 
   test("page-30: Content holds Title (“Browser tab and the list; not shown as the headline.”), Headline (“Find your place here.”) and Subheadline", async ({
@@ -749,10 +757,10 @@ test.describe("Journey 7: Landing pages — the editor", () => {
   }) => {
     const it = await crm.page(name("Lines"));
     await openEditor(page, it.slug);
-    const highlights = panel(page).getByLabel("Highlights");
+    const highlights = panel(page).getByLabel("Highlights", { exact: true });
     await highlights.fill("");
     await highlights.pressSequentially("A counselor\nA tour, and lunch");
-    const body = panel(page).getByLabel("Paragraphs");
+    const body = panel(page).getByLabel("Paragraphs", { exact: true });
     await body.pressSequentially("First paragraph.\nSecond paragraph.");
     await expect(preview(page).getByRole("listitem")).toHaveText([
       "A counselor",
@@ -762,13 +770,13 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     await save(page).click();
     await expect(toast(page, "Page saved")).toBeVisible({ timeout: 20_000 });
     await page.reload();
-    await expect(panel(page).getByLabel("Highlights")).toHaveValue(
+    await expect(panel(page).getByLabel("Highlights", { exact: true })).toHaveValue(
       "A counselor\nA tour, and lunch",
       {
         timeout: 60_000,
       },
     );
-    await expect(panel(page).getByLabel("Paragraphs")).toHaveValue(
+    await expect(panel(page).getByLabel("Paragraphs", { exact: true })).toHaveValue(
       "First paragraph.\nSecond paragraph.",
     );
   });
@@ -961,7 +969,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     await openEditor(page, it.slug);
     await tab(page, /^Form/).click();
     await panel(page).getByRole("combobox", { name: "Type of question 4" }).click();
-    await expect(page.getByRole("option")).toHaveText([
+    await expect(choices(page)).toHaveText([
       "Text",
       "Email",
       "Phone",
@@ -975,7 +983,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     await panel(page)
       .getByRole("combobox", { name: "Where the answer to question 4 is stored" })
       .click();
-    await expect(page.getByRole("option")).toHaveText([
+    await expect(choices(page)).toHaveText([
       "Keep as extra field",
       "First name",
       "Last name",
@@ -1128,11 +1136,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     const stage = panel(page).getByRole("combobox", { name: "Starting stage" });
     await expect(stage).toHaveText("E2E Applied", { timeout: 20_000 });
     await stage.click();
-    await expect(page.getByRole("option")).toHaveText([
-      "First stage",
-      "E2E Inquiry",
-      "E2E Applied",
-    ]);
+    await expect(choices(page)).toHaveText(["First stage", "E2E Inquiry", "E2E Applied"]);
     await page.keyboard.press("Escape");
     await panel(page).getByRole("button", { name: "Funnel" }).click();
     await page.getByRole("option", { name: "Default funnel" }).click();
@@ -1158,7 +1162,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     const it = await crm.page(name("Source"));
     await openEditor(page, it.slug);
     await tab(page, "Routing").click();
-    const source = panel(page).getByLabel("Source code");
+    const source = panel(page).getByLabel("Source code", { exact: true });
     await source.fill("Fall Fair 2027!");
     await expect(source).toHaveValue("fall-fair-2027-");
     await source.fill("a".repeat(65));
@@ -1173,7 +1177,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     const it = await crm.page(name("Tags"));
     await openEditor(page, it.slug);
     await tab(page, "Routing").click();
-    const tags = panel(page).getByLabel("Tags");
+    const tags = panel(page).getByLabel("Tags", { exact: true });
     await expect(tags).toHaveValue("Web inquiry");
     await tags.fill(Array.from({ length: 21 }, (_, i) => `Tag ${i}`).join(", "));
     await expect(problems(page)).toContainText("Use at most 20 tags.");
@@ -1187,7 +1191,7 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     await openEditor(page, it.slug);
     await tab(page, "Routing").click();
     await panel(page).getByRole("combobox", { name: "Prospect stage" }).click();
-    await expect(page.getByRole("option")).toHaveText(["Inquiry", "Engaged", "Applicant"]);
+    await expect(choices(page)).toHaveText(["Inquiry", "Engaged", "Applicant"]);
   });
 
   test("page-50: “Counselor who owns submissions” searches the platform’s members, or Unassigned", async ({
@@ -1368,7 +1372,7 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
     );
     await dialog.getByLabel("Program (optional)").fill("E2E Nursing");
     await dialog.getByRole("combobox", { name: "Entry term (optional)" }).click();
-    const term = page.getByRole("option").nth(1);
+    const term = choices(page).nth(1);
     const termName = (await term.innerText()).trim();
     await term.click();
     await dialog.getByRole("button", { name: "Funnel" }).click();

@@ -8,8 +8,8 @@
  * can't see, are removed by the run's marker. A refused write and a platform that can't keep apps
  * apart are stood in for at the network boundary.
  */
-import type { Locator, Page, Route } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import type { Locator, Page, Response, Route } from "@playwright/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import {
   SENDING,
@@ -210,13 +210,36 @@ async function outreachDue() {
   return listed.data.due;
 }
 
+/** The thread the chat holds with `agent`: the SDK's `session_id` map. */
+const threadOf = (page: Page, agent: string) =>
+  page.evaluate(
+    (key) =>
+      (JSON.parse(localStorage.getItem("session_id") ?? "{}") as Record<string, string>)[key] ?? "",
+    `${org}:${agent}`,
+  );
+
 /** Home on a fresh thread with the Chief of Staff, its message box ready. */
-async function openChat(page: Page) {
-  await visit(page, `${APP_HOST}${home(org)}?new=${stamp()}`);
-  // The address loses its marker once the thread is fresh.
-  await page.waitForURL((url) => url.pathname === home(org) && !url.searchParams.has("new"), {
-    timeout: 90_000,
-  });
+async function openChat(page: Page, agent: string) {
+  // A thread's history, when it lands, replaces whatever was sent before it: the SDK's getChats.
+  const loaded = new Set<string>();
+  const onHistory = (r: Response) => {
+    const { pathname, searchParams } = new URL(r.url());
+    const id = /\/sessions\/([^/]+)\/$/.exec(pathname)?.[1];
+    if (id && searchParams.has("page")) loaded.add(id);
+  };
+  page.on("response", onHistory);
+  try {
+    await visit(page, `${APP_HOST}${home(org)}?new=${stamp()}`);
+    // The address loses its marker once the thread is fresh.
+    await page.waitForURL((url) => url.pathname === home(org) && !url.searchParams.has("new"), {
+      timeout: 90_000,
+    });
+    await expect
+      .poll(async () => loaded.has(await threadOf(page, agent)), { timeout: 60_000 })
+      .toBe(true);
+  } finally {
+    page.off("response", onHistory);
+  }
   await expect(composer(page)).toBeEnabled({ timeout: 90_000 });
 }
 
@@ -316,7 +339,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     try {
       const member = await pageAs("member");
       await landOnHome(member);
-      await openChat(member);
+      await openChat(member, agent);
       const asked = await ask(member, "Find students who want to study nursing.");
       expect(asked, "it asks before it searches").toContain("?");
       expect(await shortlistsSince(crm, since)).toEqual([]);
@@ -349,7 +372,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     try {
       const member = await pageAs("member");
       await landOnHome(member);
-      await openChat(member);
+      await openChat(member, agent);
       expect(await ask(member, SEARCH)).toMatch(/connector|Apify/i);
       expect(await shortlistsSince(crm, since)).toEqual([]);
     } finally {
@@ -373,7 +396,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     ]);
     const since = Date.now();
     try {
-      await openChat(page);
+      await openChat(page, agent);
       await ask(page, SEARCH);
       // Nothing left to confirm; if it asks anyway, the answer is yes.
       if (!(await shortlistsSince(crm, since)).length) await ask(page, "Yes, go ahead.");
@@ -617,27 +640,36 @@ test.describe("Journey 23: Finding students — keeping who fits", () => {
     expect(await keptAs(a)).toBeUndefined();
   });
 
-  test("find-12: a ticked handle that came on file since is counted already on file, and still tagged and copied", async ({
-    page,
-  }) => {
-    const late = candidate(name("Late"), handle("late"));
-    const { criteria } = await propose([late]);
-    // Kept from another shortlist meanwhile.
-    const meanwhile = await keptStudent(crm, late, { unique: true });
-    const dialog = await review(page, criteria);
-    await tick(dialog, late.name).check();
-    await button(dialog, "Add selected (1)").click();
-    await expect(toast(page, "0 prospects added, 1 already on file")).toBeVisible({
-      timeout: 60_000,
+  test.describe("a handle kept meanwhile", () => {
+    // Recruit learns the handle came on file from the platform refusing a second record with it.
+    test.use({
+      allowedConsoleErrors: allowConsole(/status of 400 \(\) \S+\/api\/crm\/persons\/$/),
     });
-    const tagged = await crm.call<Person>("GET", `/persons/${meanwhile.id}/`);
-    expect(tagged.tags.map((t) => t.name)).toContain("Found on Instagram");
-    const copy = await copyOf(crm, uid(late));
-    expect(copy?.tags.map((t) => t.name)).toContain("Found on Instagram");
+
+    test("find-12: a ticked handle that came on file since is counted already on file, and still tagged and copied", async ({
+      page,
+    }) => {
+      const late = candidate(name("Late"), handle("late"));
+      const { criteria } = await propose([late]);
+      // Kept from another shortlist meanwhile.
+      const meanwhile = await keptStudent(crm, late, { unique: true });
+      const dialog = await review(page, criteria);
+      await tick(dialog, late.name).check();
+      await button(dialog, "Add selected (1)").click();
+      await expect(toast(page, "0 prospects added, 1 already on file")).toBeVisible({
+        timeout: 60_000,
+      });
+      const tagged = await crm.call<Person>("GET", `/persons/${meanwhile.id}/`);
+      expect(tagged.tags.map((t) => t.name)).toContain("Found on Instagram");
+      const copy = await copyOf(crm, uid(late));
+      expect(copy?.tags.map((t) => t.name)).toContain("Found on Instagram");
+    });
   });
 
   test.describe("a write that fails", () => {
-    test.use({ allowedConsoleErrors: [/\/api\/crm\/(persons|activities)\//, /status of 500/] });
+    test.use({
+      allowedConsoleErrors: allowConsole(/\/api\/crm\/(persons|activities)\//, /status of 500/),
+    });
 
     test("find-13: a failure part way says “Added N before <name> could not be added: …” or “…could not be copied to the CRM app: …. Press Add selected again to finish.”, and the shortlist stays open", async ({
       page,
@@ -796,7 +828,10 @@ test.describe("Journey 23: Finding students — the kept student", () => {
           { exact: true },
         ),
       ).toBeVisible();
-      for (const control of ["Open in mail app", "Mark sent", "Approve and send"])
+      await expect(
+        dialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toBeDisabled();
+      for (const control of ["Mark sent", "Approve and send"])
         await expect(button(dialog, control)).toBeDisabled();
     } finally {
       await restore();
@@ -1096,7 +1131,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
       await expect(dialog.getByLabel("To", { exact: true })).toHaveValue(
         `@${c.handle} on Instagram`,
       );
-      await expect(button(dialog, "Open profile")).toHaveAttribute(
+      await expect(dialog.getByRole("link", { name: "Open profile", exact: true })).toHaveAttribute(
         "href",
         profileUrl("instagram", c.handle),
       );

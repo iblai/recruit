@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // pnpm e2e:accounts — the Playwright accounts on the throwaway platform iblai.env names (PLATFORM),
 // made with its Platform API Token (TOKEN) once the platform confirms the token is its own: an
-// admin and a member for each CRM role the platform has. The community-only account only signing
-// up can make: it is kept when saved, else the script says how. With E2E_STAND_INS_URL, it also
-// registers the stand-ins as connectors. Saved in the gitignored e2e/.env.development, where a
-// pair already saved is kept (delete it for a new account); no value is ever printed.
+// admin and a member for each CRM role the platform has, at plus-addresses of E2E_INBOX when it names
+// one, else at example.com. The community-only account only signing up can make: it is kept when
+// saved, else the script says how. With E2E_STAND_INS_URL, it also registers the stand-ins as
+// connectors. Saved in the gitignored e2e/.env.development, where a pair already saved is kept
+// (delete it for a new account; with E2E_INBOX, one saved elsewhere is made anew there); no value is
+// ever printed.
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
-import { SCRAPERS } from "./stand-ins/server.mjs";
 
 /** The admin, then a member per CRM role, each granted through a policy of its own. */
 const ACCOUNTS = [
@@ -50,13 +51,13 @@ function fail(message) {
   process.exit(1);
 }
 
-/** A fresh account. Platform usernames are [\w.@+-], at most 30 characters. */
-function newAccount(prefix) {
+/** A fresh account at `addressOf` its name. Platform usernames are [\w.@+-], at most 30 characters. */
+function newAccount(prefix, addressOf) {
   const username = `${prefix}-${randomBytes(4).toString("hex")}`;
   // base64url holds nothing dotenv reads specially; the suffix satisfies rules that want a digit, a capital and a symbol.
   return {
     username,
-    email: `${username}@example.com`,
+    email: addressOf(username),
     password: `${randomBytes(18).toString("base64url")}-Aa1`,
   };
 }
@@ -90,6 +91,21 @@ async function main() {
     fail(
       "iblai.env has no TOKEN: run /iblai-vibe-connect again for the platform's Platform API Token.",
     );
+  const envFile = at(".env.development");
+  let text = read(envFile);
+  // An inbox the maintainer reads, for any code the sign-in app emails an account.
+  const inbox = (dotenv.parse(text).E2E_INBOX || process.env.E2E_INBOX || "").trim().toLowerCase();
+  if (inbox && (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(inbox) || inbox.endsWith("@example.com")))
+    fail(
+      "E2E_INBOX is not an inbox you read: name one (<you>@<your domain>) in e2e/.env.development, or remove it for example.com addresses.",
+    );
+  const [local, domain] = inbox.split("@");
+  const addressOf = (username) =>
+    inbox ? `${local}+${username}@${domain}` : `${username}@example.com`;
+  const atInbox = (email) => {
+    const [l, d] = String(email).toLowerCase().split("@");
+    return !inbox || (d === domain && l.startsWith(`${local}+`));
+  };
   let standIns = null;
   if (process.env.E2E_STAND_INS_URL) {
     standIns = URL.canParse(process.env.E2E_STAND_INS_URL)
@@ -177,8 +193,6 @@ async function main() {
     if (res.status >= 300) refused(`${role}: granting the role`, res);
   };
 
-  const envFile = at(".env.development");
-  let text = read(envFile);
   for (const {
     role,
     prefix,
@@ -186,7 +200,7 @@ async function main() {
     keys: [userKey, passKey],
   } of ACCOUNTS) {
     const saved = dotenv.parse(text);
-    if (saved[userKey] && saved[passKey]) {
+    if (saved[userKey] && saved[passKey] && atInbox(saved[userKey])) {
       console.log(`${role}: already set`);
       continue;
     }
@@ -196,7 +210,7 @@ async function main() {
       console.log(`${role}: skipped, the platform has no such role`);
       continue;
     }
-    const account = newAccount(prefix);
+    const account = newAccount(prefix, addressOf);
     const userId = await createUser(account, name, role);
     const link = await call("POST", "/core/users/platforms/", {
       user_id: userId,
@@ -210,21 +224,25 @@ async function main() {
     text = mergeEnv(text, { [userKey]: account.email, [passKey]: account.password });
     writeFileSync(envFile, text);
     chmodSync(envFile, 0o600);
-    console.log(`${role}: created`);
+    console.log(`${role}: ${saved[userKey] ? "made anew at E2E_INBOX" : "created"}`);
   }
 
   const saved = dotenv.parse(text);
   console.log(
     saved.PLAYWRIGHT_COMMUNITY_USERNAME && saved.PLAYWRIGHT_COMMUNITY_PASSWORD
       ? "community: already set"
-      : "community: not set. Only signing up makes an account that holds just the community platform: sign up once through recruit's sign-in with an address you can read, then add PLAYWRIGHT_COMMUNITY_USERNAME (the email) and PLAYWRIGHT_COMMUNITY_PASSWORD to e2e/.env.development.",
+      : "community: not set. Only signing up makes an account that holds just the community platform: sign up once through recruit's sign-in with an address you can read (a plus-address of E2E_INBOX when set), then add PLAYWRIGHT_COMMUNITY_USERNAME (the email) and PLAYWRIGHT_COMMUNITY_PASSWORD to e2e/.env.development.",
   );
 
   if (!standIns) return;
   const root = standIns.href.replace(/\/+$/, "");
-  const servers = `/ai-mentor/orgs/${org}/users/${saved.PLAYWRIGHT_USERNAME.split("@")[0]}/mcp-servers/`;
+  // The admin's platform name is the address's last plus part.
+  const admin = saved.PLAYWRIGHT_USERNAME.split("@")[0].split("+").pop();
+  const servers = `/ai-mentor/orgs/${org}/users/${admin}/mcp-servers/`;
   for (const [name, url] of [
-    ["E2E Apify stand-in", `${root}/apify?tools=${SCRAPERS.join(",")}`],
+    // No `?tools=`: the stand-ins offer the seven by default, and their list alone passes the
+    // platform's 200-character address.
+    ["E2E Apify stand-in", `${root}/apify`],
     ["E2E Mail stand-in", `${root}/mail`],
   ]) {
     const listed = await call("GET", `${servers}?page_size=100&search=${encodeURIComponent(name)}`);

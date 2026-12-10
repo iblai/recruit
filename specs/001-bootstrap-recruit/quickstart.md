@@ -48,10 +48,14 @@ and its entry stays under the spec's "Waiting on the Platform and the SDK".
 ```bash
 pnpm e2e:accounts   # an admin, a member per CRM role the platform allows, a community-only user
 pnpm e2e:stand-ins  # the Apify-shaped and mail stand-ins, behind the public https address
+pnpm e2e:sign-in    # optional: each account signed in ahead of a run, one at a time
+pnpm e2e:sign-in:by-hand  # the same, each signed in by you in a visible Chrome
 ```
 
-The accounts land in `e2e/.env.development` (never committed). The stand-ins hold only synthetic
-people (FR-272).
+The accounts land in `e2e/.env.development` (never committed), at plus-addresses of the inbox its
+`E2E_INBOX` names when set, else at `example.com`. Each signs in with its password once, when a
+journey first needs it; the session is kept in `e2e/.auth/` and renewed without the password while
+the sign-in app's own session lasts. The stand-ins hold only synthetic people (FR-272).
 
 ## 5. The journeys
 

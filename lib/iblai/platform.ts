@@ -4,6 +4,7 @@
  * in the CRM client's error shape, so `apiErrorMessage` reads it.
  */
 import config from "@/lib/iblai/config";
+import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
 import { detailOf } from "@/lib/crm/detail";
 import type { CrmApiError } from "@/lib/crm/types";
 import messages from "@/messages/en.json";
@@ -20,9 +21,8 @@ export interface PlatformInit {
 
 /** A call to `<dm>/<path>` answering its JSON; a failure throws `{ status, detail, data }`. */
 export async function platformFetch<T>(path: string, init: PlatformInit = {}): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${config.dmUrl()}${path}`, {
+  const send = async () => {
+    const response = await fetch(`${config.dmUrl()}${path}`, {
       method: init.method ?? "GET",
       headers: {
         Authorization: init.authorization ?? sessionAuthorization(),
@@ -30,10 +30,19 @@ export async function platformFetch<T>(path: string, init: PlatformInit = {}): P
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     });
+    return { response, data: await response.json().catch(() => undefined) };
+  };
+  let answer: Awaited<ReturnType<typeof send>>;
+  try {
+    answer = await retryThrottled(send, ({ response, data }) =>
+      response.status === 429
+        ? throttleWaitMs(response.headers.get("Retry-After"), detailOf(data))
+        : undefined,
+    );
   } catch {
     throw { status: "FETCH_ERROR", detail: messages.crm.network } satisfies CrmApiError;
   }
-  const data = await response.json().catch(() => undefined);
+  const { response, data } = answer;
   if (!response.ok)
     throw { status: response.status, detail: detailOf(data), data } satisfies CrmApiError;
   return data as T;

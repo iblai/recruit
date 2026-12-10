@@ -6,7 +6,7 @@
  * are `E2E`-named and swept after the run; settings a test changes are put back.
  */
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "../fixtures/test";
+import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, localAt, sweep, type Crm } from "../fixtures/crm";
 import {
   change,
@@ -370,16 +370,13 @@ test.describe("Journey 12: the Chief of Staff's tool endpoint", () => {
         })
       ).isError,
     ).toBe(false);
-    expect(
-      (
-        await tools.call(key, "log_activity", {
-          type: "meeting",
-          title: met,
-          application_id: application.id,
-          scheduled_for: new Date(Date.now() + DAY).toISOString(),
-        })
-      ).isError,
-    ).toBe(false);
+    const meeting = await tools.call(key, "log_activity", {
+      type: "meeting",
+      title: met,
+      application_id: application.id,
+      scheduled_for: new Date(Date.now() + DAY).toISOString(),
+    });
+    expect(meeting.isError, meeting.text).toBe(false);
     const loose = await tools.call(key, "log_activity", { type: "note", title: name("Loose") });
     expect(loose.text).toBe(
       "Not logged. Give a prospect_id or an application_id so it lands on a record.",
@@ -419,7 +416,22 @@ test.describe("Journey 12: the Chief of Staff's tool endpoint", () => {
       url: string;
       edit_in_app: string;
     };
-    const made = await tools.call<Made>(key, "create_landing_page", { title });
+    // A funnel of the run's own: a page's application needs one, and the platform has no default.
+    const funnelCode = `e2e-${run}-${++serial}`;
+    const funnel = await crm.call<Pipeline>("POST", "/pipelines/", {
+      name: name("Funnel"),
+      code: funnelCode,
+    });
+    await crm.call("POST", `/pipelines/${funnel.id}/stages/`, {
+      name: "E2E Inquiry",
+      code: "e2e-inquiry",
+      sort_order: 0,
+      probability: 10,
+    });
+    const made = await tools.call<Made>(key, "create_landing_page", {
+      title,
+      funnel_code: funnelCode,
+    });
     expect(made.isError, made.text).toBe(false);
     const web = (
       await crm.call<Paginated<LeadSource>>("GET", "/lead-sources/?code=web&page_size=5")
@@ -452,7 +464,7 @@ test.describe("Journey 12: the Chief of Staff's tool endpoint", () => {
     const waiting = region(page, /^Pages to approve · /)
       .getByRole("listitem")
       .filter({ hasText: title });
-    await expect(waiting.getByRole("button", { name: "Review", exact: true })).toHaveAttribute(
+    await expect(waiting.getByRole("link", { name: "Review", exact: true })).toHaveAttribute(
       "href",
       `${home(org)}/landing-pages/${slug}`,
     );
@@ -648,13 +660,13 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     const agent = await chiefOf(page, crm, org);
     await visit(page, settingsUrl(org, "?tab=agent"));
     const card = region(page, "The agent");
-    const tune = card.getByRole("button", { name: "Tune in the Agentic OS" });
+    const tune = card.getByRole("link", { name: "Tune in the Agentic OS" });
     await expect(tune).toHaveAttribute(
       "href",
       `${OS}/platform/${encodeURIComponent(org)}/${encodeURIComponent(agent)}`,
     );
     await expect(tune).toHaveAttribute("target", "_blank");
-    await card.getByRole("button", { name: "Open the conversation" }).click();
+    await card.getByRole("link", { name: "Open the conversation" }).click();
     await page.waitForURL((url) => url.pathname === home(org), { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Chief of Staff" })).toBeVisible({
       timeout: 60_000,
@@ -757,9 +769,9 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     const probe = `e2e-role-${run}`;
     const { access } = await platform.mintKey(probe);
     await platform.dropKey(probe);
-    const saved = (await settingsOf(crm)).toolsAccess;
-    // At an http address setup wires no tools, so it records no access.
-    expect(saved).toBe(HTTPS ? access : undefined);
+    const { toolsAccess: saved, mcpServerId } = await settingsOf(crm);
+    // Recorded with the tools: at an http address setup wires none, so only an https setup's stays.
+    expect(saved).toBe(HTTPS || mcpServerId ? access : undefined);
     await visit(page, settingsUrl(org, "?tab=agent"));
     await expect(region(page, "What the agent can do")).toContainText(
       saved === "crm-user"
@@ -843,7 +855,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
   });
 
   test.describe("an unreadable status", () => {
-    test.use({ allowedConsoleErrors: [METADATA, /data-layer/] });
+    test.use({ allowedConsoleErrors: allowConsole(METADATA, /data-layer/) });
 
     test("cos-22: for a member who is not an admin, or when the status can't be read, Set up is disabled", async ({
       page,

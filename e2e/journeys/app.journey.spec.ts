@@ -10,9 +10,10 @@
  */
 import type { Browser, Locator, Page, Request } from "@playwright/test";
 import { addDays, format } from "date-fns";
-import { test, expect, stateOf } from "../fixtures/test";
+import { test, expect } from "../fixtures/test";
+import { sessionOf } from "../fixtures/sign-in";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
-import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { APP_HOST, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
 import type { Deal, Organization, Person, Pipeline } from "../../lib/crm/types";
 
 type Row = Record<string, unknown> & { id: string | number };
@@ -85,7 +86,7 @@ const stageId = (code: Code) => funnel.stages.find((s) => s.code === code)!.id;
 const findAdmissions = async () =>
   (await crm.call<List<Pipeline>>("GET", "/pipelines/?code=admissions&page_size=1")).results[0];
 
-/** The Admissions funnel as the setup makes it, made through the platform when a test runs alone. */
+/** The Admissions funnel and its sources as the setup makes them, made through the platform when a test runs alone. */
 async function ensureAdmissions(): Promise<Pipeline> {
   const made =
     (await findAdmissions()) ??
@@ -105,6 +106,11 @@ async function ensureAdmissions(): Promise<Pipeline> {
         is_won: outcome === "won",
         is_lost: outcome === "lost",
       });
+  for (const [code, label] of SOURCES)
+    if (
+      !(await crm.call<List<Row>>("GET", `/lead-sources/?code=${code}&page_size=5`)).results.length
+    )
+      await crm.call("POST", "/lead-sources/", { code, name: label });
   return (await findAdmissions())!;
 }
 
@@ -120,7 +126,7 @@ async function removeAdmissions() {
 
 /** Runs `work` with `crm` as the admin in a context of its own. */
 async function asAdmin(browser: Browser, work: () => Promise<void>) {
-  const context = await browser.newContext({ storageState: stateOf("admin") });
+  const context = await browser.newContext({ storageState: await sessionOf(browser, "admin") });
   try {
     const page = await context.newPage();
     org = await landOnHome(page);
@@ -290,8 +296,9 @@ test.describe("Journey 5: Applications — on a platform with no funnel", () => 
       ).toEqual([label]);
     expect(made.filter((p) => p.startsWith("/lead-sources/"))).toHaveLength(5);
     expect(made.filter((p) => p === "/pipelines/")).toHaveLength(1);
-    // The board opens on the new funnel.
-    await expect(column(page, "Inquiry")).toBeVisible({ timeout: 30_000 });
+    // The page opens on the new funnel, which holds no applications yet (app-16).
+    await expect(picker(page, "Funnel")).toHaveText("Admissions", { timeout: 30_000 });
+    await expect(main(page).getByRole("heading", { name: "No applications yet" })).toBeVisible();
   });
 
   test.describe("a step the platform refuses", () => {
@@ -359,7 +366,9 @@ test.describe("Journey 5: Applications — on a platform with no funnel", () => 
         await page.unrouteAll({ behavior: "ignoreErrors" });
       }
       await main(page).getByRole("button", { name: "Try again" }).click();
-      await expect(column(page, "Inquiry")).toBeVisible({ timeout: 30_000 });
+      // Read again, the funnel app-46 made opens, with no applications yet (app-16).
+      await expect(picker(page, "Funnel")).toHaveText("Admissions", { timeout: 30_000 });
+      await expect(main(page).getByRole("heading", { name: "No applications yet" })).toBeVisible();
     });
   });
 });
@@ -482,7 +491,7 @@ test.describe("Journey 5: Applications — the board", () => {
     const count = board.stages.find((s) => s.stage.name === "Inquiry")!.count;
     await inquiry
       .locator("header")
-      .getByRole("button", { name: String(count) })
+      .getByRole("button", { name: String(count), exact: true })
       .hover();
     await expect(
       page.getByText(`${count} application${count === 1 ? "" : "s"} in this stage`),
@@ -1069,6 +1078,8 @@ test.describe("Journey 5: Applications — New application", () => {
     await page.getByPlaceholder("Search schools…").fill(school.name);
     await schools;
     await page.getByRole("option", { name: school.name }).click();
+    // The school list leaves the page before the term list is read.
+    await expect(page.getByPlaceholder("Search schools…")).toBeHidden();
     await expect(dialog.getByLabel("Program", { exact: true })).toHaveAttribute(
       "placeholder",
       "B.S. Computer Science",
@@ -1076,6 +1087,7 @@ test.describe("Journey 5: Applications — New application", () => {
     const term = dialog.getByRole("combobox", { name: "Entry term" });
     await expect(term).toHaveText("No term yet");
     await term.click();
+    await expect(page.getByRole("option")).toHaveCount(9);
     const terms = await page.getByRole("option").allTextContents();
     expect(terms[0]).toBe("No term yet");
     expect(terms.slice(1)).toHaveLength(8);
@@ -1106,7 +1118,12 @@ test.describe("Journey 5: Applications — New application", () => {
     await expect(title).toHaveValue(`${bare.name} — Application`);
     await dialog.getByLabel("Program", { exact: true }).fill("E2E Biology");
     await expect(title).toHaveValue(`${bare.name} — E2E Biology`);
-    await pick(page, dialog.getByRole("combobox", { name: "Entry term" }), /^Fall \d{4}$/);
+    await dialog.getByRole("combobox", { name: "Entry term" }).click();
+    // The next eight terms hold more than one Fall: the soonest.
+    await page
+      .getByRole("option", { name: /^Fall \d{4}$/ })
+      .first()
+      .click();
     await expect(title).toHaveValue(new RegExp(`^${esc(bare.name)} — E2E Biology · Fall \\d{4}$`));
     await title.fill(name("Typed title"));
     await dialog.getByLabel("Program", { exact: true }).fill("E2E Chemistry");
@@ -1215,7 +1232,7 @@ test.describe("Journey 5: Applications — New application", () => {
   }) => {
     await page.goto(`${APP_HOST}${home(org)}/prospects/${prospect.id}`);
     await page.getByRole("tab", { name: "Applications" }).click();
-    await page.getByRole("tabpanel").getByRole("link", { name: "New application" }).first().click();
+    await tabPanel(page).getByRole("link", { name: "New application" }).first().click();
     await expect(newDialog(page)).toBeVisible({ timeout: 60_000 });
     await expect(page).toHaveURL(/\/applications$/);
     await expect(newDialog(page).getByRole("button", { name: "Prospect", exact: true })).toHaveText(
@@ -1227,7 +1244,7 @@ test.describe("Journey 5: Applications — New application", () => {
     );
     await page.goto(`${APP_HOST}${home(org)}/schools/${school.id}`);
     await page.getByRole("tab", { name: "Applications" }).click();
-    await page.getByRole("tabpanel").getByRole("link", { name: "New application" }).first().click();
+    await tabPanel(page).getByRole("link", { name: "New application" }).first().click();
     await expect(newDialog(page).getByRole("button", { name: "School", exact: true })).toHaveText(
       school.name,
       { timeout: 60_000 },
@@ -1566,8 +1583,9 @@ test.describe("Journey 5: Applications — the record", () => {
     await field(page, "Est. net tuition")
       .getByRole("button", { name: "Edit Est. net tuition" })
       .click();
-    await field(page, "Est. net tuition").getByRole("textbox").fill("");
-    await field(page, "Est. net tuition").getByRole("textbox").press("Enter");
+    const amount = field(page, "Est. net tuition").getByRole("spinbutton");
+    await amount.fill("");
+    await amount.press("Enter");
     await expect(field(page, "Est. net tuition")).toContainText("Not estimated", {
       timeout: 20_000,
     });

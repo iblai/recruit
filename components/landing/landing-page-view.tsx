@@ -13,8 +13,7 @@ import {
 import type { Branding } from "@/lib/recruit/public-page";
 
 // The chat sits in a card a conversation fits in.
-const CHAT_FRAME =
-  "mt-8 h-[28rem] w-full rounded-2xl border border-gray-200 bg-white shadow-sm sm:h-[32rem]";
+const CHAT_FRAME = "mt-8 h-[34rem] w-full rounded-2xl border border-gray-200 bg-white shadow-sm";
 
 /**
  * A landing page as visitors see it (pub-01, pub-02): the institution's band, the copy, Recruit's
@@ -79,7 +78,7 @@ export function LandingPageView({
           ) : null}
           {/* A taster course: numbered lessons, the first open (tst-08). */}
           {page.course ? (
-            <ol aria-label={tl("title")} className="mt-8 grid gap-3">
+            <ol aria-label={tl("title")} className="mt-8 grid grid-cols-1 gap-3">
               {page.course.lessons.map((lesson, i) => (
                 <li key={i}>
                   <details
@@ -143,7 +142,7 @@ export function LandingPageView({
             </div>
           ) : null}
           {page.highlights.length ? (
-            <ul className="mt-8 grid gap-3">
+            <ul className="mt-8 grid grid-cols-1 gap-3">
               {page.highlights.map((highlight, i) => (
                 <li key={i} className="flex items-start gap-3 text-[15px] text-gray-800">
                   <span

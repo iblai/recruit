@@ -6,7 +6,7 @@
  * the console on every page a test leaves; these tests add what axe can't see.
  */
 import type { Page } from "@playwright/test";
-import { audit, expect, test } from "../fixtures/test";
+import { audit, expect, test, allowConsole } from "../fixtures/test";
 import {
   ADMIN_PAGES,
   APP_HOST,
@@ -49,8 +49,15 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const url = (org: string, path = "") => `${APP_HOST}${home(org)}${path}`;
 const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 const focused = (page: Page) => page.locator(":focus");
-const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
+// Recruit's own titles: the SDK chat's welcome heading is an h1 of its own (spec, Waiting).
+const h1 = (page: Page) =>
+  page
+    .getByRole("heading", { level: 1 })
+    .and(page.locator(':not([data-testid="welcome-heading"])'));
 const palette = (page: Page) => page.getByRole("dialog", { name: "Search", exact: true });
+/** Whether the SDK keeps a chat session on the platform for the next load (its `session_id` map). */
+const chatKept = (page: Page, org: string) =>
+  page.evaluate((key) => (localStorage.getItem("session_id") ?? "").includes(`"${key}:`), org);
 
 /** The account's own platform, on `path` once the shell is drawn; returns the platform. */
 async function openShell(page: Page, path = ""): Promise<string> {
@@ -252,7 +259,7 @@ test.describe("Journey 20: Accessibility — the shell", () => {
 
 test.describe("Journey 20: Accessibility — titles, the skip link and the notices", () => {
   // The unknown addresses' own 404, and the refusal the tests make.
-  test.use({ allowedConsoleErrors: [/status of 404/, /status of 503/] });
+  test.use({ allowedConsoleErrors: allowConsole(/status of 404/, /status of 503/) });
 
   test("a11y-06: every page has one top-level title, the notices and a refused scope included", async ({
     page,
@@ -277,7 +284,11 @@ test.describe("Journey 20: Accessibility — titles, the skip link and the notic
     page,
   }) => {
     const org = await openShell(page);
-    for (const path of ["", "/tags", "/notifications", "/admin/users", "/no-such-page"]) {
+    // Home's SDK composer takes focus as it mounts with a kept session, ahead of the skip link (spec, Waiting).
+    await expect.poll(() => chatKept(page, org), { timeout: 60_000 }).toBe(true);
+    await visit(page, url(org));
+    await expect(page.locator("#chat-input-textarea")).toBeFocused();
+    for (const path of ["/tags", "/notifications", "/admin/users", "/no-such-page"]) {
       await visit(page, url(org, path));
       await page.keyboard.press("Tab");
       await expect(focused(page), path || "/").toHaveAccessibleName("Skip to content");

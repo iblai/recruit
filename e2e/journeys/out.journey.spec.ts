@@ -3,10 +3,10 @@
  * the Chief of Staff's tool endpoint (called as the platform calls it, with a key minted as setup
  * mints one), and a person's review and send under Needs you. Sign-ups go through a page's public
  * form as a visitor's browser posts them; drafts, consent and Do not contact are seeded through the
- * platform. Approve and send runs up to the sending agent's turn: the refusals before it are proven
- * here, with a stand-in sending agent and connector in the settings; the sends themselves wait on
- * the platform's agent chat taking recruit's origin (spec, Waiting). Records are `E2E`-named and
- * swept after the run; what a tool filed under another title is removed with its prospect.
+ * platform. Approve and send's refusals before the sending agent's turn are proven with a stand-in
+ * sending agent and connector in the settings; its sends, at an https address, go through the mail
+ * stand-in, chosen as an admin chooses it. Records are `E2E`-named and swept after the run; what a
+ * tool filed under another title is removed with its prospect.
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
@@ -72,9 +72,12 @@ async function close(page: Page) {
 const run = stamp();
 let serial = 0;
 const name = (what: string) => `E2E Out ${what} ${run}-${++serial}`;
-const mail = (what: string) => `e2e.out.${what}.${run}-${++serial}@example.edu`;
+const mail = (what: string) =>
+  `e2e.out.${what.replace(/[^a-z0-9]+/gi, "-")}.${run}-${++serial}@example.edu`;
 const handle = (what: string) => `e2e_${what}_${run}`;
 const KEY = `e2e-out-${run}`;
+// A found contact's line ends with the school's postal address (FR-195); the platform holds none.
+const POSTAL = `E2E Admissions, 1 Main Street, Springfield ${run}`;
 
 let crm: Crm;
 let org: string;
@@ -703,6 +706,7 @@ test.describe("Journey 16: Outreach — review", () => {
       email: mail("contact"),
       found: { source: SOURCE },
     });
+    const restore = await change(crm, { mailingAddress: POSTAL });
     try {
       const draft = await draftOf(crm, person, { title: name("Visit"), body: "E2E: come visit." });
       const intro = await draftOf(crm, contact, {
@@ -724,6 +728,7 @@ test.describe("Journey 16: Outreach — review", () => {
       const found = await review(page, intro.title);
       await expect(found.getByText(`Added at the foot: ${line}`, { exact: true })).toBeVisible();
     } finally {
+      await restore();
       await clearRecords(crm, [person.id, contact.id]);
     }
   });
@@ -790,13 +795,17 @@ test.describe("Journey 16: Outreach — review", () => {
       });
       await visit(page, needsUrl(org));
       const mailDialog = await review(page, email.title);
-      await expect(button(mailDialog, "Open in mail app")).toHaveAttribute(
+      await expect(
+        mailDialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toHaveAttribute(
         "href",
         sendLink("email", emailed.primary_email!, email.title, "E2E: by mail."),
       );
       await close(page);
       const textDialog = await review(page, text.title);
-      await expect(button(textDialog, "Open in messages")).toHaveAttribute(
+      await expect(
+        textDialog.getByRole("link", { name: "Open in messages", exact: true }),
+      ).toHaveAttribute(
         "href",
         sendLink("text", texted.contact_numbers![0], text.title, "E2E: by text."),
       );
@@ -872,6 +881,7 @@ test.describe("Journey 16: Outreach — review", () => {
       email: mail("copied"),
       found: { source: SOURCE },
     });
+    const restore = await change(crm, { mailingAddress: POSTAL });
     try {
       const draft = await draftOf(crm, contact, { title: name("Copy"), body: "E2E: copy me." });
       const line = foundLine(
@@ -887,6 +897,7 @@ test.describe("Journey 16: Outreach — review", () => {
         withLine("E2E: copy me.", line),
       );
     } finally {
+      await restore();
       await clearRecords(crm, [contact.id]);
     }
   });
@@ -905,7 +916,10 @@ test.describe("Journey 16: Outreach — review", () => {
       await visit(page, needsUrl(org));
       const dialog = await review(page, draft.title);
       await expect(dialog.getByText(NO_CONSENT, { exact: true })).toBeVisible();
-      for (const control of ["Open in mail app", "Mark sent", "Approve and send"])
+      await expect(
+        dialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toBeDisabled();
+      for (const control of ["Mark sent", "Approve and send"])
         await expect(button(dialog, control)).toBeDisabled();
     } finally {
       await restore();
@@ -927,7 +941,7 @@ test.describe("Journey 16: Outreach — review", () => {
       await visit(page, needsUrl(org));
       const dialog = await review(page, draft.title);
       await expect(dialog.getByLabel("To", { exact: true })).toHaveValue(`@${at} on Instagram`);
-      await expect(button(dialog, "Open profile")).toHaveAttribute(
+      await expect(dialog.getByRole("link", { name: "Open profile", exact: true })).toHaveAttribute(
         "href",
         `https://www.instagram.com/${at}/`,
       );
@@ -970,7 +984,10 @@ test.describe("Journey 16: Outreach — review", () => {
       await visit(page, needsUrl(org));
       const dialog = await review(page, draft.title);
       await expect(dialog.getByText(OPTED_OUT, { exact: true })).toBeVisible();
-      for (const control of ["Open in mail app", "Mark sent", "Approve and send"])
+      await expect(
+        dialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toBeDisabled();
+      for (const control of ["Mark sent", "Approve and send"])
         await expect(button(dialog, control)).toBeDisabled();
       await close(page);
       await button(drafts(page), "Approve and send all").click();
@@ -988,11 +1005,86 @@ test.describe("Journey 16: Outreach — review", () => {
   });
 });
 
+const MAIL_STAND_IN = "E2E Mail stand-in";
+const connectorsUrl = (org: string) => `${APP_HOST}${home(org)}/settings?tab=connectors`;
+/** An address whose mailbox the mail stand-in refuses (e2e/stand-ins/server.mjs). */
+const refused = (what: string) => mail(what).replace(/@example\.edu$/, "@refused.example.edu");
+const reread = (draft: Activity) => crm.call<Activity>("GET", `/activities/${draft.id}/`);
+const followUpOf = (draft: Activity) =>
+  draft.metadata?.follow_up as
+    | { approved?: unknown; sent?: unknown; failed?: { detail?: string }; unknown?: unknown }
+    | undefined;
+
+/**
+ * Sends for real: the mail stand-in chosen in Settings › Connectors as an admin chooses it, which
+ * gives the sending agent that one tool, and a window open all day. Answers what puts them back.
+ */
+async function sendForReal(page: Page) {
+  expect(
+    HTTPS,
+    "the platform reaches the mail stand-in over https: run against an https APP_HOST",
+  ).toBe(true);
+  await chiefOf(page, crm, org);
+  if (!(await platform.servers()).some((s) => s.name === MAIL_STAND_IN))
+    throw new Error(
+      `No “${MAIL_STAND_IN}” connector: E2E_STAND_INS_URL=<its https address> pnpm e2e:accounts registers it`,
+    );
+  const { timeZone, sendWindow } = SENDING;
+  const restore = await change(crm, { timeZone, sendWindow, mailConnector: null });
+  await visit(page, connectorsUrl(org));
+  const card = main(page).getByRole("region", { name: "Mail for approved messages", exact: true });
+  const picker = card.getByRole("combobox", { name: "Mail connector" });
+  await expect(picker).toBeEnabled({ timeout: 30_000 });
+  await picker.click();
+  await page.getByRole("option", { name: MAIL_STAND_IN, exact: true }).click();
+  await button(card, "Save").click();
+  await expect(toast(page, "Saved")).toBeVisible({ timeout: 60_000 });
+  return restore;
+}
+
+/** Messages to send lists only `ours`, as they stand: a batch sends nothing else on the platform. */
+async function onlyThese(page: Page, ours: Activity[]) {
+  await page.route(/\/api\/crm\/activities\/\?/, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("metadata__has_key") !== "follow_up") return route.continue();
+    const results = (await Promise.all(ours.map(reread))).filter((a) => !a.is_done);
+    await route.fulfill({
+      json: { count: results.length, next_page: null, previous_page: null, results },
+    });
+  });
+}
+
 test.describe("Journey 16: Outreach — Approve and send", () => {
-  test.fixme("out-25: Approve and send, for an admin in Admin mode with a mail connector, sends the email unchanged through the school's mail, says “Sent through <connector>” and takes it off the list", async () => {
-    // Waits on the platform: its agent chat taking a turn from recruit's origin (spec, Waiting:
-    // the browser holding the agents' chat turns). The send would go through the mail stand-in,
-    // whose log (mailSent) holds what it was asked.
+  test("out-25: Approve and send, for an admin in Admin mode with a mail connector, sends the email unchanged through the school's mail, says “Sent through <connector>” and takes it off the list", async ({
+    page,
+  }) => {
+    const restore = await sendForReal(page);
+    const person = await prospectOf(crm, name("Sent"), { email: mail("sent"), consent: true });
+    try {
+      const body = `E2E: the open day is on Saturday at 10:00. Reply with any question. ${run}`;
+      const draft = await draftOf(crm, person, { title: name("Open day"), body });
+      await visit(page, needsUrl(org));
+      await setAdminMode(page, true);
+      const dialog = await review(page, draft.title);
+      await expect(
+        dialog.getByText(
+          `Approve and send goes out through ${MAIL_STAND_IN}. Nothing leaves until you press it.`,
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await button(dialog, "Approve and send").click();
+      await expect(toast(page, `Sent through ${MAIL_STAND_IN}`)).toBeVisible({ timeout: 180_000 });
+      await expect(item(drafts(page), draft.title)).toHaveCount(0);
+      expect(mailSent().filter((m) => m.to === person.primary_email)).toEqual([
+        expect.objectContaining({ to: person.primary_email, subject: draft.title, body }),
+      ]);
+      const after = await reread(draft);
+      expect(after.is_done).toBe(true);
+      expect(followUpOf(after)).toMatchObject({ sent: { via: MAIL_STAND_IN } });
+    } finally {
+      await restore();
+      await clearRecords(crm, [person.id]);
+    }
   });
 
   test("out-26: a last-moment problem (opted out, address changed, someone already sending, no longer waiting, too long, an empty subject) reads “It was not sent. <why>”", async ({
@@ -1042,6 +1134,8 @@ test.describe("Journey 16: Outreach — Approve and send", () => {
       for (const [i, [, problem, why]] of cases.entries()) {
         const [person, draft] = seeded[i];
         const dialog = await review(page, draft.title);
+        // The dialog has read the person before the problem lands: only the send's own check sees it.
+        await expect(button(dialog, "Approve and send")).toBeEnabled();
         await problem(person, draft);
         await button(dialog, "Approve and send").click();
         await expect(dialog.getByRole("alert")).toHaveText(`It was not sent. ${why}`, {
@@ -1073,9 +1167,36 @@ test.describe("Journey 16: Outreach — Approve and send", () => {
     }
   });
 
-  test.fixme("out-27: when the sending agent says no, “It was not sent. <its reason>” shows, and the person can retry or send it by hand", async () => {
-    // Waits on the platform: its agent chat taking a turn from recruit's origin (spec, Waiting:
-    // the browser holding the agents' chat turns); the sending agent's answer is that turn's.
+  test("out-27: when the sending agent says no, “It was not sent. <its reason>” shows, and the person can retry or send it by hand", async ({
+    page,
+  }) => {
+    const restore = await sendForReal(page);
+    const person = await prospectOf(crm, name("Refused"), {
+      email: refused("refused"),
+      consent: true,
+    });
+    try {
+      const draft = await draftOf(crm, person, { title: name("Refused") });
+      await visit(page, needsUrl(org));
+      const dialog = await review(page, draft.title);
+      await button(dialog, "Approve and send").click();
+      const said = dialog.getByRole("alert");
+      await expect(said).toHaveText(/^It was not sent\. \S/, { timeout: 180_000 });
+      // A clear no lets go of the claim: it can be pressed again, or sent by hand.
+      const after = await reread(draft);
+      expect(after.is_done).toBe(false);
+      expect(followUpOf(after)?.approved).toBeUndefined();
+      await expect(said).toHaveText(`It was not sent. ${followUpOf(after)?.failed?.detail}`);
+      await expect(button(dialog, "Approve and send")).toBeEnabled();
+      await expect(
+        dialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toBeEnabled();
+      await expect(button(dialog, "Mark sent")).toBeEnabled();
+      expect(mailSent().filter((m) => m.to === person.primary_email)).toEqual([]);
+    } finally {
+      await restore();
+      await clearRecords(crm, [person.id]);
+    }
   });
 
   test("out-28: with no clear answer the dialog says it is not known whether it went out; Approve and send is hidden and Discard disabled", async ({
@@ -1129,7 +1250,9 @@ test.describe("Journey 16: Outreach — Approve and send", () => {
       const dialog = await review(member, draft.title);
       await expect(dialog.getByText(BY_HAND, { exact: true })).toBeVisible();
       await expect(button(dialog, "Approve and send")).toHaveCount(0);
-      await expect(button(dialog, "Open in mail app")).toBeEnabled();
+      await expect(
+        dialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toBeEnabled();
     } finally {
       await restore();
       await clearRecords(crm, [person.id]);
@@ -1227,14 +1350,98 @@ test.describe("Journey 16: Outreach — Approve and send", () => {
     }
   });
 
-  test.fixme("out-32: Send N messages sends them one at a time (“<done> of <total>”) and ends with “<sent> sent · <failed> not sent · <unknown> not known” and each failure's reason", async () => {
-    // Waits on the platform: its agent chat taking a turn from recruit's origin (spec, Waiting:
-    // the browser holding the agents' chat turns); each message is one turn with the sending agent.
+  test("out-32: Send N messages sends them one at a time (“<done> of <total>”) and ends with “<sent> sent · <failed> not sent · <unknown> not known” and each failure's reason", async ({
+    page,
+  }) => {
+    test.setTimeout(600_000);
+    const restore = await sendForReal(page);
+    const people: Person[] = [];
+    try {
+      for (const [what, email] of [
+        ["First", mail("first")],
+        ["Second", mail("second")],
+        ["Bounced", refused("bounced")],
+      ])
+        people.push(await prospectOf(crm, name(what), { email, consent: true }));
+      const ours: Activity[] = [];
+      for (const person of people)
+        ours.push(await draftOf(crm, person, { title: name(`Batch ${person.name}`) }));
+      await onlyThese(page, ours);
+      await visit(page, needsUrl(org));
+      await button(drafts(page), "Approve and send all").click();
+      const batch = page.getByRole("dialog", { name: "Approve and send all" });
+      await batch.getByRole("button", { name: "Send 3 messages" }).click({ timeout: 30_000 });
+      for (const done of [1, 2])
+        await expect(batch.getByText(`${done} of 3`, { exact: true })).toBeVisible({
+          timeout: 180_000,
+        });
+      await expect(
+        batch.getByText("2 sent · 1 not sent · 0 not known", { exact: true }),
+      ).toBeVisible({ timeout: 180_000 });
+      const bounced = people[2];
+      const { failed } = followUpOf(await reread(ours[2]))!;
+      await expect(batch.getByRole("listitem")).toHaveText([`${bounced.name}: ${failed?.detail}`]);
+      expect(failed?.detail).toBeTruthy();
+      const sent = mailSent().filter((m) => people.some((p) => p.primary_email === m.to));
+      expect(sent.map((m) => m.to).sort()).toEqual(
+        [people[0].primary_email, people[1].primary_email].sort(),
+      );
+    } finally {
+      await restore();
+      await clearRecords(
+        crm,
+        people.map((p) => p.id),
+      );
+    }
   });
 
-  test.fixme("out-33: once a batch is under way, closing the dialog sends nothing after the message in flight", async () => {
-    // Waits on the platform: its agent chat taking a turn from recruit's origin (spec, Waiting:
-    // the browser holding the agents' chat turns); the batch stops between turns.
+  test("out-33: once a batch is under way, closing the dialog sends nothing after the message in flight", async ({
+    page,
+  }) => {
+    test.setTimeout(600_000);
+    const restore = await sendForReal(page);
+    const people: Person[] = [];
+    try {
+      for (const what of ["One", "Two", "Three"])
+        people.push(
+          await prospectOf(crm, name(what), { email: mail(what.toLowerCase()), consent: true }),
+        );
+      const ours: Activity[] = [];
+      for (const person of people)
+        ours.push(await draftOf(crm, person, { title: name(`Stopped ${person.name}`) }));
+      await onlyThese(page, ours);
+      await visit(page, needsUrl(org));
+      await button(drafts(page), "Approve and send all").click();
+      const batch = page.getByRole("dialog", { name: "Approve and send all" });
+      await batch.getByRole("button", { name: "Send 3 messages" }).click({ timeout: 30_000 });
+      // The first is claimed, so it is in flight; then the dialog closes.
+      const touched = async () =>
+        (await Promise.all(ours.map(reread))).filter((a) => {
+          const f = followUpOf(a);
+          return f?.approved || f?.sent || f?.failed || f?.unknown;
+        });
+      await expect.poll(async () => (await touched()).length, { timeout: 60_000 }).toBe(1);
+      await button(batch, "Cancel").click();
+      await expect(batch).toHaveCount(0);
+      const [flight] = await touched();
+      const over = (a: Activity) => {
+        const f = followUpOf(a);
+        return !!(f?.sent || f?.failed || f?.unknown);
+      };
+      await expect.poll(async () => over(await reread(flight)), { timeout: 180_000 }).toBe(true);
+      // Once the message in flight is over, nothing else is claimed or sent.
+      await page.waitForTimeout(15_000);
+      expect((await touched()).map((a) => a.id)).toEqual([flight.id]);
+      const sent = mailSent().filter((m) => people.some((p) => p.primary_email === m.to));
+      expect(sent.length).toBeLessThanOrEqual(1);
+      expect(sent.every((m) => m.subject === flight.title)).toBe(true);
+    } finally {
+      await restore();
+      await clearRecords(
+        crm,
+        people.map((p) => p.id),
+      );
+    }
   });
 
   test.describe("a person that can't be read", () => {
@@ -1318,7 +1525,9 @@ test.describe("Journey 16: Outreach — Approve and send", () => {
       const dialog = await review(page, draft.title);
       // The warning stands beside the hand send too.
       await expect(dialog.getByText(quiet, { exact: true })).toBeVisible();
-      await expect(button(dialog, "Open in mail app")).toBeVisible();
+      await expect(
+        dialog.getByRole("link", { name: "Open in mail app", exact: true }),
+      ).toBeVisible();
       await expect(button(dialog, "Mark sent")).toBeVisible();
       await button(dialog, "Approve and send").click();
       await expect(dialog.getByRole("alert")).toHaveText(`It was not sent. ${quiet}`, {

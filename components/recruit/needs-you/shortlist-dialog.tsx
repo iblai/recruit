@@ -123,11 +123,12 @@ export function ShortlistDialog({
     const found = person.metadata?.found as { platform?: keyof typeof CHANNELS } | undefined;
     if (found?.platform) {
       const tag = await tagNamed(channelTag(found.platform));
-      await attachTag({ id: person.id, tag_id: tag.id })
-        .unwrap()
-        .catch((e: unknown) => {
-          if ((e as { status?: unknown }).status !== 409) throw e;
-        });
+      if (!person.tags?.some((held) => held.id === tag.id))
+        await attachTag({ id: person.id, tag_id: tag.id })
+          .unwrap()
+          .catch((e: unknown) => {
+            if ((e as { status?: unknown }).status !== 409) throw e;
+          });
     }
     const copy = await syncCrmCopy(sessionAuthorization(), person, true);
     // Kept again while their copy says Do not contact: this record says so too (find-23).

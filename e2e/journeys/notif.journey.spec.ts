@@ -49,7 +49,7 @@ async function oneNotification(page: Page) {
     (route) => route.fulfill({ json: { count: 1 } }),
   );
   await page.route(
-    /\/api\/notification\/v1\/orgs\/[^/]+\/users\/[^/]+\/notifications\//,
+    /\/api\/notification\/v1\/orgs\/[^/]+\/(users\/[^/]+\/notifications\/|mark-all-as-read)/,
     (route) =>
       route.request().method() === "GET"
         ? route.fulfill({ json: { count: 1, next: null, previous: null, results: [NOTIFICATION] } })
@@ -80,9 +80,10 @@ test.describe("Journey 32: Notifications", () => {
     await expect(bell(page)).toBeVisible();
     await bell(page).click();
     await expect(page.getByRole("menu").getByText("Notifications", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
-  test("notif-02: a notification opened from the bell opens the page with it selected; View all with none", async ({
+  test("notif-02: a notification opened from the bell opens the page with it selected; View all on the newest", async ({
     page,
   }) => {
     await oneNotification(page);
@@ -96,7 +97,12 @@ test.describe("Journey 32: Notifications", () => {
     await bell(page).click();
     await page.getByRole("button", { name: "View all", exact: true }).click();
     await expect(page).toHaveURL(at(org, "/notifications"), { timeout: 30_000 });
-    await expect(page.getByTestId("notification-details-empty")).toBeVisible({ timeout: 60_000 });
+    // The SDK shows the newest when the address names none.
+    await expect(page.getByTestId("notification-details-title")).toHaveText(NOTIFICATION.title, {
+      timeout: 60_000,
+    });
+    // View all leaves the bell open.
+    await page.keyboard.press("Escape");
   });
 
   test("notif-03: for a user not on a trial, Notifications in the footer opens the notifications page", async ({
