@@ -1022,7 +1022,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "mark_enrolled",
     description:
-      "Close an application as enrolled (its funnel's won stage) and set the prospect's lifecycle stage to Enrolled.",
+      "Close an application as enrolled (its funnel's won stage) and set the prospect's lifecycle stage to Enrolled. It sends no invitation into the SIS: a person invites the student from the application.",
     inputSchema: {
       type: "object",
       properties: { application_id: { type: "integer" } },
@@ -1041,7 +1041,12 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
           `The application was marked enrolled, but the prospect's stage was not set to Enrolled. ${describeError(e)}`,
         );
       }
-      return { enrolled: true, application: dealView(deal) };
+      return {
+        enrolled: true,
+        application: dealView(deal),
+        // Whatever the student's status: only a person's press invites (FR-A15).
+        sis: "No invitation sent: a person invites the student into the SIS from the application in recruit.",
+      };
     },
   }),
   T({

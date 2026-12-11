@@ -32,7 +32,6 @@ export function PersonLinkUserDialog({
 }) {
   const t = useTranslations("prospects.link");
   const tc = useTranslations("common");
-  const ti = useTranslations("prospects.invite");
   const [link, { isLoading }] = useLinkPersonUserMutation();
   const [member, setMember] = useState<number | null>(null);
   const [typed, setTyped] = useState("");
@@ -52,7 +51,7 @@ export function PersonLinkUserDialog({
       const linked = await link({ id: person.id, user_id: userId }).unwrap();
       // The platform answers a prospect linked to someone else unchanged.
       if (linked.platform_user !== userId) {
-        toast.error(ti("alreadyLinked"));
+        toast.error(t("alreadyLinked"));
         return;
       }
       onOpenChange(false);

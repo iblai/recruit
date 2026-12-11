@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
@@ -23,11 +23,17 @@ export function LostDialog({
   onOpenChange,
   onConfirm,
   loading,
+  confirmDisabled = false,
+  note,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (reason: string) => void | Promise<void>;
   loading?: boolean;
+  /** Disables Confirm alone; `loading` disables Cancel too. */
+  confirmDisabled?: boolean;
+  /** Under the description. */
+  note?: ReactNode;
 }) {
   const t = useTranslations("applications.lost");
   const tc = useTranslations("common");
@@ -44,11 +50,12 @@ export function LostDialog({
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
+        {note}
         <form
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (given && !loading) void onConfirm(given);
+            if (given && !loading && !confirmDisabled) void onConfirm(given);
           }}
         >
           <div className="grid gap-2">
@@ -85,7 +92,7 @@ export function LostDialog({
             >
               {tc("cancel")}
             </Button>
-            <Button type="submit" disabled={!given || loading}>
+            <Button type="submit" disabled={!given || loading || confirmDisabled}>
               {loading ? <Spinner size="sm" className="size-4 text-current" /> : null}
               {t("confirm")}
             </Button>

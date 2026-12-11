@@ -38,7 +38,8 @@ describe("the sample answers Funnel’s reads (T089)", () => {
     const created = prospects.results.map((r) => String(r.created_at));
     expect(created).toHaveLength(5);
     expect(created).toEqual([...created].sort().reverse());
-    expect(page("/deals/", reads.applications)).toMatchObject({ count: 12 });
+    // The seed's twelve and spec 003's five enrolled students.
+    expect(page("/deals/", reads.applications)).toMatchObject({ count: 17 });
     expect(page("/deals/", reads.applications).results).toHaveLength(5);
   });
 

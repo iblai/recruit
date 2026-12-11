@@ -272,15 +272,15 @@ User mode; as a member, see only what members see.
 ### User Story 3 - Keep every prospect on file (Priority: P1)
 
 A counselor keeps the students, families and partner-school contacts they recruit. They find
-them, add them, edit their details and recruitment fields, invite them to the platform, link or
-merge duplicates, and mark who must not be contacted.
+them, add them, edit their details and recruitment fields, link or merge duplicates, and mark who
+must not be contacted.
 
 **Why this priority**: every application, activity, page sign-up and conversation hangs on a
 prospect. With sign-in (US1) and the shell (US2) it is the smallest usable recruit.
 
 **Independent Test**: As a CRM User on a throwaway platform, create a prospect, find it by search
-and by each filter, edit every field, invite it, link it, merge a duplicate into it, delete one
-without applications, and see each refusal as a Viewer.
+and by each filter, edit every field, link it, merge a duplicate into it, delete one without
+applications, and see each refusal as a Viewer.
 
 **Acceptance Scenarios**:
 
@@ -304,7 +304,7 @@ without applications, and see each refusal as a Viewer.
 18. **Given** no name, **Then** Create prospect is disabled; while saving it shows the spinner. _(pro-18, was C1)_
 19. **When** it saves, **Then** "<name> added" shows and the new prospect opens. _(pro-19, was C1)_
 20. **Given** the platform refuses, **Then** "You don’t have permission to do that" shows for a 403, else the platform's message, else "Could not create this prospect". _(pro-20, changed)_
-21. **Given** the record, **Then** its header shows the name (editable in place), a stage select, "Linked to platform user #N" when linked, and "Inactive" ("Archived — kept for history, no longer being recruited") when retired. _(pro-21)_
+21. **Given** the record, **Then** its header shows the name (editable in place), a stage select, "Linked to platform user #N" when linked, with "In the SIS" in place of "Inactive" (feature 003's sis-27), and "Inactive" ("Archived — kept for history, no longer being recruited") when retired by a merge. _(pro-21, changed)_
 22. **When** they click a text field, **Then** Enter or leaving the field saves, Escape cancels, and an empty name is not saved. _(pro-22)_
 23. **Given** Details, **Then** it holds Email (a mail link), Other emails and Phones (comma-separated), Intended program, School (searched on the platform, with "Open <school>"), Counselor, Stage, External id ("…unique per platform."), Do not contact, Tags, Created and Updated. _(pro-23, changed)_
 24. **Given** an edit fails, **Then** "Could not save this change" or the permission message shows; an external id another prospect holds reads "Already in use on this platform" next to the field. _(pro-24, changed)_
@@ -316,10 +316,6 @@ without applications, and see each refusal as a Viewer.
 30. **Given** Applications, **Then** it pages the prospect's applications (Application, Status, Est. net tuition, Stage, Decision deadline) with New application prefilled; with none: "No applications yet" / "<name> has not started an application yet." _(pro-30, changed)_
 31. **Given** a prospect that no longer exists, **Then** "This prospect no longer exists" / "The record may have been deleted or merged into another prospect." shows with Back to Prospects. _(pro-31)_
 32. **Given** the record cannot be read (refused or failed), **Then** the page says so with the platform's message and a way back, never a spinner that does not end. _(pro-32, changed)_
-33. **Given** a primary email and no linked user, **Then** Invite to platform is enabled; otherwise it is disabled with "Already linked to a platform user" or "Add a primary email first". _(pro-33)_
-34. **When** they invite, **Then** "Invite <name> to the platform?" / "We’ll email an invitation to <email>…" asks, and "Invitation sent to <email>" confirms. _(pro-34)_
-35. **Given** the platform refuses the invite, **Then** "An invitation already exists for this prospect", "This prospect is already linked to a platform user" or the permission message shows. _(pro-35)_
-36. **Given** an admin in Admin mode, **Then** the invite offers "Invite as admin"; nobody else sees it. _(pro-36, changed)_
 37. **When** they choose More actions → Link to user, **Then** "Link to a platform user" offers members searched on the platform or a user id (digits); "<name> is now linked to user #N" confirms, "Could not link this prospect" reports a failure. _(pro-37, changed)_
 38. **When** they choose Merge duplicates, **Then** "Merge duplicates into <name>" searches active prospects on the platform; they tick some and press "Merge N records". _(pro-38, changed)_
 39. **Given** nobody to merge, **Then** "There is no one else to merge yet." or "No matching prospects." shows. _(pro-39)_
@@ -355,11 +351,11 @@ mark one enrolled and one withdrawn, reopen one, and delete one.
 5. **Given** a decision deadline, **Then** the card reads "MMM d" in grey, or "Overdue · MMM d" in rose when open and past, with tip "Decision deadline <date>[ — that date has passed]". _(app-05)_
 6. **Given** an application the platform marks stale, **Then** "Stale" shows with tip "No movement for N days — the funnel marks applications stale after N days". _(app-06, changed)_
 7. **When** they drag a card to another open stage, **Then** it moves at once and moves back with "Could not move the application" when the platform refuses. _(app-07)_
-8. **When** they drop a card on Withdrawn, on Enrolled, or out of a closed stage, **Then** the withdraw reason, the enroll confirmation or the reopen confirmation opens first, as on the record page. _(app-08, changed)_
+8. **When** they drop a card on Withdrawn, on Enrolled, or out of a closed stage, **Then** the withdraw reason, the enroll confirmation or the reopen confirmation opens first, as on the record page; the enroll confirmation also holds "Also invite <name> to the SIS", checked, for someone the platform lets invite, and says who invites otherwise (feature 003's sis-15, sis-33). _(app-08, changed)_
 9. **Given** a card, **Then** its "Move to…" menu lists the other stages and is reachable by keyboard and on a phone, not by hover alone. _(app-09, changed)_
 10. **Given** an empty stage, **Then** it reads "Drag an application here to move it to <stage>"; a funnel with no stages reads "This funnel has no stages yet. An admin can add them under Settings → Funnels." _(app-10)_
 11. **Given** Board, **Then** the header count is the platform's count for the funnel and filters, not the cards shown. _(app-11, changed)_
-12. **Given** Table, **Then** it shows 50 rows a page, a Status filter (Open by default, Enrolled, Withdrawn, All statuses) and the columns Application, Prospect, School, Program, Term, Stage, Status, Counselor, Deadline (rose when overdue) and Est. tuition; each row is reachable by keyboard. _(app-12, changed)_
+12. **Given** Table, **Then** it shows 50 rows a page, a Status filter (Open by default, Enrolled, Withdrawn, All statuses) and the columns Application, Prospect, School, Program, Term, Stage, Status, Counselor, Deadline (rose when overdue) and Est. tuition; while it lists Enrolled or All statuses, a first column selects rows and the page and a SIS column follows Status (feature 003's sis-17, sis-25); each row is reachable by keyboard. _(app-12, changed)_
 13. **When** they filter by Counselor ("Any counselor"), Source ("Any source") or Tag ("Any tag"), **Then** the platform filters, and each list is searched on the platform. _(app-13, changed)_
 14. **When** they type in "Search applications…", **Then** the platform searches titles and descriptions, on Board and Table alike. _(app-14, changed)_
 15. **Given** any filter, search, or a Status other than Open, **When** they press Clear, **Then** all reset; an empty filtered table reads "No applications match these filters." _(app-15)_
@@ -378,11 +374,11 @@ mark one enrolled and one withdrawn, reopen one, and delete one.
 28. **Given** the record, **Then** it shows the title (editable in place; an empty title keeps the old one), status, program, tuition, prospect and school links, funnel, and "Decide by <date>" or "Deadline passed · <date>". _(app-28)_
 29. **Given** the stage stepper, **Then** stages show in order: earlier ones ticked, the current one filled, Enrolled and Withdrawn tinted, the probability on open stages, and an "Enrolled" or "Withdrawn" chip when closed. _(app-29)_
 30. **When** they click another open stage while the application is open, **Then** it moves and "Moved to <stage>" confirms. _(app-30)_
-31. **When** they click the Enrolled stage, **Then** "Move to <stage>?" / "“<title>” moves to <stage> and closes as enrolled." asks first. _(app-31)_
+31. **When** they click the Enrolled stage, **Then** "Move to <stage>?" / "“<title>” moves to <stage> and closes as enrolled." asks first, also holding "Also invite <name> to the SIS", checked, for someone the platform lets invite, and saying who invites otherwise (feature 003's sis-15, sis-33). _(app-31, changed)_
 32. **When** they click the Withdrawn stage, **Then** the reason dialog opens for that stage. _(app-32)_
-33. **Given** a closed application, **When** they click an open stage or Reopen, **Then** "Reopen this application?" asks that it reopen and clear its closing date, and "Application reopened" confirms; Reopen is disabled when the funnel has no open stage. _(app-33, changed)_
-34. **When** they press Mark enrolled, **Then** "Mark this application enrolled?" / "…closes as enrolled [at $X estimated net tuition]." asks, and "Application marked enrolled" confirms. _(app-34, was C3, changed)_
-35. **When** they press Mark withdrawn, **Then** a required Reason (up to 255 characters) with six suggestions shows, the button disabled until a reason is given, and "Application marked withdrawn" confirms. _(app-35, changed)_
+33. **Given** a closed application, **When** they click an open stage or Reopen, **Then** "Reopen this application?" asks that it reopen and clear its closing date, saying that a student's invitation or place in the SIS stays (feature 003's sis-16), and "Application reopened" confirms; Reopen is disabled when the funnel has no open stage. _(app-33, changed)_
+34. **When** they press Mark enrolled, **Then** "Mark this application enrolled?" / "…closes as enrolled [at $X estimated net tuition]." asks, also holding "Also invite <name> to the SIS", checked, for someone the platform lets invite, and saying who invites otherwise (feature 003's sis-15, sis-33), and "Application marked enrolled" confirms. _(app-34, was C3, changed)_
+35. **When** they press Mark withdrawn, **Then** a required Reason (up to 255 characters) with six suggestions shows, the button disabled until a reason is given, the dialog saying that a student's invitation or place in the SIS stays (feature 003's sis-16), and "Application marked withdrawn" confirms. _(app-35, changed)_
 36. **When** they delete ("Delete this application?" / "…and its activity will be permanently removed. The prospect stays."), **Then** "Application deleted" shows and Applications opens. _(app-36)_
 37. **Given** Application fields, **Then** they are Program, Entry term, Entry type, Financial aid requested (Yes, No, Not set) and Scholarship offered. _(app-37)_
 38. **Given** Details, **Then** it holds Prospect (a link), School (searched on the platform, with "Open school"), Funnel and Stage (read-only), Counselor, Source (searched on the platform), Decision deadline, Est. net tuition (cleared means none), Currency, Enrolled on or Withdrawn on, Why, Tags, Notes, Created and Updated. _(app-38, changed)_
@@ -924,7 +920,7 @@ Manager who is not an admin, do the same in Funnels and Sources; as a member, be
 21. **When** they delete a source ("…Applications that point at this source lose it…"), **Then** "Source deleted" confirms. _(set-21)_
 22. **Given** a CRM Manager who is not a platform admin, **Then** Settings shows Funnels, Sources and About, and nothing else; a CRM User reads funnels and sources in the pickers but cannot change them. _(set-22, changed)_
 23. **Given** About, **Then** "This platform" shows its name, platform key, API base and "App … · community platform <main>", a paragraph, and "ibl.ai docs" and "Support" links. _(set-23, changed)_
-24. **Given** About, **Then** "Team roles" explains the four CRM roles, links "Manage roles" to Users & roles, and says "Only CRM Managers and platform admins can change funnels, stages and sources." _(set-24, changed)_
+24. **Given** About, **Then** "Team roles" explains the four CRM roles, a Manager inviting enrolled students into the SIS and an Inviter reading and listing prospects and sending nothing in recruit, links "Manage roles" to Users & roles, and says "Only CRM Managers and platform admins can change funnels, stages and sources." _(set-24, changed)_
 25. **Given** any request for records, **Then** it asks for recruit's own records, and before the first write of a visit recruit confirms that the platform keeps them apart. _(set-25)_
 26. **Given** a platform that answers with another app's record or cannot keep apps apart, **Then** every page shows "Recruit can’t open this platform’s CRM" / "This platform’s CRM doesn’t keep apps’ records apart yet…", never an empty list. _(set-26, changed)_
 27. **Given** an expired session, **Then** sign-in starts again; a lost connection reads "Network error — check your connection." _(set-27)_
@@ -955,7 +951,7 @@ the CRM User role; as that member, walk every page and see only member surfaces.
 9. **Given** the community platform, **When** anyone opens Users & roles, **Then** the upgrade dialog opens and Home follows, since the real platform's people are never shown there. _(mem-09)_
 10. **Given** Users & roles, **Then** its breadcrumbs lead only to pages that exist. _(mem-10, changed)_
 11. **Given** an admin in either mode, **When** they open the profile menu, **Then** the Account tab is offered. _(mem-11)_
-12. **Given** a member, **Then** every page they reach works with their CRM role: a Viewer reads, a User edits records and moves applications, a Manager also changes funnels and sources, and an Inviter invites; a refused action shows the permission message where they acted. _(mem-12)_
+12. **Given** a member, **Then** every page they reach works with their CRM role: a Viewer reads, a User edits records and moves applications, a Manager also changes funnels and sources and invites enrolled students into the SIS, and an Inviter reads and lists prospects and sends nothing in recruit; a refused action shows the permission message where they acted. _(mem-12, changed)_
 
 ---
 
@@ -1526,8 +1522,8 @@ start, open an outside link, and run a build locked to a platform.
   parent email, SMS consent and email consent.
 - **FR-032**: A text field MUST save on Enter or on leaving it and cancel on Escape; clearing a
   recruitment field removes it.
-- **FR-033**: Invite to platform MUST need a primary email and no linked user. "Invite as admin"
-  MUST show only to an admin in Admin mode.
+- **FR-033**: Retired by feature 003, with pro-33 to pro-36: a prospect's page invites no one; a
+  CRM Manager or an admin invites an enrolled student into the SIS from the application.
 - **FR-034**: Link to user and Merge duplicates MUST search the platform. A merge moves the
   duplicates' applications, activities and tags to the prospect kept and leaves the duplicates as
   inactive records, and its copy says so.
@@ -1612,8 +1608,8 @@ start, open an outside link, and run a build locked to a platform.
   Everyone else goes Home.
 - **FR-091**: About MUST show the platform's name, key, API base and community platform, links to
   the docs and support, and the four CRM roles: a Viewer reads; a User edits records and moves and
-  closes applications; a Manager also changes funnels, stages and sources and invites; an
-  Inviter invites.
+  closes applications; a Manager also changes funnels, stages and sources and invites enrolled
+  students into the SIS; an Inviter reads and lists prospects and sends nothing in recruit.
 
 **Landing pages and the public side**
 
@@ -1994,10 +1990,9 @@ roadmap item.
   tool already did.
 - An activity on an application also names its prospect, so it shows on both timelines, and an
   activity's application must be its prospect's.
-- Roles are mirrored (Principle IV): "Invite as admin" shows only to an admin in Admin mode (it
-  showed to every member); a CRM Manager reaches Funnels, Sources and About (they were sent
-  Home); a list the platform refuses shows the permission message (an Inviter saw "No prospects
-  yet").
+- Roles are mirrored (Principle IV): a CRM Manager reaches Funnels, Sources and About (they were
+  sent Home); a list the platform refuses shows the permission message (an Inviter saw "No
+  prospects yet").
 - The app looks like the OS (Principle I): the SDK spinner replaces every skeleton; the dashboard
   runs full-bleed on the analytics background with neutral tiles; the getting-started card is
   plain; a card's "Move to…" and an activity's Edit are visible and reachable by keyboard, not by

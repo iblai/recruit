@@ -44,6 +44,12 @@ const re = (s: string) => new RegExp(esc(s));
 const main = (page: Page) => page.locator("#main-content");
 const toast = (page: Page, text: string | RegExp) =>
   page.locator("[data-sonner-toast]").filter({ hasText: text });
+/** The enroll confirmation's SIS box (spec 003), checked for an admin; unchecked so no invitation goes. */
+async function uncheckInvite(dialog: Locator, person: string) {
+  const box = dialog.getByRole("checkbox", { name: `Also invite ${person} to the SIS` });
+  await expect(box).toBeChecked({ timeout: 20_000 });
+  await box.uncheck();
+}
 const heading = (page: Page) => page.getByRole("heading", { level: 1, name: /^Applications/ });
 const column = (page: Page, stage: string) =>
   main(page).getByRole("region", { name: `${stage} stage` });
@@ -384,6 +390,8 @@ test.describe("Journey 5: Applications — the board", () => {
     for (const t of ["Alpha", "Beta", "Gamma"]) tags.push(await crm.tag(name(`Tag ${t}`)));
     const prospect = await crm.call<Person>("POST", "/persons/", {
       name: name("Ada"),
+      // An address, so enrolling offers the SIS invitation (spec 003).
+      primary_email: `e2e-app-${run}-ada@example.com`,
       organization: school.id,
       metadata: { entry_term: "Fall 2027", entry_type: "transfer" },
     });
@@ -603,7 +611,7 @@ test.describe("Journey 5: Applications — the board", () => {
     });
   });
 
-  test("app-08: a drop on Withdrawn asks the reason, on Enrolled confirms, and out of a closed stage confirms the reopen, before anything moves", async ({
+  test("app-08: a drop on Withdrawn asks the reason, on Enrolled confirms and offers the SIS invitation, and out of a closed stage confirms the reopen, before anything moves", async ({
     page,
   }) => {
     const title = name(`Drop ${stamp()}`);
@@ -620,6 +628,7 @@ test.describe("Journey 5: Applications — the board", () => {
     await drag(page, card(page, title), column(page, "Enrolled"));
     const sure = page.getByRole("alertdialog", { name: "Move to Enrolled?" });
     await expect(sure).toContainText(`“${title}” moves to Enrolled and closes as enrolled.`);
+    await uncheckInvite(sure, seeded.prospect.name);
     await sure.getByRole("button", { name: "Move", exact: true }).click();
     await expect(card(column(page, "Enrolled"), title)).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await dealOf(moving.id)).status).toBe("won");
@@ -813,15 +822,20 @@ test.describe("Journey 5: Applications — the table and the filters", () => {
     await expect(main(page).getByRole("table")).toBeVisible({ timeout: 30_000 });
   }
 
-  test("app-12: Table shows 50 rows a page, a Status filter (Open by default, Enrolled, Withdrawn, All statuses) and its columns; each row is reachable by keyboard", async ({
+  test("app-12: Table shows 50 rows a page, a Status filter (Open by default, Enrolled, Withdrawn, All statuses) and its columns, with a first one selecting rows and a SIS one after Status under Enrolled and All statuses; each row is reachable by keyboard", async ({
     page,
   }) => {
     const person = await crm.prospect(name(`Table ${stamp()}`));
     const title = name(`Table row ${stamp()}`);
     const row = await apply({ title, person: person.id, expected_close_date: day(-3) }, "applied");
+    // An enrolled and a withdrawn one, for the selection and SIS columns (feature 003).
+    const enrolled = await apply({ title: `${title} enrolled`, person: person.id }, "applied");
+    await crm.call("POST", `/deals/${enrolled.id}/won/`, {});
+    const withdrawn = await apply({ title: `${title} withdrawn`, person: person.id }, "applied");
+    await crm.call("POST", `/deals/${withdrawn.id}/lost/`, { lost_reason: "E2E withdrawn" });
     const asked = lists(page);
     await openTable(page);
-    await expect(main(page).getByRole("columnheader")).toHaveText([
+    const columns = [
       "Application",
       "Prospect",
       "School",
@@ -832,7 +846,8 @@ test.describe("Journey 5: Applications — the table and the filters", () => {
       "Counselor",
       "Deadline",
       "Est. tuition",
-    ]);
+    ];
+    await expect(main(page).getByRole("columnheader")).toHaveText(columns);
     const tables = asked.filter((u) => !u.pathname.endsWith("/board/"));
     expect(tables.at(-1)?.searchParams.get("page_size")).toBe("50");
     expect(tables.at(-1)?.searchParams.get("status")).toBe("open");
@@ -847,10 +862,40 @@ test.describe("Journey 5: Applications — the table and the filters", () => {
     ]);
     await page.keyboard.press("Escape");
     await searchFor(page, title);
-    const line = main(page).getByRole("row").filter({ hasText: title });
+    const line = main(page)
+      .getByRole("row")
+      .filter({ has: page.getByText(title, { exact: true }) });
     await expect(line).toContainText("Applied");
     await expect(line).toContainText(person.name);
     await expect(line.getByRole("cell").nth(8)).toHaveClass(/rose/);
+    await expect(main(page).getByRole("checkbox")).toHaveCount(0);
+
+    // Enrolled and All statuses put a column selecting rows and the page first, and SIS after Status.
+    const listed = async (label: string, rows: number) => {
+      await status.click();
+      await page.getByRole("option", { name: label, exact: true }).click();
+      await expect(main(page).getByRole("row").filter({ hasText: title })).toHaveCount(rows, {
+        timeout: 30_000,
+      });
+    };
+    await listed("Withdrawn", 1);
+    await expect(main(page).getByRole("columnheader")).toHaveText(columns);
+    await expect(main(page).getByRole("checkbox")).toHaveCount(0);
+    await listed("Enrolled", 1);
+    await expect(main(page).getByRole("columnheader")).toHaveText([
+      "",
+      ...columns.slice(0, 7),
+      "SIS",
+      ...columns.slice(7),
+    ]);
+    await expect(
+      main(page).getByRole("checkbox", { name: "Select this page’s applications" }),
+    ).toBeVisible();
+    await expect(
+      main(page).getByRole("checkbox", { name: `Select ${title} enrolled` }),
+    ).toBeVisible();
+    await listed("All statuses", 3);
+    await expect(main(page).getByRole("checkbox", { name: /^Select / })).toHaveCount(4);
     await line.focus();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`/applications/${row.id}$`), { timeout: 30_000 });
@@ -1267,6 +1312,8 @@ test.describe("Journey 5: Applications — the record", () => {
     school = await crm.school(name(`Record school ${stamp()}`));
     prospect = await crm.call<Person>("POST", "/persons/", {
       name: name(`Record prospect ${stamp()}`),
+      // An address, so enrolling offers the SIS invitation (spec 003).
+      primary_email: `e2e-app-${run}-record@example.com`,
       organization: school.id,
     });
   });
@@ -1366,16 +1413,19 @@ test.describe("Journey 5: Applications — the record", () => {
     expect((await dealOf(made.id)).stage).toBe(stageId("admitted"));
   });
 
-  test("app-31: a click on Enrolled asks “Move to Enrolled?”, the application closing as enrolled", async ({
+  test("app-31: a click on Enrolled asks “Move to Enrolled?” and offers the SIS invitation, the application closing as enrolled", async ({
     page,
   }) => {
     const made = await openRecord(page);
     await step(page, "Enrolled").click();
     const sure = page.getByRole("alertdialog", { name: "Move to Enrolled?" });
     await expect(sure).toContainText(`“${made.title}” moves to Enrolled and closes as enrolled.`);
+    await uncheckInvite(sure, prospect.name);
     await sure.getByRole("button", { name: "Cancel" }).click();
     expect((await dealOf(made.id)).status).toBe("open");
     await step(page, "Enrolled").click();
+    // Checked again on the next open.
+    await uncheckInvite(sure, prospect.name);
     await sure.getByRole("button", { name: "Move", exact: true }).click();
     await expect(toast(page, "Moved to Enrolled")).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await dealOf(made.id)).status).toBe("won");
@@ -1436,7 +1486,7 @@ test.describe("Journey 5: Applications — the record", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
-  test("app-34: Mark enrolled asks “Mark this application enrolled?”, naming the tuition, and says “Application marked enrolled”", async ({
+  test("app-34: Mark enrolled asks “Mark this application enrolled?”, naming the tuition and offering the SIS invitation, and says “Application marked enrolled”", async ({
     page,
   }) => {
     const made = await openRecord(page, { lead_value: "24000", currency: "USD" });
@@ -1445,6 +1495,7 @@ test.describe("Journey 5: Applications — the record", () => {
     await expect(sure).toContainText(
       `“${made.title}” closes as enrolled at $24,000 estimated net tuition.`,
     );
+    await uncheckInvite(sure, prospect.name);
     await sure.getByRole("button", { name: "Mark enrolled" }).click();
     await expect(toast(page, "Application marked enrolled")).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await dealOf(made.id)).status).toBe("won");
@@ -1641,15 +1692,15 @@ test.describe("Journey 5: Applications — the record", () => {
   }) => {
     const who = await crm.call<Person>("POST", "/persons/", {
       name: name(`Enrolling ${stamp()}`),
+      primary_email: `e2e-app-${run}-${stamp()}@example.com`,
       lifecycle_stage: "opportunity",
     });
     const made = await apply({ title: name(`Enrolling ${stamp()}`), person: who.id });
     await page.goto(`${APP_HOST}${home(org)}/applications/${made.id}`);
     await main(page).getByRole("button", { name: "Mark enrolled" }).click({ timeout: 60_000 });
-    await page
-      .getByRole("alertdialog", { name: "Mark this application enrolled?" })
-      .getByRole("button", { name: "Mark enrolled" })
-      .click();
+    const sure = page.getByRole("alertdialog", { name: "Mark this application enrolled?" });
+    await uncheckInvite(sure, who.name);
+    await sure.getByRole("button", { name: "Mark enrolled" }).click();
     await expect(toast(page, "Application marked enrolled")).toBeVisible({ timeout: 20_000 });
     await expect
       .poll(async () => (await crm.call<Person>("GET", `/persons/${who.id}/`)).lifecycle_stage)

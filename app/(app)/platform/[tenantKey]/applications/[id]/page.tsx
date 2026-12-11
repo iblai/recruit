@@ -38,6 +38,8 @@ import { useStageMoves, type RunMove } from "@/components/crm/deals/stage-moves"
 import { StageStepper } from "@/components/crm/deals/stage-stepper";
 import { SchoolSelect } from "@/components/crm/people/school-select";
 import { LoadingScreen } from "@/components/loading-screen";
+import { SisInviteButton } from "@/components/recruit/sis/sis-invite-button";
+import { SisStatusItem } from "@/components/recruit/sis/sis-status";
 import { useSession } from "@/hooks/use-session";
 import {
   errorStatus,
@@ -61,6 +63,8 @@ import {
 import type { Deal, DealInput } from "@/lib/crm/types";
 import { applicationFields } from "@/lib/recruit/admissions";
 import { metaPatch, readMeta, type MetaField } from "@/lib/recruit/fields";
+import { sisBlock } from "@/lib/recruit/sis";
+import { useSisStatus } from "@/lib/recruit/use-sis";
 import { cn } from "@/lib/utils";
 
 const CARD = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
@@ -113,6 +117,22 @@ export default function ApplicationPage() {
   return <Record deal={deal} />;
 }
 
+/** The student's SIS status on the record: on an enrolled application, and on the others once Invited or In the SIS (FR-A06). */
+function useRecordSis(deal: Deal) {
+  const { status, person, isLoading, error } = useSisStatus(deal.person);
+  const shown = deal.status === "won" || (!!status && status.kind !== "not-invited");
+  const block = person && status ? sisBlock(deal, person, status) : null;
+  return {
+    isLoading,
+    item: error || shown ? <SisStatusItem status={status} error={error} /> : null,
+    // Never while it loads or after a failed read (sis-35).
+    invite:
+      person && status && (block === null || block === "no-email" || block === "do-not-contact") ? (
+        <SisInviteButton deal={deal} person={person} block={block} />
+      ) : null,
+  };
+}
+
 function Record({ deal }: { deal: Deal }) {
   const t = useTranslations("applications.record");
   const ta = useTranslations("applications");
@@ -138,6 +158,7 @@ function Record({ deal }: { deal: Deal }) {
     }
   };
   const moves = useStageMoves(run);
+  const sis = useRecordSis(deal);
 
   /** Saves a change; a refusal says why and rejects, so an edited field stays open. */
   const save = async (body: DealInput) => {
@@ -165,12 +186,15 @@ function Record({ deal }: { deal: Deal }) {
   const tuition = dealValue(deal);
   const date = formatDate(deal.expected_close_date);
 
+  // The page waits for the status as it waits for the record.
+  if (sis.isLoading) return <LoadingScreen label={t("loading")} className="min-h-0 flex-1" />;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4 md:p-6">
       <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4">
         <header className={cn(CARD, "p-4 md:p-5")}>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0 flex-1">
+            {/* 16rem before the actions wrap under it: a phone's title isn't squeezed to a letter a line. */}
+            <div className="min-w-0 flex-1 basis-64">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="min-w-0 text-lg font-semibold text-gray-900">
                   <InlineText
@@ -211,9 +235,11 @@ function Record({ deal }: { deal: Deal }) {
                     {overdue ? t("deadlinePassed", { date }) : t("decideBy", { date })}
                   </span>
                 ) : null}
+                {sis.item}
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {sis.invite}
               {closed ? (
                 <Tooltip>
                   <TooltipTrigger

@@ -1,8 +1,9 @@
 /**
  * Recruit's sample on the community platform: the demo workspace (`lib/recruit/demo-data.ts`,
  * what `pnpm seed:demo` writes) as the platform returns it — ids, timestamps, names and
- * `app: "recruit"` on every record — with the visitor and three counselors as owners.
- * Deterministic; dates sit relative to `now`.
+ * `app: "recruit"` on every record — with the visitor and three counselors as owners, and
+ * enrolled students in each SIS status, which only the sample has. Deterministic; dates sit
+ * relative to `now`.
  */
 import { CRM_APP } from "@/lib/crm/app";
 import type {
@@ -21,7 +22,12 @@ import type {
   WebFormSubmission,
 } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
-import { ADMISSIONS_FUNNEL, ADMISSIONS_SOURCES, ADMISSIONS_STAGES } from "@/lib/recruit/admissions";
+import {
+  ADMISSIONS_FUNNEL,
+  ADMISSIONS_SOURCES,
+  ADMISSIONS_STAGES,
+  applicationTitle,
+} from "@/lib/recruit/admissions";
 import {
   DEMO_PROSPECTS,
   DEMO_SCHOOLS,
@@ -81,6 +87,63 @@ const COUNSELORS: CrmMember[] = [
     name: "Mira Kapoor",
     email: "mira.kapoor@example.edu",
     is_admin: false,
+  },
+];
+
+/**
+ * Enrolled students in each SIS status (spec 003, R15), after the seed's: a seed links no account
+ * and sends no invitation, so only the sample has them. `owner` indexes the sample's owners, one
+ * each among the active, so the visitor still owns a quarter of the active prospects.
+ */
+const SIS_STUDENTS: readonly {
+  name: string;
+  email: string;
+  program: string;
+  school: number;
+  owner: number;
+  /** Linked to an account: joining retires the prospect. */
+  joined?: boolean;
+  /** The invitation on the application: to `email` unless another is named; undated when it was waiting. */
+  invited?: { email?: string; waiting?: boolean };
+}[] = [
+  {
+    name: "Grace Mbeki",
+    email: "grace.mbeki@example.edu",
+    program: "B.S. Chemistry",
+    school: 2,
+    owner: 0,
+  },
+  {
+    name: "Tomás Herrera",
+    email: "tomas.herrera@example.edu",
+    program: "B.A. History",
+    school: 2,
+    owner: 2,
+    invited: {},
+  },
+  {
+    name: "Leila Karimi",
+    email: "leila.karimi@example.edu",
+    program: "B.S. Mathematics",
+    school: 1,
+    owner: 3,
+    invited: { waiting: true },
+  },
+  {
+    name: "Owen Fitzgerald",
+    email: "owen.fitzgerald@example.edu",
+    program: "B.A. English",
+    school: 1,
+    owner: 1,
+    invited: { email: "owen.fitz@example.com" },
+  },
+  {
+    name: "Zara Ahmed",
+    email: "zara.ahmed@example.edu",
+    program: "B.S. Physics",
+    school: 2,
+    owner: 1,
+    joined: true,
   },
 ];
 
@@ -261,6 +324,86 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
       updated_at: updated,
     };
   });
+
+  // `SIS_KEY` (lib/recruit/sis.ts), spelled out: that file imports the CRM api, which imports this.
+  const sisRecord = (email: string, sent?: { at: string; by: CrmMember }) => ({
+    sis_invitation: {
+      email,
+      sent_at: sent?.at ?? null,
+      sent_by: sent?.by.id ?? null,
+      sent_by_name: sent?.by.name ?? null,
+    },
+  });
+  for (const [k, st] of SIS_STUDENTS.entries()) {
+    const i = DEMO_PROSPECTS.length + k;
+    const school = schools[st.school];
+    const owned = members[st.owner];
+    const invited =
+      st.invited &&
+      sisRecord(
+        st.invited.email ?? st.email,
+        st.invited.waiting ? undefined : { at: at(-30 + k, 14), by: owned },
+      );
+    const person: Scoped<Person> = {
+      id: uuid(1, i + 1),
+      platform: PLATFORM,
+      name: st.name,
+      primary_email: st.email,
+      emails: [st.email],
+      contact_numbers: [`+1 512 555 01${pad(i, 2)}`],
+      job_title: st.program,
+      organization: school.id,
+      organization_name: school.name,
+      owner: owned.id,
+      // Joining links the account and retires the prospect.
+      platform_user: st.joined ? 9201 : null,
+      lifecycle_stage: lifecycleFor("enrolled"),
+      active: !st.joined,
+      tags: [],
+      metadata: {
+        graduation_year: "2027",
+        entry_term: DEMO_TERM,
+        entry_type: "first_year",
+        residency: "in_state",
+        gpa: Number((3.2 + (i % 8) / 10).toFixed(1)),
+      },
+      app,
+      created_at: at(-100 + 7 * k, 11),
+      updated_at: at(-25 + k, 15),
+    };
+    prospects.push(person);
+    applications.push({
+      id: 301 + i,
+      platform: PLATFORM,
+      title: applicationTitle(st.name, st.program, DEMO_TERM),
+      lead_value: (18000 + (i % 5) * 2500).toFixed(2),
+      currency: "USD",
+      status: "won",
+      is_stale: false,
+      expected_close_date: day(-40 + k),
+      // Over a month back, so this month’s figures stay the seed’s.
+      closed_at: at(-40 + k, 16),
+      person: person.id,
+      person_name: person.name,
+      organization: school.id,
+      organization_name: school.name,
+      pipeline: pipeline.id,
+      stage: stageOf("enrolled").id,
+      source: sources[(i + 1) % sources.length].id,
+      owner: owned.id,
+      tags: [],
+      metadata: {
+        program: st.program,
+        term: DEMO_TERM,
+        entry_type: "first_year",
+        financial_aid: i % 2 === 0,
+        ...invited,
+      },
+      app,
+      created_at: person.created_at,
+      updated_at: at(-24 + k, 13),
+    });
+  }
 
   const activity = (
     id: number,

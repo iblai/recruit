@@ -39,16 +39,22 @@ test and is never `"pending"`.
 
 ## The check (`pnpm e2e:coverage`, the rebuilt CRM's checker)
 
-Runs in `pnpm test` and before a push. It fails when:
+It reads the checkpoints of every `specs/<feature>/spec.md`, and the route inventory of this
+feature's. It runs in `pnpm test` and before a push, and fails when:
 
-- an id in spec.md is not registered, or a registered id is not in spec.md
+- a registered id is in no spec, or an id is cited twice, in one spec or across two
 - a registered id has no test with that title, or a test's id is not registered
-- an id appears twice
-- a journey's routes are not in the spec's route inventory, or an inventory route has no journey
+- a journey's routes are not in the route inventory
+- with `--no-regress`, the count of checkpoints falls against the pull request's base
+
+`--complete`, the release's run, also fails when:
+
+- an id of a spec with at least one registered id is not registered; a spec with none is a feature
+  not started, named in the output
+- an inventory route has no journey
 - the density falls below six checkpoints per 1,000 lines of app code
 - the line reach (the share of the app's lines in files the journeys' pages import) falls below
   95 % (constitution VI)
-- with `--no-regress`, the count of checkpoints falls against the pull request's base
 
 ## In every journey
 

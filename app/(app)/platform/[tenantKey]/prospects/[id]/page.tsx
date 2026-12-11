@@ -3,16 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft,
-  CircleAlert,
-  Link2,
-  Merge,
-  MoreHorizontal,
-  Trash2,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, CircleAlert, Link2, Merge, MoreHorizontal, Trash2, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,7 +26,6 @@ import { TagPicker } from "@/components/crm/tag-picker";
 import { DealsMiniTable } from "@/components/crm/people/deals-mini-table";
 import { PersonAvatar } from "@/components/crm/people/person-avatar";
 import { PersonDeleteDialog } from "@/components/crm/people/person-delete-dialog";
-import { PersonInviteDialog } from "@/components/crm/people/person-invite-dialog";
 import { PersonLinkUserDialog } from "@/components/crm/people/person-link-user-dialog";
 import { PersonMergeDialog } from "@/components/crm/people/person-merge-dialog";
 import { SchoolSelect } from "@/components/crm/people/school-select";
@@ -52,6 +42,7 @@ import { formatDateTime, formatRelative } from "@/lib/crm/format";
 import type { LifecycleStage, Person, PersonInput } from "@/lib/crm/types";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
 import { FoundCard } from "@/components/recruit/found-card";
+import { SisStatusChip } from "@/components/recruit/sis/sis-status";
 import { copyIdOf, syncCrmCopy } from "@/lib/recruit/crm-app";
 import {
   EMAIL_CONSENT,
@@ -61,6 +52,7 @@ import {
   readMeta,
   type MetaField,
 } from "@/lib/recruit/fields";
+import { useSisStatus, type SisStatusRead } from "@/lib/recruit/use-sis";
 import { LIFECYCLE_OPTIONS } from "@/lib/recruit/vocabulary";
 
 const CARD = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
@@ -84,6 +76,10 @@ export default function ProspectPage() {
   const id = decodeURIComponent(params?.id ?? "");
   const { href } = useSession();
   const { data: person, error, refetch } = useGetPersonQuery(id, { skip: !id });
+  const sis = useSisStatus(id || undefined, { enrolled: true });
+  // The Spinner waits for the SIS status once, so a later read doesn't blank the page.
+  const [settled, setSettled] = useState<string>();
+  if (settled !== id && person?.id === id && !sis.isLoading) setSettled(id);
 
   useBreadcrumbs([
     { label: tn("prospects"), href: href("/prospects") },
@@ -115,8 +111,9 @@ export default function ProspectPage() {
       </div>
     );
   }
-  if (!person) return <LoadingScreen label={t("loading")} className="min-h-0 flex-1" />;
-  return <Record person={person} />;
+  if (!person || settled !== id)
+    return <LoadingScreen label={t("loading")} className="min-h-0 flex-1" />;
+  return <Record person={person} sis={sis} />;
 }
 
 /** A quiet chip whose tip says what it means. */
@@ -131,7 +128,7 @@ function Chip({ hint, children }: { hint: string; children: ReactNode }) {
   );
 }
 
-function Record({ person }: { person: Person }) {
+function Record({ person, sis }: { person: Person; sis: SisStatusRead }) {
   const t = useTranslations("prospects.record");
   const tp = useTranslations("prospects");
   const tf = useTranslations("fields");
@@ -140,7 +137,7 @@ function Record({ person }: { person: Person }) {
   const { href, userId } = useSession();
   const [update] = useUpdatePersonMutation();
   const [patchMetadata] = usePatchMetadataMutation();
-  const [dialog, setDialog] = useState<"invite" | "link" | "merge" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"link" | "merge" | "delete" | null>(null);
   const [taken, setTaken] = useState(false);
   const [now] = useState(() => new Date());
   const toggle = (name: NonNullable<typeof dialog>) => (open: boolean) =>
@@ -189,11 +186,6 @@ function Record({ person }: { person: Person }) {
     }
   };
 
-  const inviteBlocked = person.platform_user
-    ? t("alreadyLinked")
-    : person.primary_email
-      ? null
-      : t("needsEmail");
   const conversations = (
     Array.isArray(person.metadata?.conversations) ? person.metadata.conversations : []
   ).filter((c): c is string => typeof c === "string");
@@ -230,31 +222,15 @@ function Record({ person }: { person: Person }) {
                     <Link2 aria-hidden /> {t("linked", { id: String(person.platform_user) })}
                   </Chip>
                 ) : null}
-                {person.active ? null : <Chip hint={t("inactiveHint")}>{t("inactive")}</Chip>}
+                {/* Joining retires a prospect: In the SIS reads in place of Inactive (sis-27). */}
+                {person.active || person.platform_user != null ? null : (
+                  <Chip hint={t("inactiveHint")}>{t("inactive")}</Chip>
+                )}
+                <SisStatusChip read={sis} />
               </div>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!!inviteBlocked}
-                    focusableWhenDisabled
-                    onClick={() => setDialog("invite")}
-                    aria-label={
-                      inviteBlocked ? t("inviteBlocked", { reason: inviteBlocked }) : undefined
-                    }
-                    className="aria-disabled:opacity-50"
-                  />
-                }
-              >
-                <UserPlus data-icon="inline-start" aria-hidden /> {t("invite")}
-              </TooltipTrigger>
-              <TooltipContent side="bottom">{inviteBlocked ?? t("inviteHint")}</TooltipContent>
-            </Tooltip>
             <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger
@@ -471,11 +447,6 @@ function Record({ person }: { person: Person }) {
         </div>
       </div>
 
-      <PersonInviteDialog
-        open={dialog === "invite"}
-        onOpenChange={toggle("invite")}
-        person={person}
-      />
       <PersonLinkUserDialog
         open={dialog === "link"}
         onOpenChange={toggle("link")}

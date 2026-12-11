@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
  * pnpm e2e:coverage — the journey registry check (specs/001-bootstrap-recruit/contracts/journey-registry.md),
- * ported from the rebuilt CRM's. Always, so `pnpm test` runs it while the app is built:
- *   1. every scenario of spec.md cites a checkpoint id, and no id twice;
- *   2. every registered id is a checkpoint of spec.md, registered once, under its own prefix;
+ * ported from the rebuilt CRM's. Every specs/<feature>/spec.md gives checkpoints; feature 001's
+ * gives the route inventory. Always, so `pnpm test` runs it while the app is built:
+ *   1. every scenario of a spec cites a checkpoint id, and no id twice, in one spec or across two;
+ *   2. every registered id is a checkpoint of a spec, registered once, under its own prefix;
  *   3. each heads exactly one test in its journey's file, never test.skip or test.only; every
  *      test's id and every journey file is registered; an id is "pending" exactly when its test
  *      is test.fixme; an id with a `proof` heads no test and is named in that file instead;
- *   4. each journey's routes are routes of spec.md's route inventory.
+ *   4. each journey's routes are routes of the route inventory.
  * --complete (the release, T168) also holds:
- *   5. every checkpoint of spec.md is registered, and every inventory route is in a journey;
+ *   5. every checkpoint of each spec with one registered is registered (a spec with none is a
+ *      feature not started: it is named, not failed), and every inventory route is in a journey;
  *   6. at least 6 checkpoints per 1,000 app lines (base's floor, rei 2026-10-28);
  *   7. the visited pages, their layouts and proxy.ts import 95 % of app lines or more.
  * --no-regress: fewer checkpoints than at the merge base with BASE_BRANCH fails.
@@ -23,7 +25,9 @@ import { fileURLToPath } from "node:url";
 
 export const MIN_REACH = 95;
 export const MIN_PER_KLOC = 6;
-const SPEC = "specs/001-bootstrap-recruit/spec.md";
+const SPECS = "specs";
+// Later features add checkpoints to feature 001's pages, not routes of their own.
+const ROUTES_SPEC = "specs/001-bootstrap-recruit/spec.md";
 const REGISTRY = "e2e/coverage.json";
 const APP_DIRS = ["app", "components", "hooks", "lib", "providers", "store", "i18n"];
 // Loaded on every request, so every visit reaches them.
@@ -121,43 +125,61 @@ const checkpointCount = (registry) =>
     0,
   );
 
+/** Every specs/<feature>/spec.md, in order, read as `readSpec` reads one. */
+function readSpecs(root) {
+  return readdirSync(join(root, SPECS), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && existsSync(join(root, SPECS, e.name, "spec.md")))
+    .map((e) => `${SPECS}/${e.name}/spec.md`)
+    .sort()
+    .map((file) => ({ file, ...readSpec(readFileSync(join(root, file), "utf8")) }));
+}
+
 /** Checks 1–4, and 5–7 with `complete`, as data. */
 export function check(root, { complete = false } = {}) {
   const at = (f) => join(root, f);
   const rel = (f) => relative(root, f).split("\\").join("/");
   const errors = [];
-  const spec = readSpec(readFileSync(at(SPEC), "utf8"));
+  const specs = readSpecs(root);
   // Nothing parsed would pass every check below: a changed format must fail, not pass.
-  if (!spec.ids.length || !spec.routes.length)
+  for (const s of specs)
+    if (!s.ids.length && !s.untagged.length)
+      throw new Error(`${s.file}: no scenarios found; has its format changed?`);
+  const routeSpec = specs.find((s) => s.file === ROUTES_SPEC);
+  if (!routeSpec?.ids.length || !routeSpec.routes.length)
     throw new Error(
-      `${SPEC}: no checkpoint ids or no route inventory found; has its format changed?`,
+      `${ROUTES_SPEC}: no checkpoint ids or no route inventory found; has its format changed?`,
     );
   const raw = readFileSync(at(REGISTRY), "utf8");
   const journeys = Object.entries(JSON.parse(raw).journeys ?? {});
 
-  // 1. The spec's ids.
-  for (const line of spec.untagged)
-    errors.push(`${SPEC}:${line}: the scenario cites no checkpoint id`);
-  const specIds = new Set(spec.ids);
-  for (const id of specIds)
-    if (spec.ids.indexOf(id) !== spec.ids.lastIndexOf(id)) errors.push(`${SPEC} cites ${id} twice`);
+  // 1. The specs' ids, each in one spec once.
+  const specOf = new Map();
+  for (const s of specs) {
+    for (const line of s.untagged)
+      errors.push(`${s.file}:${line}: the scenario cites no checkpoint id`);
+    for (const id of new Set(s.ids)) {
+      if (s.ids.indexOf(id) !== s.ids.lastIndexOf(id)) errors.push(`${s.file} cites ${id} twice`);
+      if (specOf.has(id)) errors.push(`${id} is a checkpoint of ${specOf.get(id)} and ${s.file}`);
+      else specOf.set(id, s.file);
+    }
+  }
 
   // 2. Registered ids. The raw text, since JSON.parse keeps one of two equal keys.
   const keys = [...raw.matchAll(/"([a-z0-9]+-\d{2})"\s*:/g)].map((m) => m[1]);
   for (const id of new Set(keys))
     if (keys.indexOf(id) !== keys.lastIndexOf(id)) errors.push(`${id} is registered twice`);
-  const inventory = new Set(spec.routes);
+  const inventory = new Set(routeSpec.routes);
   const files = new Set();
   for (const [prefix, j] of journeys) {
     const checkpoints = j.checkpoints ?? {};
     for (const id of Object.keys(checkpoints)) {
-      if (!specIds.has(id)) errors.push(`journey ${prefix}: ${id} is not a checkpoint of spec.md`);
+      if (!specOf.has(id)) errors.push(`journey ${prefix}: ${id} is not a checkpoint of any spec`);
       if (!id.startsWith(`${prefix}-`)) errors.push(`journey ${prefix}: ${id} has another prefix`);
     }
     // 4. Routes.
     for (const route of j.routes ?? [])
       if (!inventory.has(route))
-        errors.push(`journey ${prefix}: route ${route} is not in spec.md's route inventory`);
+        errors.push(`journey ${prefix}: route ${route} is not in ${ROUTES_SPEC}'s route inventory`);
 
     // 3. Tests.
     files.add(j.file);
@@ -198,11 +220,18 @@ export function check(root, { complete = false } = {}) {
     if (f.endsWith(".spec.ts") && !files.has(f))
       errors.push(`${f} is not registered in ${REGISTRY}`);
 
-  // 5. Everything registered.
+  // 5. Everything registered, of each feature started.
   const listed = new Set(journeys.flatMap(([, j]) => j.routes ?? []));
   const registered = new Set(journeys.flatMap(([, j]) => Object.keys(j.checkpoints ?? {})));
+  const perSpec = specs.map((s) => {
+    const ids = [...new Set(s.ids)];
+    return { file: s.file, ids, registered: ids.filter((id) => registered.has(id)).length };
+  });
   if (complete) {
-    for (const id of specIds) if (!registered.has(id)) errors.push(`${id} is not registered`);
+    for (const s of perSpec)
+      if (s.registered)
+        for (const id of s.ids)
+          if (!registered.has(id)) errors.push(`${id} is not registered (${s.file})`);
     for (const route of inventory)
       if (!listed.has(route)) errors.push(`route ${route} is in no journey's routes`);
   }
@@ -251,7 +280,12 @@ export function check(root, { complete = false } = {}) {
     errors,
     journeys: journeys.length,
     checkpoints: registered.size,
-    specCheckpoints: specIds.size,
+    specCheckpoints: specOf.size,
+    specs: perSpec.map(({ file, ids, registered: n }) => ({
+      file,
+      checkpoints: ids.length,
+      registered: n,
+    })),
     routes: [...inventory].filter((r) => listed.has(r)).length,
     specRoutes: inventory.size,
     perKloc,
@@ -307,6 +341,14 @@ function main() {
   console.log(
     `journey registry · ${r.journeys} journeys · ${r.checkpoints} of ${r.specCheckpoints} checkpoints registered · ${r.routes} of ${r.specRoutes} routes in a journey · ${r.perKloc.toFixed(1)} per 1,000 app lines (floor ${MIN_PER_KLOC}) · ${r.percent.toFixed(1)} % of app lines reached (floor ${MIN_REACH} %)`,
   );
+  for (const s of r.specs) {
+    const note = s.registered
+      ? ""
+      : complete
+        ? " · not started, so not required"
+        : " · not started";
+    console.log(`  ${s.file}: ${s.registered} of ${s.checkpoints} registered${note}`);
+  }
   if (complete) for (const f of r.unreached) console.log(`  unreached: ${f}`);
   for (const e of errors) console.error(`✗ ${e}`);
   if (errors.length) {

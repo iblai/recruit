@@ -1,9 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useDispatch } from "react-redux";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ClipboardList, Kanban, Plus, Search, Table2 } from "lucide-react";
+import { ClipboardList, Kanban, Plus, Search, Table2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import type { ThunkDispatch, UnknownAction } from "@reduxjs/toolkit";
+import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -20,8 +24,10 @@ import { DealDialog } from "@/components/crm/deals/deal-dialog";
 import { DealsTable } from "@/components/crm/deals/deals-table";
 import { FunnelSelect, SourceSelect, TagSelect, type Picked } from "@/components/crm/deals/pickers";
 import { SetUpAdmissions, type SetupState } from "@/components/recruit/setup-admissions";
+import { SisBulkDialog } from "@/components/recruit/sis/sis-bulk-dialog";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useDebounced } from "@/hooks/use-debounced";
+import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { useDealBoardQuery, useListDealsQuery, useListPipelinesQuery } from "@/lib/crm/api";
 import {
@@ -32,12 +38,21 @@ import {
   type ApplicationFilters,
 } from "@/lib/crm/deals";
 import { apiErrorMessage } from "@/lib/crm/errors";
-import type { DealStatus } from "@/lib/crm/types";
+import type { Deal, DealStatus } from "@/lib/crm/types";
+import type { BulkRow } from "@/lib/recruit/sis";
+import { everyDeal, useBulkSisInvite } from "@/lib/recruit/use-sis";
 
 type View = "board" | "table";
 /** Board or Table, as last picked in this browser (data-model.md "On the device"). */
 const VIEW_KEY = "recruit.applications.view";
 const STATUSES = ["open", "won", "lost"] as const;
+const NONE: ReadonlyMap<number, BulkRow> = new Map();
+const rowOf = ({ id, person, person_name, status }: Deal): BulkRow => ({
+  id,
+  person,
+  person_name,
+  status,
+});
 
 export default function ApplicationsPage() {
   return (
@@ -53,7 +68,12 @@ function Applications() {
   const ta = useTranslations("admissions");
   const tc = useTranslations("common");
   const tn = useTranslations("nav");
+  const ts = useTranslations("sis");
   const router = useRouter();
+  const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>();
+  const sample = useSampleMode();
+  const bulk = useBulkSisInvite();
+  const [bulkOpen, setBulkOpen] = useState(false);
   const searchParams = useSearchParams();
   const { href } = useSession();
   const { adminMode } = useAdminMode();
@@ -115,6 +135,43 @@ function Applications() {
   const key = JSON.stringify([funnel?.id, status, filters]);
   const [paging, setPaging] = useState({ key, page: 1 });
   const page = paging.key === key ? paging.page : 1;
+
+  // The applications selected for the SIS, kept across pages and cleared by a new query (sis-17).
+  const selecting = view === "table" && (status === "won" || status === "");
+  const [selection, setSelection] = useState({ key, rows: NONE });
+  if (selection.key !== key) setSelection({ key, rows: NONE });
+  const chosen = selecting && selection.key === key ? selection.rows : NONE;
+  const chosenIds = useMemo(() => new Set(chosen.keys()), [chosen]);
+  const students = new Set([...chosen.values()].map((r) => r.person)).size;
+  const [selectingAll, setSelectingAll] = useState(false);
+  const select = (deals: Deal[], on: boolean) =>
+    setSelection((was) => {
+      const rows = new Map(was.key === key ? was.rows : NONE);
+      for (const deal of deals) {
+        if (on) rows.set(deal.id, rowOf(deal));
+        else rows.delete(deal.id);
+      }
+      return { key, rows };
+    });
+  const selectAll = async () => {
+    const at = key;
+    setSelectingAll(true);
+    try {
+      // The table's own query, every page (R10).
+      const deals = await everyDeal(dispatch, tableParams(funnel?.id, status, filters, 1));
+      setSelection({ key: at, rows: new Map(deals.map((d) => [d.id, rowOf(d)])) });
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setSelectingAll(false);
+    }
+  };
+  const inviteSelected = () => {
+    // The sample sends nothing: the press opens the upgrade (sis-24).
+    if (sample) return void dispatch(setOpenPricingModal(true));
+    setBulkOpen(true);
+    void bulk.read([...chosen.values()]);
+  };
 
   const ready = !funnelsError && !funnelsLoading && !noFunnel && setup === "done";
   const board = useDealBoardQuery(boardParams(funnel?.id ?? 0, filters), {
@@ -199,8 +256,26 @@ function Applications() {
       padded(empty)
     ) : table.data.results.length ? (
       <>
+        {selecting &&
+        table.data.count > chosen.size &&
+        table.data.results.every((d) => chosen.has(d.id)) ? (
+          <div className="border-b border-gray-100 bg-white px-4 py-1 md:px-6">
+            <Button
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground -ml-2"
+              disabled={selectingAll}
+              onClick={() => void selectAll()}
+            >
+              {ts("bulk.selectAll", { count: table.data.count })}
+            </Button>
+          </div>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-auto bg-white">
-          <DealsTable deals={table.data.results} />
+          <DealsTable
+            deals={table.data.results}
+            {...(selecting ? { selected: chosenIds, onSelect: select, showSis: true } : {})}
+          />
         </div>
         <PaginationBar
           data={table.data}
@@ -332,6 +407,12 @@ function Applications() {
                 {t("clear")}
               </Button>
             ) : null}
+            {chosen.size ? (
+              <Button variant="outline" size="sm" className="ml-auto" onClick={inviteSelected}>
+                <UserPlus data-icon="inline-start" aria-hidden />{" "}
+                {ts("bulk.button", { count: students })}
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -352,6 +433,7 @@ function Applications() {
         organization={creating?.organization}
         funnel={funnel}
       />
+      <SisBulkDialog open={bulkOpen} onOpenChange={setBulkOpen} bulk={bulk} />
     </>
   );
 }

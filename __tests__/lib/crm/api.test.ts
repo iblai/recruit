@@ -294,7 +294,8 @@ describe("on the community platform (FR-220)", () => {
     visit("/platform/main/prospects", { userData });
     const { store, seen } = newStore();
     const page = (await run(store, "listPersons", { page_size: 5 })) as { count: number };
-    expect(page.count).toBe(12);
+    // The seed's twelve and spec 003's five enrolled students.
+    expect(page.count).toBe(17);
     expect(await run(store, "getOverview")).toMatchObject({ app: "recruit" });
     await expect(run(store, "getPerson", "nope")).rejects.toEqual({ status: 404, detail: "" });
     expect(seen).not.toContainEqual(setOpenPricingModal(true));

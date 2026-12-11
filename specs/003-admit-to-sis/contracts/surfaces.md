@@ -2,8 +2,8 @@
 
 Every string is a key in `messages/en.json`, under `sis` unless said otherwise, written with `’`
 and `…`. "SIS", "Invite to the SIS" and "In the SIS" are new words, and every line below is
-proposed copy for the maintainer to confirm (FR-X01). Each surface follows its page's own
-language: muted text, outline buttons, no accent (constitution I).
+copy the maintainer confirmed on 2026-12-11 (FR-X01, tasks.md T002). Each surface follows its
+page's own language: muted text, outline buttons, no accent (constitution I).
 
 ## Application record (`app/(app)/platform/[tenantKey]/applications/[id]/page.tsx`)
 
@@ -87,6 +87,8 @@ gets neither.
 | `cell.invitedNoDate` | Invited | a row with a record without a date |
 | `bulk.selectAll` | Select all {count} that match | a quiet text button above the table, once the page's rows are all selected |
 | `bulk.button` | Invite to the SIS ({count, plural, one {# student} other {# students}}) | an outline small button closing the toolbar, while anything is selected |
+| `applications.table.selectPage` | Select this page’s applications | the selection column's header checkbox, its accessible name (added 2026-12-11) |
+| `applications.table.selectRow` | Select {title} | each row's checkbox, its accessible name (added 2026-12-11) |
 
 Changing the funnel, status, filters or search clears the selection. Turning the page keeps it.
 
@@ -105,6 +107,9 @@ Changing the funnel, status, filters or search clears the selection. Turning the
 | `bulk.notInvited` | Not invited | the summary: a list heading, then one row per student, with their reason |
 | `bulk.unrecorded` | Invited, but not recorded: {reason} | the summary, for that student |
 | `bulk.stopped` | Stopped: {reason} | the summary after a 403 or Stop |
+| `bulk.reason.waiting` / `.notSent` | already waiting / not sent | the summary (added 2026-12-11) |
+| `bulk.reasonLine` | {count} {reason} | confirming, one line per reason under `bulk.skipped` (added 2026-12-11) |
+| `bulk.left` | {count, plural, one {# student} other {# students}} not sent | the summary after Stop: `bulk.stopped`'s reason (added 2026-12-11) |
 
 ## Prospect page (`app/(app)/platform/[tenantKey]/prospects/[id]/page.tsx`)
 

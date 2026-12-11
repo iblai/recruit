@@ -16,8 +16,9 @@ here is read from the platform or derived in the browser (`lib/recruit/sis.ts`, 
 - **Where**: on the application acted on (US1), or on each selected application of the student
   (US2) (research R3).
 - **Write**: `PATCH /api/crm/deals/{id}/metadata/` with `{ sis_invitation: { …all four… } }`,
-  never part of the object, because the merge would keep a stale field. Recruit never deletes a
-  record. A newer invitation for another email replaces it (sis-29).
+  never part of the object, because the merge would keep a stale field. A `null` deletes its
+  field, so a 409's record is stored as `{ email }` and reads with the other three `null`.
+  Recruit never deletes a record. A newer invitation for another email replaces it (sis-29).
 - **Read** (`readSisRecord`): an object whose `email` is a non-empty string. Anything else reads
   as no record and isn't shown. A `sent_at` that doesn't parse shows without a date.
 - **Sample**: `lib/recruit/sample/data.ts` holds one, dated, on an enrolled application (sis-30).
@@ -100,7 +101,8 @@ next invitation meets the 409 and records it (sis-22, sis-34).
 
 - `true` for an admin;
 - else the RBAC map's `/platforms/<key>/` `can_crm_invite === true`;
-- `undefined` until the SDK has reported the map.
+- `undefined` while the map has no entry for the platform: the store starts it as `{}`, and a
+  failed read leaves it so (`usePermissionsLoaded()` tells which).
 
 It decides the enroll confirmation's box only (research R6).
 

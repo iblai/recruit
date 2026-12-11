@@ -90,8 +90,9 @@ Expected:
 
 - The console is clean, and nothing scrolls sideways at 390 px.
 - Measured with `getBoundingClientRect`:
-  - Invite to the SIS's right edge sits on the actions cluster's, and the status item's top on the
-    muted line's.
+  - Invite to the SIS shares the actions cluster's row (its top and bottom), the cluster ending on
+    the card's content edge, and the status item's top sits on the muted line's. At 390 px the
+    cluster wraps under the title and starts on its left edge.
   - The header's selection checkbox and every row's start on one vertical line.
   - The toolbar's Invite to the SIS ends on the table's right edge, where the toolbar's right
     cluster ends without it.

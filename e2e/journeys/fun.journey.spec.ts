@@ -587,9 +587,10 @@ test.describe("Journey 9: Funnel — failures, the sample and the phone", () => 
       if (r.url().includes("/api/crm/")) sent.push(r.url());
     });
     await visit(visitor, `${APP_HOST}${home(MAIN)}/dashboard`);
-    // The sample: twelve prospects, ten of their applications open (lib/recruit/sample/data.ts).
+    // The sample: the seed's twelve prospects, ten of their applications open, and spec 003's five
+    // enrolled students (lib/recruit/sample/data.ts).
     await expect(figure(visitor, "Open applications")).toHaveText("10", { timeout: 60_000 });
-    await expect(line(visitor, "Inquiries this month")).toHaveText("12 prospects on record");
+    await expect(line(visitor, "Inquiries this month")).toHaveText("17 prospects on record");
     await expect(panel(visitor, "Applications by stage")).toContainText("Admissions Fall 2027");
     await expect(panel(visitor, "New prospects").getByRole("listitem")).toHaveCount(5);
     expect(sent).toEqual([]);

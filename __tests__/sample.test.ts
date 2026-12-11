@@ -87,7 +87,9 @@ describe("recruit's sample", () => {
 
   it("gives the visitor a quarter and three counselors the rest (FR-221)", () => {
     const owners = s.prospects.map((p) => p.owner);
-    expect(owners.filter((o) => o === visitor.id)).toHaveLength(DEMO_PROSPECTS.length / 4);
+    // Of the active ones, which Prospects lists: a student who joined the SIS is retired (spec 003).
+    const active = s.prospects.filter((p) => p.active).map((p) => p.owner);
+    expect(active.filter((o) => o === visitor.id)).toHaveLength(active.length / 4);
     expect(new Set(owners)).toEqual(new Set([42, 9102, 9103, 9104]));
     expect(s.members.map((m) => m.name)).toEqual([
       "Jane Doe",
@@ -98,8 +100,9 @@ describe("recruit's sample", () => {
   });
 
   it("is the seed's workspace: one application per prospect, a stage each, enrolled won and withdrawn lost", () => {
-    expect(s.prospects).toHaveLength(DEMO_PROSPECTS.length);
-    expect(s.applications).toHaveLength(DEMO_PROSPECTS.length);
+    // The seed's, then spec 003's five enrolled students, one in each SIS status.
+    expect(s.prospects).toHaveLength(DEMO_PROSPECTS.length + 5);
+    expect(s.applications.map((d) => d.person)).toEqual(s.prospects.map((p) => p.id));
     expect(s.pipeline.stages.map((st) => st.code)).toEqual(ADMISSIONS_STAGES.map((st) => st.code));
     expect(s.pipeline.name).toBe(`Admissions ${DEMO_TERM}`);
     expect(s.applications.find((d) => d.person_name === "Noah Williams")).toMatchObject({
@@ -118,15 +121,16 @@ describe("recruit's sample", () => {
 
 describe("sampleResponse", () => {
   it("pages, orders, searches and filters prospects", () => {
-    expect(page("/persons/")).toMatchObject({ count: 12, next_page: null });
+    // The seed's twelve and spec 003's five.
+    expect(page("/persons/")).toMatchObject({ count: 17, next_page: null });
     expect(page("/persons/", { page_size: 5 })).toMatchObject({
-      count: 12,
+      count: 17,
       next_page: 2,
       previous_page: null,
     });
-    expect(page("/persons/", { page: 3, page_size: 5 })).toMatchObject({
+    expect(page("/persons/", { page: 4, page_size: 5 })).toMatchObject({
       next_page: null,
-      previous_page: 2,
+      previous_page: 3,
     });
     const names = page("/persons/", { ordering: "name", page_size: 50 }).results.map((r) =>
       String(r.name),
@@ -164,7 +168,7 @@ describe("sampleResponse", () => {
   });
 
   it("filters by a metadata key both ways", () => {
-    expect(page("/persons/", { metadata__has_key: "gpa", page_size: 50 }).count).toBe(12);
+    expect(page("/persons/", { metadata__has_key: "gpa", page_size: 50 }).count).toBe(17);
     expect(page("/persons/", { metadata__has_key: "found" }).count).toBe(0);
     expect(page("/activities/", { metadata__has_key: "follow_up" }).count).toBe(0);
   });
@@ -245,8 +249,9 @@ describe("sampleResponse", () => {
     expect(page("/persons/", { search: "nursing" }).results).toMatchObject([
       { name: "Priya Natarajan" },
     ]);
-    expect(page("/persons/", { active: true, page_size: 50 }).count).toBe(12);
-    expect(page("/persons/", { active: false }).count).toBe(0);
+    // Spec 003's student who joined the SIS is retired.
+    expect(page("/persons/", { active: true, page_size: 50 }).count).toBe(16);
+    expect(page("/persons/", { active: false }).count).toBe(1);
     // ⌘K: active prospects by name, email or program, ordered by name.
     const found = (get("/search/", { q: "b.s.", limit: 3 }) as { persons: { name: string }[] })
       .persons;
@@ -283,7 +288,7 @@ describe("sampleResponse", () => {
   it("derives the overview, scoped to recruit, and finds records by search", () => {
     const o = get("/overview/") as Record<string, any>;
     expect(o.app).toBe("recruit");
-    expect(o.persons.count).toBe(12);
+    expect(o.persons.count).toBe(17);
     expect(o.organizations.count).toBe(3);
     expect(o.deals.open_count).toBe(10);
     expect(o.deals.by_stage).toHaveLength(7);

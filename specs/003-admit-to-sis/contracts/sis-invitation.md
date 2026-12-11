@@ -43,8 +43,10 @@ The rules are the data model's. `inviteOutcome` maps `errorStatus(err)`:
 | anything else | `failed` |
 
 The message the user sees is `apiErrorMessage(err, "Could not send the invitation")`
-(`lib/crm/errors.ts`). `canInvite` reads the map as `canCountNeedsYou` does, with the flag
-`can_crm_invite`, and `canListApplications` the same way, with `can_view_crm_deals`.
+(`lib/crm/errors.ts`). `canInvite` reads the map as `settingsAccess` does (`lib/crm/pipelines.ts`),
+with the flag `can_crm_invite`, and `canListApplications` the same way, with `can_view_crm_deals`:
+no entry for the platform reads as `undefined`, since the store starts the map as `{}` and a
+failed read leaves it so. `usePermissionsLoaded()` tells a failed read from one not in yet.
 
 ## `lib/recruit/use-sis.ts` (hooks; the journeys exercise them)
 

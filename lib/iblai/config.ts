@@ -21,6 +21,7 @@ const env = {
   NEXT_PUBLIC_HELP_CENTER_URL: process.env.NEXT_PUBLIC_HELP_CENTER_URL,
   NEXT_PUBLIC_DOCUMENTATION_URL: process.env.NEXT_PUBLIC_DOCUMENTATION_URL,
   NEXT_PUBLIC_OS_URL: process.env.NEXT_PUBLIC_OS_URL,
+  NEXT_PUBLIC_SIS_URL: process.env.NEXT_PUBLIC_SIS_URL,
   NEXT_PUBLIC_ENABLE_RBAC: process.env.NEXT_PUBLIC_ENABLE_RBAC,
   NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC:
     process.env.NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC,
@@ -66,6 +67,8 @@ const config = {
     getEnv("NEXT_PUBLIC_DOCUMENTATION_URL", "https://github.com/iblai/recruit#readme"),
   /** The Agentic OS: agents, billing and the platform's administration. */
   osUrl: () => getEnv("NEXT_PUBLIC_OS_URL", "https://os.ibl.ai"),
+  /** The SIS students are invited into; no default, since a school may not run it (spec 003). */
+  sisUrl: () => getEnv("NEXT_PUBLIC_SIS_URL").replace(/\/+$/, ""),
   enableRBAC: () => getEnv("NEXT_PUBLIC_ENABLE_RBAC") === "true",
   enableGravatarOnProfilePic: () =>
     getEnv("NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC") !== "false",

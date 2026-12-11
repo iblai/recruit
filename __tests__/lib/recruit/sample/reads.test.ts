@@ -10,6 +10,8 @@ import {
   samplePublicSettings,
 } from "@/lib/recruit/sample/respond";
 import { lastDays, windows } from "@/lib/recruit/scoreboard";
+import { readSisRecord, SIS_KEY, sisStatus } from "@/lib/recruit/sis";
+import type { Person } from "@/lib/crm/types";
 
 const now = new Date("2027-03-10T15:00:00Z");
 const env = { now, visitor: { id: 42, username: "jane", name: "Jane Doe" } };
@@ -52,6 +54,53 @@ describe("the sample answers every read recruit makes (FR-220, smp-03 to smp-15)
     const answer = get(url, params);
     expect(answer).not.toBe(NOT_FOUND);
     expect(answer).toBeDefined();
+  });
+
+  it("answers the SIS status's reads with enrolled students in each status (sis-30, R15)", () => {
+    const read = (name: string) => {
+      const person = s.prospects.find((p) => p.name === name)!;
+      expect(get(`/persons/${person.id}/`)).toEqual(person);
+      const records = (
+        get("/deals/", { person: person.id, metadata__has_key: SIS_KEY, page_size: 50 }) as Page
+      ).results.flatMap((d) => readSisRecord(d.metadata as Record<string, unknown>) ?? []);
+      const enrolled = get("/deals/", { person: person.id, status: "won", page_size: 1 }) as Page;
+      return { status: sisStatus(get(`/persons/${person.id}/`) as Person, records), enrolled };
+    };
+    const joined = read("Zara Ahmed");
+    expect(joined.status).toEqual({ kind: "in-sis" });
+    expect(s.prospects.find((p) => p.name === "Zara Ahmed")).toMatchObject({ active: false });
+    const sent = read("Tomás Herrera").status;
+    expect(sent).toMatchObject({
+      kind: "invited",
+      record: { email: "tomas.herrera@example.edu", sent_by: 9103, sent_by_name: "Ben Achebe" },
+    });
+    expect(sent.kind === "invited" && Date.parse(sent.record.sent_at!)).toBeLessThan(now.getTime());
+    expect(read("Leila Karimi").status).toEqual({
+      kind: "invited",
+      record: {
+        email: "leila.karimi@example.edu",
+        sent_at: null,
+        sent_by: null,
+        sent_by_name: null,
+      },
+    });
+    expect(read("Owen Fitzgerald").status).toMatchObject({
+      kind: "not-invited",
+      stale: { email: "owen.fitz@example.com", sent_by_name: "Rosa Delgado" },
+    });
+    for (const name of ["Grace Mbeki", "Noah Williams"])
+      expect({ name, ...read(name).status }).toEqual({ name, kind: "not-invited" });
+    // Each is enrolled, and the prospect page's read finds the application.
+    for (const name of [
+      "Zara Ahmed",
+      "Tomás Herrera",
+      "Leila Karimi",
+      "Owen Fitzgerald",
+      "Grace Mbeki",
+    ])
+      expect(read(name).enrolled.results).toMatchObject([{ status: "won", person_name: name }]);
+    // Nobody else holds a record.
+    expect((get("/deals/", { metadata__has_key: SIS_KEY, page_size: 50 }) as Page).count).toBe(3);
   });
 
   it("answers Home's brief: the overview, the newest prospects, what's up next and the live pages (T119)", () => {

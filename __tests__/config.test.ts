@@ -16,6 +16,7 @@ const PUBLIC_KEYS = [
   "NEXT_PUBLIC_HELP_CENTER_URL",
   "NEXT_PUBLIC_DOCUMENTATION_URL",
   "NEXT_PUBLIC_OS_URL",
+  "NEXT_PUBLIC_SIS_URL",
   "NEXT_PUBLIC_ENABLE_RBAC",
   "NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC",
   "NEXT_PUBLIC_DEFAULT_CURRENCY",
@@ -119,6 +120,18 @@ describe("recruit's one address (FR-017)", () => {
   it("fails loudly when it isn't set", async () => {
     const config = await loadConfig();
     expect(() => config.appUrl()).toThrow(/NEXT_PUBLIC_APP_URL is not set/);
+  });
+});
+
+describe("the SIS's address (spec 003, R7)", () => {
+  it("is empty when unset, so nothing links into an SIS the school may not run", async () => {
+    const config = await loadConfig();
+    expect(config.sisUrl()).toBe("");
+  });
+
+  it("is NEXT_PUBLIC_SIS_URL without trailing slashes", async () => {
+    const config = await loadConfig({ NEXT_PUBLIC_SIS_URL: "https://sis.iblai.me//" });
+    expect(config.sisUrl()).toBe("https://sis.iblai.me");
   });
 });
 

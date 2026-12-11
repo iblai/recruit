@@ -39,7 +39,7 @@ with them):
 
 The maintainer answers two things in T002, and no default stands:
 
-- the new words (contract `surfaces.md`), still open, needed before the hand-over;
+- the new words (contract `surfaces.md`), confirmed as proposed on 2026-12-11;
 - the journey's leftovers, a constitution IV deviation (Complexity Tracking), accepted on
   2026-12-10.
 

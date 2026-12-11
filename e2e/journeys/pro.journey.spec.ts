@@ -1,6 +1,6 @@
 /**
  * Journey 4 — Prospects (US3): the list, its search, filters and pager; New prospect; the record,
- * its fields edited in place, Do not contact and consent, invite, link, merge and delete; a
+ * its fields edited in place, Do not contact and consent, link, merge and delete; a
  * Viewer's and an Inviter's refusals; the phone. Records are seeded through the platform as the
  * admin, `E2E`-named and swept after the run; the CRM app's copies of found students this journey
  * makes (with no `app`) are removed after it too. The actor is a member holding CRM User, but for
@@ -39,7 +39,6 @@ const counselorFilter = (page: Page) =>
 const tagFilter = (page: Page) => main(page).getByRole("button", { name: "Tag", exact: true });
 const newDialog = (page: Page) => page.getByRole("dialog", { name: "New prospect" });
 const moreActions = (page: Page) => header(page).getByRole("button", { name: "More actions" });
-const invite = (page: Page) => header(page).getByRole("button", { name: /^Invite to platform/ });
 const refused = "You don’t have permission to do that";
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -668,7 +667,7 @@ test.describe("Journey 4: Prospects — New prospect", () => {
 });
 
 test.describe("Journey 4: Prospects — the record", () => {
-  test("pro-21: the header shows the name in place, a stage select, “Linked to platform user #N” and “Inactive” with its meaning", async ({
+  test("pro-21: the header shows the name in place, a stage select, “Linked to platform user #N” with “In the SIS” in place of “Inactive”, and “Inactive” with its meaning for a prospect retired by a merge", async ({
     page,
   }) => {
     await openRecord(page, seeded.rich.id);
@@ -682,11 +681,18 @@ test.describe("Journey 4: Prospects — the record", () => {
     await expect(
       header(page).getByRole("button", { name: `Linked to platform user #${crm.userId}` }),
     ).toBeVisible();
-    // The platform retires a prospect it links to a user.
+    // The platform retires a prospect it links to a user: joined, it reads In the SIS (feature 003).
+    await expect(header(page).getByText("In the SIS", { exact: true })).toBeVisible();
+    await expect(header(page).getByRole("button", { name: "Inactive" })).toHaveCount(0);
+    const kept = await seed({ name: name(`Kept ${stamp()}`) });
+    const merged = await seed({ name: name(`Merged ${stamp()}`) });
+    await crm.call("POST", "/persons/merge/", { primary_id: kept.id, duplicate_ids: [merged.id] });
+    await openRecord(page, merged.id);
     await header(page).getByRole("button", { name: "Inactive" }).hover();
     await expect(
       page.getByText("Archived — kept for history, no longer being recruited"),
     ).toBeVisible();
+    await expect(header(page).getByText("In the SIS", { exact: true })).toHaveCount(0);
   });
 
   test("pro-22: a text field saves on Enter or on leaving it, Escape cancels, and an empty name is not saved", async ({
@@ -1116,111 +1122,7 @@ test.describe("Journey 4: Prospects — the record", () => {
   });
 });
 
-test.describe("Journey 4: Prospects — invite, link, merge and delete", () => {
-  test("pro-33: Invite to platform needs a primary email and no linked user, and says which is missing", async ({
-    pageAs,
-  }) => {
-    const member = await pageAs("member");
-    await openRecord(member, seeded.plain.id);
-    await expect(invite(member)).toHaveAttribute(
-      "aria-label",
-      "Invite to platform — Add a primary email first",
-    );
-    await expect(invite(member)).toBeDisabled();
-    const linked = await seed({
-      name: name(`Linked invitee ${stamp()}`),
-      primary_email: `e2e-linked-${run}@example.com`,
-    });
-    await crm.call("POST", `/persons/${linked.id}/link-user/`, { user_id: crm.userId });
-    await openRecord(member, linked.id);
-    await expect(invite(member)).toHaveAttribute(
-      "aria-label",
-      "Invite to platform — Already linked to a platform user",
-    );
-    await expect(invite(member)).toBeDisabled();
-    await openRecord(member, seeded.rich.id);
-    await expect(invite(member)).toBeEnabled();
-  });
-
-  test("pro-34: inviting asks “Invite <name> to the platform?” and confirms “Invitation sent to <email>”", async ({
-    page,
-  }) => {
-    const email = `e2e-invite-${run}-${stamp()}@example.com`;
-    const who = await seed({ name: name(`Invitee ${stamp()}`), primary_email: email });
-    await openRecord(page, who.id);
-    await invite(page).click();
-    const ask = page.getByRole("alertdialog", { name: `Invite ${who.name} to the platform?` });
-    await expect(ask).toContainText(`We’ll email an invitation to ${email}.`);
-    await ask.getByRole("button", { name: "Send invitation" }).click();
-    await expect(toast(page, `Invitation sent to ${email}`)).toBeVisible({ timeout: 20_000 });
-  });
-
-  test.describe("an invitation the platform refuses", () => {
-    test.use({ allowedConsoleErrors: [/status of (403|409|422)/] });
-
-    test("pro-35: a refused invitation says one already exists, the prospect is already linked, or the permission message", async ({
-      page,
-      pageAs,
-    }) => {
-      const who = await seed({
-        name: name(`Invited twice ${stamp()}`),
-        primary_email: `e2e-twice-${run}-${stamp()}@example.com`,
-      });
-      await crm.call("POST", `/persons/${who.id}/invite/`, {});
-      await openRecord(page, who.id);
-      await invite(page).click();
-      const send = page.getByRole("alertdialog").getByRole("button", { name: "Send invitation" });
-      await send.click();
-      await expect(toast(page, "An invitation already exists for this prospect")).toBeVisible({
-        timeout: 20_000,
-      });
-      await page.route(new RegExp(`/api/crm/persons/${who.id}/invite/`), (route) =>
-        route.fulfill({
-          status: 422,
-          json: { detail: "Person already linked to a platform user." },
-        }),
-      );
-      await send.click();
-      await expect(toast(page, "This prospect is already linked to a platform user")).toBeVisible({
-        timeout: 20_000,
-      });
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      // CRM User holds no invitation right.
-      const member = await pageAs("member");
-      await openRecord(member, seeded.rich.id);
-      await invite(member).click();
-      await member
-        .getByRole("alertdialog")
-        .getByRole("button", { name: "Send invitation" })
-        .click();
-      await expect(toast(member, refused)).toBeVisible({ timeout: 20_000 });
-    });
-  });
-
-  test("pro-36: only an admin in Admin mode is offered “Invite as admin”", async ({
-    page,
-    pageAs,
-  }) => {
-    await openRecord(page, seeded.rich.id);
-    await invite(page).click();
-    const ask = page.getByRole("alertdialog");
-    await expect(ask.getByText("Invite as admin", { exact: true })).toBeVisible();
-    await ask.getByRole("button", { name: "Cancel" }).click();
-    const adminMode = page.getByRole("switch", { name: "Admin mode" });
-    await adminMode.click();
-    await expect(adminMode).not.toBeChecked();
-    await invite(page).click();
-    await expect(ask).toBeVisible();
-    await expect(ask.getByText("Invite as admin")).toHaveCount(0);
-    await ask.getByRole("button", { name: "Cancel" }).click();
-    await adminMode.click();
-    const member = await pageAs("member");
-    await openRecord(member, seeded.rich.id);
-    await invite(member).click();
-    await expect(member.getByRole("alertdialog")).toBeVisible();
-    await expect(member.getByRole("alertdialog").getByText("Invite as admin")).toHaveCount(0);
-  });
-
+test.describe("Journey 4: Prospects — link, merge and delete", () => {
   test.describe("a link the platform refuses", () => {
     test.use({ allowedConsoleErrors: [/status of 500/] });
 
@@ -1432,7 +1334,6 @@ test.describe("Journey 4: Prospects — roles and the phone", () => {
       const viewer = await pageAs("viewer");
       await openRecord(viewer, seeded.plain.id);
       await expect(moreActions(viewer)).toBeVisible();
-      await expect(invite(viewer)).toBeVisible();
       await expect(field(viewer, "Tags").getByRole("button", { name: "Add tag" })).toBeVisible();
       const writes = [
         async () => {

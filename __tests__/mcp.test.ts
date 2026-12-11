@@ -996,6 +996,27 @@ describe("applications", () => {
     );
   });
 
+  it("mark_enrolled says it sends no invitation into the SIS, and no tool sends one (FR-A15, sis-31)", async () => {
+    const fake = platformWith({ persons: [ada], deals: [deal(1)] });
+    const ctx = await toolContext(fake);
+    const tool = RECRUIT_TOOLS.find((t) => t.name === "mark_enrolled")!;
+    expect(tool.description).toMatch(
+      /It sends no invitation into the SIS: a person invites the student from the application\.$/,
+    );
+    expect(out(await call("mark_enrolled", { application_id: 1 }, ctx))).toMatchObject({
+      enrolled: true,
+      sis: "No invitation sent: a person invites the student into the SIS from the application in recruit.",
+    });
+    expect(fake.writes().map((w) => w.path)).not.toContainEqual(
+      expect.stringMatching(/\/invite\//),
+    );
+    expect(RECRUIT_TOOLS.map((t) => t.name)).not.toContainEqual(expect.stringMatching(/invit/i));
+    // An agent can't write the invitation record either.
+    const update = RECRUIT_TOOLS.find((t) => t.name === "update_application")!;
+    expect(update.inputSchema).toMatchObject({ additionalProperties: false });
+    expect(Object.keys(update.inputSchema.properties ?? {})).not.toContain("metadata");
+  });
+
   it("mark_withdrawn takes the reason, and the prospect only when asked", async () => {
     const fake = platformWith({
       persons: [ada],

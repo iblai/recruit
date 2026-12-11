@@ -23,6 +23,8 @@ export function ConfirmDialog({
   confirmLabel,
   destructive = false,
   loading = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
 }: {
   open: boolean;
@@ -32,6 +34,10 @@ export function ConfirmDialog({
   confirmLabel: ReactNode;
   destructive?: boolean;
   loading?: boolean;
+  /** Disables Confirm alone; `loading` disables Cancel too. */
+  confirmDisabled?: boolean;
+  /** Between the header and the buttons. */
+  children?: ReactNode;
   onConfirm: () => void | Promise<void>;
 }) {
   const t = useTranslations("common");
@@ -42,11 +48,12 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={loading}>{t("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
-            disabled={loading}
+            disabled={loading || confirmDisabled}
             onClick={(e) => {
               e.preventDefault();
               void onConfirm();

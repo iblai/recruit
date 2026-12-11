@@ -214,11 +214,6 @@
       "linkedHint": "This prospect can sign in to the platform",
       "inactive": "Inactive",
       "inactiveHint": "Archived — kept for history, no longer being recruited",
-      "invite": "Invite to platform",
-      "inviteHint": "Emails an invitation; once they accept, they are a user of this platform",
-      "inviteBlocked": "Invite to platform — {reason}",
-      "alreadyLinked": "Already linked to a platform user",
-      "needsEmail": "Add a primary email first",
       "moreHint": "Link to a user, merge duplicates, delete",
       "linkUser": "Link to user",
       "merge": "Merge duplicates",
@@ -272,16 +267,6 @@
       },
       "stageId": "Stage #{id}"
     },
-    "invite": {
-      "title": "Invite {name} to the platform?",
-      "body": "We’ll email an invitation to <b>{email}</b>. When they accept, their account is linked to this prospect.",
-      "asAdmin": "Invite as admin",
-      "submit": "Send invitation",
-      "sent": "Invitation sent to {email}",
-      "exists": "An invitation already exists for this prospect",
-      "alreadyLinked": "This prospect is already linked to a platform user",
-      "failed": "Could not send the invitation"
-    },
     "link": {
       "title": "Link to a platform user",
       "description": "Connect {name} to an account that already exists on this platform.",
@@ -293,7 +278,8 @@
       "submit": "Link user",
       "linked": "{name} is now linked to user #{id}",
       "failed": "Could not link this prospect",
-      "notMember": "That user isn’t a member of this platform"
+      "notMember": "That user isn’t a member of this platform",
+      "alreadyLinked": "This prospect is already linked to a platform user"
     },
     "merge": {
       "title": "Merge duplicates into {name}",
@@ -720,7 +706,9 @@
         "deadline": "Deadline",
         "tuition": "Est. tuition"
       },
-      "stageId": "Stage #{id}"
+      "stageId": "Stage #{id}",
+      "selectPage": "Select this page’s applications",
+      "selectRow": "Select {title}"
     },
     "dialog": {
       "description": "One application is one prospect applying to one program for one term. It starts in the first stage of the funnel.",
@@ -900,6 +888,73 @@
       "funnel": "the {name} funnel",
       "stage": "the {name} stage",
       "source": "the {name} source"
+    }
+  },
+  "sis": {
+    "status": {
+      "notInvited": "Not invited",
+      "invitedBy": "Invited to the SIS · {date} by {name}",
+      "invited": "Invited to the SIS · {date}",
+      "invitedNoDate": "Invited to the SIS",
+      "invitedAs": "Invited to the SIS as {email}",
+      "inSis": "In the SIS"
+    },
+    "open": "Open in the SIS",
+    "statusFailed": "Couldn’t read the SIS status: {reason}",
+    "invite": "Invite to the SIS",
+    "inviteHint": "Invites them as a student; once they sign up with their email, the SIS lists them",
+    "blocked": {
+      "noEmail": "Add a primary email first",
+      "doNotContact": "{name} is marked Do not contact"
+    },
+    "confirm": {
+      "title": "Invite {name} to the SIS?",
+      "body": "We’ll invite <b>{email}</b> to {platform} as a student; once they sign up with that email, the SIS lists them. The platform emails them only if its notification settings send invitations.",
+      "submit": "Invite"
+    },
+    "sent": "Invited {email} to the SIS",
+    "waiting": "An invitation is already waiting for {email}",
+    "unrecorded": "Invited {email} to the SIS, but it wasn’t recorded on the application: {reason}",
+    "alreadyIn": "{name} is already in the SIS",
+    "failed": "Could not send the invitation",
+    "enroll": {
+      "box": "Also invite {name} to the SIS",
+      "whoInvites": "A CRM Manager or an admin invites {name} into the SIS",
+      "notSent": "Marked enrolled, but the invitation wasn’t sent: {reason}"
+    },
+    "stays": {
+      "invited": "{name}’s invitation to the SIS stays: the platform can’t withdraw it.",
+      "inSis": "{name} stays in the SIS; the SIS’s staff end a membership there."
+    },
+    "column": "SIS",
+    "cell": {
+      "invited": "Invited · {date}",
+      "invitedNoDate": "Invited"
+    },
+    "prospectNotInvited": "Not invited · Invite from <a>{application}</a>",
+    "bulk": {
+      "selectAll": "Select all {count, number} that match",
+      "button": "Invite to the SIS ({count, plural, one {# student} other {# students}})",
+      "readFailed": "Couldn’t read the selected students: {reason}",
+      "title": "Invite {count, plural, one {# student} other {# students}} to the SIS?",
+      "skipped": "{count, plural, one {# student} other {# students}} skipped:",
+      "reason": {
+        "notEnrolled": "not enrolled",
+        "noEmail": "no primary email",
+        "doNotContact": "Do not contact",
+        "invited": "already invited",
+        "inSis": "already in the SIS",
+        "waiting": "already waiting",
+        "notSent": "not sent"
+      },
+      "reasonLine": "{count, number} {reason}",
+      "progress": "Inviting {done, number} of {total, number}…",
+      "stop": "Stop",
+      "done": "Invited {count, plural, one {# student} other {# students}} to the SIS",
+      "notInvited": "Not invited",
+      "unrecorded": "Invited, but not recorded: {reason}",
+      "stopped": "Stopped: {reason}",
+      "left": "{count, plural, one {# student} other {# students}} not sent"
     }
   },
   "tags": {
@@ -1091,11 +1146,11 @@
         },
         "manager": {
           "name": "CRM Manager",
-          "mandate": "The director of admissions. Everything a User can do, plus changing funnels, stages and sources, and inviting prospects to the ibl.ai platform."
+          "mandate": "The director of admissions. Everything a User can do, plus changing funnels, stages and sources, and inviting enrolled students into the SIS."
         },
         "inviter": {
           "name": "CRM Inviter",
-          "mandate": "Reads prospects and sends platform invitations — nothing else. Suited to a front-desk or student-ambassador account."
+          "mandate": "Reads and lists prospects, and sends nothing in recruit. Suited to a front-desk or student-ambassador account."
         }
       },
       "note": "Roles are given on this platform’s Users & roles screen, under the ibl.ai platform’s CRM role names. Only CRM Managers and platform admins can change funnels, stages and sources."

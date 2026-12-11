@@ -88,7 +88,8 @@ describe("the sample answers the applications pages’ reads (T085)", () => {
     expect(b.pipeline.id).toBe(s.pipeline.id);
     expect(b.limit).toBe(50);
     expect(b.stages.map((st) => st.stage.code)).toEqual(s.pipeline.stages.map((st) => st.code));
-    expect(b.stages.reduce((n, st) => n + st.count, 0)).toBe(12);
+    // The seed's twelve and spec 003's five enrolled students.
+    expect(b.stages.reduce((n, st) => n + st.count, 0)).toBe(17);
     const applied = b.stages.find((st) => st.stage.code === "applied")!;
     // Marcus 20,500, Liam 18,000 and Carlos 20,500, weighted at 45 %.
     expect(applied).toMatchObject({ count: 3, has_more: false, total_value: "59000.00" });
@@ -115,10 +116,10 @@ describe("the sample answers the applications pages’ reads (T085)", () => {
       board(params).stages.reduce((n, st) => n + st.count, 0);
     expect(total({ search: "nursing" })).toBe(1);
     expect(total({ search: "lincoln" })).toBe(0);
-    expect(total({ owner: visitor.id })).toBe(3);
+    expect(total({ owner: visitor.id })).toBe(4);
     expect(total({ source: 1 })).toBe(2);
     expect(total({ tags: "1" })).toBe(0);
-    expect(total({ stage: 21, ordering: "title" })).toBe(12);
+    expect(total({ stage: 21, ordering: "title" })).toBe(17);
   });
 
   it("marks stale only what the platform would: none, each changed within the funnel’s 14 days", () => {

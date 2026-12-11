@@ -31,7 +31,7 @@ maintainer's answer differs from the spec's default.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T003 Make the registry check read checkpoint ids from every `specs/*/spec.md` (ids unique across specs) and keep the route inventory from `specs/001-bootstrap-recruit/spec.md`, in `e2e/scripts/check-journey-coverage.mjs`, with its unit test (R10, FR-X02)
+- [X] T003 Make the registry check read checkpoint ids from every `specs/*/spec.md` (ids unique across specs) and keep the route inventory from `specs/001-bootstrap-recruit/spec.md`, in `e2e/scripts/check-journey-coverage.mjs`, with its unit test (R10, FR-X02); carried by 003's T003
 - [ ] T004 [P] Register the journeys `cred` (`e2e/journeys/cred.journey.spec.ts`) and `sw` (`e2e/journeys/sw.journey.spec.ts`) with routes `/platform/[tenantKey]` and their 28 checkpoints (cred-01 to cred-17, sw-01 to sw-11) in `e2e/coverage.json` (sw-08 as a shell proof, `{ description, proof: "scripts/shell-test.sh" }`)
 - [ ] T005 [P] Write `__tests__/lib/iblai/credits.test.ts` for the contract in contracts/credits-handler.md: `bodyOf` (spread body, `{ status, body, message }`), `isCreditsRefusal` (false for `has_access`, `item_type`, `pricing`; data-model.md Credits refusal), `repeatGate` (1 000 ms), `currentPlanKey` (data-model.md Platform plan.`free_trial`, `platform_key`, `plan_key`), `billingOn`, `dispatchCreditsExhausted`
 - [ ] T006 Implement `lib/iblai/credits.ts` to pass T005
