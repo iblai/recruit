@@ -41,6 +41,15 @@
   fails is never kept and no copy older than 60 seconds is served, so an admin's change reaches
   the public pages within a minute (rei, 2026-12-09). The constitution was amended to 3.1.0 (II).
 
+### Session 2026-12-12
+
+- Q: The platform answers an expired or revoked session 403 "Invalid token." on most of its views
+  and 401 only on views that ask for a token first (iblai-platform#3111), so recruit showed its
+  permission message where it should sign in again; what does a 403 do? → A: It first asks a view
+  that answers an ended session 401 whether the session still holds: an ended session signs in
+  again, once a page, and comes back to the page; any other answer leaves the refusal as it came
+  (rei, 2026-12-12, as the CRM and the SIS do; research R17, auth-21).
+
 ## User Scenarios & Testing _(mandatory)_
 
 The rebuilt recruit reproduces every route, control, state and journey of the first recruit
@@ -123,7 +132,7 @@ Changes lists. Its per-request content policy is carried, on every page (FR-006)
 
 | #   | Journey                        | Actor                                | Checkpoints                                          | Stories         |
 | --- | ------------------------------ | ------------------------------------ | ---------------------------------------------------- | --------------- |
-| 1   | Sign-in                        | Visitor, Admin                       | auth-01 to auth-20 (no auth-15)                      | US1             |
+| 1   | Sign-in                        | Visitor, Admin                       | auth-01 to auth-21 (no auth-15)                      | US1             |
 | 2   | Shell and navigation           | Admin, Member                        | nav-01 to nav-21                                     | US2             |
 | 3   | Command palette                | Admin, Member                        | pal-01 to pal-09                                     | US22            |
 | 4   | Prospects                      | Member                               | pro-01 to pro-46                                     | US3             |
@@ -227,6 +236,7 @@ profile menu with a second tab open, let the session expire, and log out.
 17. **Given** any build, **Then** no session token appears in the console; the SDK's logging is muted until the SDK stops writing tokens. _(auth-18, changed)_
 18. **Given** the native apps' sign-in return carries its data, **When** it opens, **Then** the SDK's own sign-in landing stores only the session's keys and opens the remembered page. _(auth-19, changed)_
 19. **Given** the native return with no data or data that is not valid, **Then** the 400 notice shows; it never spins. _(auth-20, changed)_
+20. **Given** a session the platform ends mid-use, **When** a request is refused with 403, **Then** recruit asks the platform whether the session still holds and, as it doesn't, they sign in again once and come back to the same page; a refusal while the session holds keeps its message (err-13). _(auth-21, new)_
 
 ---
 
@@ -1487,7 +1497,8 @@ start, open an outside link, and run a build locked to a platform.
 
 - **FR-010**: Every route but the sign-in landings, the error notices, the public pages and the
   chat MUST need a signed-in session. A visitor goes straight to the sign-in app (as `mentor`) and
-  comes back to where they were going.
+  comes back to where they were going. A session the platform no longer accepts signs in again the
+  same way, whether the platform answers 401 or, for an ended session, 403 (auth-11, auth-21).
 - **FR-011**: The sign-in landing MUST store the session, then open the saved path if it is a plain
   path on this site naming the session's platform, and home otherwise. The native landing uses the
   SDK's own handling. A missing or broken payload opens the 400 notice.
@@ -2119,6 +2130,7 @@ the entry goes once its release is in production and recruit has taken it.
 | A billing refusal when a public conversation starts (chat-07) | a refusal during a reply reads "The agent can’t answer right now. Please contact the admissions office."; one when the conversation starts shows nothing, as the SDK drops session errors for an agent anyone can view | the SDK passing that 402 to `on402Error` for a public agent | none yet |
 | The SDK's credit badge asking about in-app purchase (FR-262, nat-15) | on macOS and iOS the badge's Upgrade, Add credits and plan buttons show the restriction notice even in a build with in-app purchase | the badge asking `isInAppPurchaseAllowed`, as the SDK's other purchase gates do | none yet |
 | No session token in the SDK's console logging (FR-016)                                                             | console logging is muted                                                                                                                                                                                     | the SDK no longer logging tokens                                                                                            | none yet     |
+| An ended session answered 401 on every view (FR-010, auth-21) | a 403 first asks a view that answers an ended session 401 whether the session holds (research R17) | the DM answering an expired or revoked token 401 everywhere | iblai-platform#3111 (an issue; no pull request yet) |
 | The SDK's two-platform rule naming the configured community platform                                               | it names `main`, so a user holding main and one other is moved to the other and never sees the sample                                                                                                        | the SDK reading the configured key                                                                                          | none yet     |
 | The sign-in returning to recruit's configured address (FR-017)                                                     | a sign-in returns to the address the page was served from; switches, sign-out, checkouts and links use the configured one                                                                                    | the SDK's sign-in redirect taking a return address                                                                          | none yet     |
 | The SDK's profile sheet offering the User / Admin switch on the community platform (FR-015)                        | on a phone on `main` the switch is missing; the desktop top bar has it                                                                                                                                       | the SDK's profile sheet not hiding the switch for the key `main`                                                            | none yet     |

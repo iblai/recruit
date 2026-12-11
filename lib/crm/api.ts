@@ -16,6 +16,7 @@ import {
 import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
 import { LOCAL_STORAGE_KEYS, redirectToAuthSpa } from "@/lib/iblai/auth-utils";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import { readCurrentTenantKey, tenantKeyFromPath } from "@/lib/iblai/tenant";
 import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
 import { CRM_APP, SCOPE_MISSING, isOwnRecords } from "@/lib/crm/app";
@@ -179,9 +180,10 @@ const baseQuery: typeof rawBaseQuery = async (args, api, extra) => {
   const result = await scopedQuery(request, api, extra, platform);
   if (!result.error) return result;
   const { status, data } = result.error;
-  // Session expired: sign in again.
+  // Session expired: sign in again. The DM answers an ended session 403 too (auth-21).
   if (status === 401 && typeof window !== "undefined")
     redirectToAuthSpa(undefined, undefined, true);
+  else if (status === 403 && typeof window !== "undefined") await signInIfSessionEnded();
   const detail =
     result.error.status === "CUSTOM_ERROR"
       ? result.error.error

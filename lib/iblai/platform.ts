@@ -43,6 +43,10 @@ export async function platformFetch<T>(path: string, init: PlatformInit = {}): P
     throw { status: "FETCH_ERROR", detail: messages.crm.network } satisfies CrmApiError;
   }
   const { response, data } = answer;
+  // The DM answers an ended session 403 too: asked before the refusal stands (auth-21). Loaded here,
+  // as the check needs the SDK, which the journeys' fixtures can't load with this file in Node.
+  if (response.status === 403 && typeof window !== "undefined")
+    await (await import("@/lib/iblai/session-check")).signInIfSessionEnded();
   if (!response.ok)
     throw { status: response.status, detail: detailOf(data), data } satisfies CrmApiError;
   return data as T;

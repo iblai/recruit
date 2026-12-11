@@ -52,7 +52,8 @@
         "auth-17": "a platform's own domain is never asked for: the address and the session name the platform",
         "auth-18": "no session token appears in the console",
         "auth-19": "the native return hands the SDK's landing the session's keys only and opens the remembered page",
-        "auth-20": "a native return with no data or data that isn't valid shows the 400 notice and never spins"
+        "auth-20": "a native return with no data or data that isn't valid shows the 400 notice and never spins",
+        "auth-21": "a session the platform ends mid-use answers 403, which asks whether it ended, signs in again once and comes back to the same page"
       }
     },
     "err": {

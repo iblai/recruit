@@ -6,7 +6,7 @@
  * (`mirrorPlatform`).
  */
 import type { Page } from "@playwright/test";
-import { expect, test } from "../fixtures/test";
+import { allowConsole, expect, test } from "../fixtures/test";
 import {
   APP,
   APP_HOST,
@@ -27,6 +27,8 @@ import {
 const shell = (page: Page) => page.getByRole("button", { name: "Toggle sidebar" });
 const profileMenu = (page: Page) => page.getByRole("button", { name: /^More options/ });
 const onPath = (path: string) => (url: URL) => url.origin === APP && url.pathname === path;
+// The DM read that answers an ended session 401 where the CRM's views answer it 403.
+const SESSION_CHECK = /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/recently-accessed-mentors\//;
 
 test.describe("Journey 1: sign-in, signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -315,6 +317,51 @@ test.describe("Journey 1: sign-in, admin", () => {
       for (const key of ["axd_token", "dm_token", "userData"])
         expect(key in stored, `${key} cleared`).toBe(false);
       expect(stored["redirect-to"]).toBe(prospects);
+    });
+  });
+
+  test.describe("a session the platform ended", () => {
+    // The platform's refusals of the ended session, and the check's answer.
+    test.use({ allowedConsoleErrors: allowConsole(/status of 403/, /status of 401/) });
+
+    test("auth-21: a session the platform ends mid-use answers 403, which asks whether it ended, signs in again once and comes back to the same page", async ({
+      page,
+      context,
+    }) => {
+      const own = await landOnHome(page);
+      await expect(shell(page)).toBeVisible({ timeout: 60_000 });
+      // As the platform answers an ended session: its CRM views 403 "Invalid token.", the check 401.
+      await page.route(/\/api\/crm\//, (route) =>
+        route.fulfill({ status: 403, json: { detail: "Invalid token." } }),
+      );
+      await page.route(SESSION_CHECK, (route) =>
+        route.fulfill({
+          status: 401,
+          headers: { "WWW-Authenticate": "Token" },
+          json: { detail: "Invalid Token" },
+        }),
+      );
+      await page.route(signInApp("/login"), (route) => route.fulfill(STUB));
+      const trips: string[] = [];
+      const asked: string[] = [];
+      page.on("request", (r) => {
+        if (SESSION_CHECK.test(r.url())) asked.push(r.url());
+        if (r.isNavigationRequest() && signInApp("/login")(new URL(r.url()))) trips.push(r.url());
+      });
+      await page
+        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("link", { name: "Prospects", exact: true })
+        .click();
+      await expect
+        .poll(() => signInApp("/login")(new URL(page.url())), { timeout: 60_000 })
+        .toBe(true);
+      expect(asked, "asked once whether the session ended").toHaveLength(1);
+      expect(trips, "one trip to sign-in").toHaveLength(1);
+      expect(new URL(page.url()).searchParams.get("logout")).toBe("1");
+      const stored = await appStorage(context);
+      for (const key of ["axd_token", "dm_token", "userData"])
+        expect(key in stored, `${key} cleared`).toBe(false);
+      expect(stored["redirect-to"]).toBe(`${home(own)}/prospects`);
     });
   });
 

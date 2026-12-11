@@ -2,6 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import config from "@/lib/iblai/config";
 import { failedWith, platformFetch, rowsOf, sessionAuthorization } from "@/lib/iblai/platform";
 
+// Whether a refusal came from a session that ended (lib/iblai/session-check.ts): it held, by default.
+const check = vi.hoisted(() => ({
+  signInIfSessionEnded: vi.fn<() => Promise<boolean>>(async () => false),
+}));
+vi.mock("@/lib/iblai/session-check", () => check);
+
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
@@ -10,6 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   fetchMock.mockReset();
+  check.signInIfSessionEnded.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -71,6 +78,32 @@ describe("platformFetch", () => {
   it("answers an empty body as nothing", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await expect(platformFetch("/api/z/", { method: "DELETE" })).resolves.toBeUndefined();
+  });
+
+  it("asks whether the session ended before a 403 stands, and only for a 403 (auth-21)", async () => {
+    vi.stubGlobal("window", {});
+    let held = (_ended: boolean) => {};
+    check.signInIfSessionEnded.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (held = resolve)),
+    );
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Invalid token." }), { status: 403 }),
+    );
+    let settled = false;
+    const refused = platformFetch("/api/z/")
+      .then(
+        () => expect.fail("the call succeeded"),
+        (error: unknown) => error,
+      )
+      .finally(() => (settled = true));
+    await vi.waitFor(() => expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+    held(false);
+    expect(await refused).toMatchObject({ status: 403, detail: "Invalid token." });
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    await expect(platformFetch("/api/z/")).rejects.toMatchObject({ status: 500 });
+    expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1);
   });
 });
 

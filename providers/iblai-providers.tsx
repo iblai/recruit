@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { iblaiStore } from "@/store/iblai-store";
 import { storageService } from "@/lib/iblai/storage-service";
 import config from "@/lib/iblai/config";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import { readStoredTenantKey, readTenants, readUsername } from "@/lib/iblai/tenant";
 import { decideEntry } from "@/lib/iblai/house-journeys";
 import { readShell, type Shell } from "@/lib/iblai/native";
@@ -101,7 +102,11 @@ function Providers({ children }: { children: ReactNode }) {
       config.lmsUrl(),
       config.legacyLmsUrl(),
       storageService,
-      { 401: () => void redirectToAuthSpa(undefined, undefined, true) },
+      // The DM answers an ended session 403 on most views: a refusal asks whether it ended (auth-21).
+      {
+        401: () => void redirectToAuthSpa(undefined, undefined, true),
+        403: () => void signInIfSessionEnded(),
+      },
       undefined,
       undefined,
       // LMS calls (the Profile save) go through the DM's edX proxy: sign-ins carry no edX token.
@@ -226,7 +231,10 @@ function Providers({ children }: { children: ReactNode }) {
             }
             onAuthFailure={(reason: string) => {
               console.error("[TenantProvider] Auth failure:", reason);
-              router.push("/error/403");
+              // An ended session fails the join too: the 403 notice only while it holds.
+              void signInIfSessionEnded().then((ended) => {
+                if (!ended) router.push("/error/403");
+              });
             }}
             onLoadPlatformPermissions={(permissions) => {
               dispatch(

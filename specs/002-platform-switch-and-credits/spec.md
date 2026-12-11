@@ -34,7 +34,7 @@ it says so under "Changes to feature 001".
 ### Session 2026-12-09
 
 Run first without the maintainer (defaults recorded as assumptions), then four answers from the
-user, relayed by the coordinator the same day. One question stays open (cred-07).
+user, relayed by the coordinator the same day. cred-07 stayed open until the session of 2026-12-11.
 
 - Q: Who counts as an admin when credits run out? → A: `is_admin` on the platform in the address,
   in Admin and User mode alike, as the SDK decides it (FR-C02).
@@ -46,8 +46,8 @@ user, relayed by the coordinator the same day. One question stays open (cred-07)
 - Q: What does an admin in User mode get when credits run out? → A (the user): the same
   change-mode picker; "Add One-Time Credits" turns Admin mode on, then opens Account › Billing. The
   user's reading of constitution IV: the picker is a dialog, not an admin surface, and Admin mode
-  is entered only on that explicit click. **For the maintainer to confirm**; the constitution is
-  not amended (cred-04, cred-05, FR-C03).
+  is entered only on that explicit click. The maintainer confirmed that reading on 2026-12-11; the
+  constitution is not amended (cred-04, cred-05, FR-C03).
 - Q: Who sees the profile menu's Organizations? → A (the user): everyone in an unlocked build
   (sw-01). Feature 001's nav-15 changes with it; its spec is updated later (T033).
 - Q: What do other open tabs do after a switch? → A (the user): they follow to the new platform's
@@ -58,6 +58,16 @@ user, relayed by the coordinator the same day. One question stays open (cred-07)
 - Q: What does a trial user, an advertising platform's member, or a refusal carrying a pricing
   table get? → A (the user): the SDK's four-card "Choose Your Plan"; a "why it opened" marker
   beside the shared store flag keeps the house trial gate's "Upgrade for free" (cred-14, FR-C10).
+
+### Session 2026-12-11
+
+- Q: Where does an admin go whose platform has no paywall, so Account shows no Billing tab? → A
+  (the maintainer): a notice in recruit that the platform is out of credits and that ibl.ai adds
+  them, with Contact ibl.ai opening a message to the support address (`NEXT_PUBLIC_SUPPORT_EMAIL`);
+  no other app opens. Its words are proposed in contracts/credits-handler.md for the maintainer to
+  confirm (cred-07, FR-C03, FR-C09).
+- Q: Does the maintainer confirm the User-mode reading of constitution IV (the picker is a dialog,
+  not an admin surface)? → A: confirmed; the constitution is not amended (cred-05, FR-C03).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -83,7 +93,7 @@ Credits opens Account › Billing, turning Admin mode on first when it was off.
 4. **When** they press Add One-Time Credits, **Then** the picker closes, Admin mode is turned on if it was off, and Account opens on its Billing tab. _(cred-04)_
 5. **Given** the admin is in User mode, **When** credits run out, **Then** they get the same picker and stay in User mode until they press Add One-Time Credits. _(cred-05)_
 6. **Given** recruit cannot read the platform's plan, **When** credits run out, **Then** a message says recruit couldn’t read the plan, and no picker opens with a guessed plan. _(cred-06)_
-7. **Given** an admin on a platform with no paywall, **When** credits run out, **Then** [NEEDS CLARIFICATION: where does an admin go whose platform has no paywall, so Account shows no Billing tab — the change-mode picker anyway, a notice pointing to ibl.ai support, or the Agentic OS in a new tab as today?] _(cred-07)_
+7. **Given** an admin on a platform with no paywall, **When** credits run out, **Then** a notice says the platform is out of credits and that ibl.ai adds its credits, and Contact ibl.ai opens a message to the support address; no other app opens. _(cred-07)_
 
 ---
 
@@ -205,7 +215,8 @@ the edit is closed.
   or User mode, marking the platform's current plan (none while the platform is on the main
   platform's free trial); a confirmed change refreshes the plan everywhere recruit shows it; Add
   One-Time Credits closes the picker, turns Admin mode on if it was off, and opens Account on
-  Billing. Nothing else changes the mode.
+  Billing. Nothing else changes the mode. On a platform with billing off (no paywall, and not the
+  community platform) the step MUST instead be cred-07's notice, in either mode.
 - **FR-C04**: The picker in change mode MUST NOT open before the platform's plan is read; a failed
   read MUST say so and open nothing built on a guess.
 - **FR-C05**: Recruit's own agent calls (drafting, enrichment, the outbox) and recruit's own REST
@@ -260,7 +271,7 @@ and their wording in 001's spec follows later (T033):
 | --- | --- | --- |
 | nav-15 | the platform switcher shows with two or more platforms | Organizations shows to everyone in an unlocked build (sw-01) |
 | house-24 | a 402 with a pricing table opens the upgrade dialog ("Upgrade for free") | the dialog is the SDK's four-card "Choose Your Plan" (cred-14); its journey's locator (`Choose|Change Your Plan`) still holds |
-| (none) | an admin's chat refusal opens the Agentic OS in a new tab | the picker on the page (cred-01) |
+| (none) | an admin's chat refusal opens the Agentic OS in a new tab | the picker on the page (cred-01), or cred-07's notice where the platform has no paywall |
 | err-16 | a tab left behind goes to `/` | unchanged, unless it holds work in progress (sw-09) |
 
 ### Waiting on the Platform and the SDK
@@ -274,8 +285,8 @@ and their wording in 001's spec follows later (T033):
 
 - **Credits refusal**: the platform's 402 for spent credits: its sentence, an optional pricing
   table (only for the account owner on a trial), and where it came from.
-- **Next step**: what the person is shown: the Apple notice, the change-mode picker, "Choose Your
-  Plan", or the contact notice.
+- **Next step**: what the person is shown: the Apple notice, the change-mode picker, cred-07's
+  notice (an admin whose platform has no paywall), "Choose Your Plan", or the contact notice.
 - **Upgrade reason**: why the shared upgrade flag is set: the house gate, or not (a refusal).
 - **Platform plan**: the platform's billing answer: plan key, free-trial flag, the platform it
   belongs to; read when the change-mode picker opens.
@@ -304,7 +315,8 @@ and their wording in 001's spec follows later (T033):
 - Billing is on for the hosted platform (recruit's credit badge already assumes it); "billing on"
   for a platform means it shows a paywall or is the community platform, the SDK's own rule.
 - An admin in User mode gets the admin's picker and enters Admin mode only by pressing Add One-Time
-  Credits (the user's decision; its reading of constitution IV awaits the maintainer).
+  Credits (the user's decision; the maintainer confirmed its reading of constitution IV on
+  2026-12-11).
 - "Unsaved changes" are the edits recruit's own forms and dialogs hold; the SDK's own dialogs (the
   Account sheet, the agent tabs) report none, so a tab showing only those follows.
 - The SDK stays at 3.12.0; moving to 4.2.1 is a change of its own that re-runs every journey

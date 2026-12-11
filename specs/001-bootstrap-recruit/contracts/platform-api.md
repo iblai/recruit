@@ -51,6 +51,7 @@ limits are in [first-recruit-reference.md](../first-recruit-reference.md).
 | `POST /orgs/<p>/users/<u>/sessions/` and the chat transport                      | one agent turn (send, enrich, draft)          | from the browser (probe, research R4) |
 | the platform's agent tasks (through the SDK)                                     | daily outreach, saved searches                | crontab in UTC                        |
 | prompts search and create (`/api/search/…/prompts/`, `/api/ai-prompt/…/prompt/`) | suggested prompts                             | best effort                           |
+| `GET /orgs/<p>/users/<u>/recently-accessed-mentors/`                             | whether a 403 came from an ended session      | an ended session: 401 (research R17)  |
 
 ## Payments and sign-in
 

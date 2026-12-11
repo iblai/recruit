@@ -12,6 +12,12 @@ vi.mock("@/lib/iblai/auth-utils", async (importOriginal) => ({
   redirectToAuthSpa: vi.fn<(...args: unknown[]) => void>(),
 }));
 
+// Whether a refusal came from a session that ended (lib/iblai/session-check.ts): it held, by default.
+const check = vi.hoisted(() => ({
+  signInIfSessionEnded: vi.fn<() => Promise<boolean>>(async () => false),
+}));
+vi.mock("@/lib/iblai/session-check", () => check);
+
 /** One request as the platform saw it; `path` is under `/api/crm`, without `app`. */
 type Call = {
   method: string;
@@ -362,6 +368,29 @@ describe("a failed call", () => {
     freshPlatform();
     await failing(401, { detail: "Invalid token." });
     expect(redirectToAuthSpa).toHaveBeenCalledWith(undefined, undefined, true);
+    expect(check.signInIfSessionEnded).not.toHaveBeenCalled();
+  });
+
+  it("holds a 403 until the session is known to hold, then keeps it (auth-21)", async () => {
+    freshPlatform();
+    let held = (_ended: boolean) => {};
+    check.signInIfSessionEnded.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (held = resolve)),
+    );
+    let settled = false;
+    const refused = failing(403, { detail: "Invalid token." }).finally(() => (settled = true));
+    await vi.waitFor(() => expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(settled).toBe(false);
+    held(false);
+    expect(await refused).toMatchObject({ status: 403, detail: "Invalid token." });
+    expect(redirectToAuthSpa).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of the session for any other failure", async () => {
+    freshPlatform();
+    for (const status of [400, 404, 500]) await failing(status, { detail: "No." });
+    expect(check.signInIfSessionEnded).not.toHaveBeenCalled();
   });
 
   it("asks again after the wait a throttled call names", async () => {
