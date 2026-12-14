@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { cn } from "@/lib/utils";
 
 /** The twelve colors a tag can take beside a hex of its own. */
@@ -45,6 +46,8 @@ export function TagColorSwatches({
   const [hex, setHex] = useState(color);
   useEffect(() => setHex(color), [color]);
   const valid = isValidHex(hex);
+  // A valid hex goes to onChange as it is typed: only a partial one is a draft here.
+  useHoldsEdits(!valid);
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -55,7 +58,11 @@ export function TagColorSwatches({
             <button
               key={c}
               type="button"
-              onClick={() => onChange(c)}
+              onClick={() => {
+                // The field follows a swatch even when the color doesn't change.
+                setHex(c);
+                onChange(c);
+              }}
               aria-label={t("use", { color: c })}
               aria-pressed={picked}
               className={cn(

@@ -179,6 +179,10 @@ test.describe("Journey 30: Tags — the list and a tag", () => {
     await expect(page.getByRole("button", { name: /^Use color #[0-9a-f]{6}$/ })).toHaveCount(12);
     await page.getByLabel("Custom hex").fill("#12");
     await expect(page.getByText("Use a 6-digit hex like #0058cc.")).toBeVisible();
+    // The swatch of the color it has puts that hex back in the field.
+    await page.getByRole("button", { name: "Use color #0058cc" }).click();
+    await expect(page.getByLabel("Custom hex")).toHaveValue("#0058cc");
+    await expect(page.getByText("Use a 6-digit hex like #0058cc.")).toHaveCount(0);
     await page.getByRole("button", { name: "Use color #db2777" }).click();
     await expect(swatch).toHaveCSS("background-color", "rgb(219, 39, 119)", { timeout: 20_000 });
   });

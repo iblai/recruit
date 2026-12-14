@@ -153,6 +153,22 @@ async function taggingIn(page: Page, own: string) {
   return tagging;
 }
 
+/** A tab on Tags with a tag's color open on a hex half typed. */
+async function hexingIn(page: Page, own: string) {
+  const tag = await (await crmOf(page, own)).tag(`E2E Switch ${stamp()}`);
+  const hexing = await page.context().newPage();
+  await visit(hexing, `${APP_HOST}${home(own)}/tags`);
+  await hexing
+    .locator("#main-content")
+    .getByRole("searchbox", { name: "Search tags" })
+    .fill(tag.name);
+  await hexing
+    .getByRole("button", { name: `Change the color of ${tag.name}`, exact: true })
+    .click({ timeout: 30_000 });
+  await hexing.getByLabel("Custom hex").fill("#12");
+  return hexing;
+}
+
 /** A tab on Settings › Branding whose only edit is a space after the institution's name. */
 async function spacingIn(page: Page, own: string) {
   const spacing = await page.context().newPage();
@@ -354,13 +370,14 @@ test.describe("Journey 39: Switching platforms — the other tabs", () => {
     const { own, other, data } = await twoPlatforms(page);
     const { saving, record, answer } = await savingIn(page, own);
     const editing = await editingIn(page, own);
-    // Drafts outside a form: a timeline's note and New tag's name.
+    // Drafts outside a form: a timeline's note, New tag's name and a half-typed hex.
     const noting = await notingIn(page, own);
     const tagging = await taggingIn(page, own);
+    const hexing = await hexingIn(page, own);
     await page.goto(landing(data));
     await page.waitForURL(onPath(home(other)), { timeout: 90_000 });
     // Soft, so a run names every tab that followed.
-    for (const [held, tab] of Object.entries({ editing, saving, noting, tagging }))
+    for (const [held, tab] of Object.entries({ editing, saving, noting, tagging, hexing }))
       await expect.soft(notice(tab), held).toContainText(MOVED, { timeout: 30_000 });
     expect(pathOf(editing)).toBe(`${home(own)}/settings`);
     expect(pathOf(saving)).toBe(record);

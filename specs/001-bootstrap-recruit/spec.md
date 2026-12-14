@@ -1190,7 +1190,7 @@ Viewer, see each write refused.
 
 1. **Given** Tags, **Then** a header shows the count, "One shared vocabulary for prospects, schools and applications", New tag and "Search tags…" (searched on the platform), 100 a page with a pager. _(tag-01)_
 2. **Given** a tag, **Then** its card shows a color button, the name (editable in place; an empty name is not saved), "Created <date>", Delete, a chip preview and the hex. _(tag-02)_
-3. **When** they change a color, **Then** twelve swatches and "Custom hex" ("Use a 6-digit hex like #0058cc.") are offered. _(tag-03)_
+3. **When** they change a color, **Then** twelve swatches and "Custom hex" ("Use a 6-digit hex like #0058cc.") are offered; a swatch picked puts its hex in the field, even the color the tag has. _(tag-03, changed)_
 4. **When** they delete a tag ("Delete “<name>”?" / "…The records themselves are kept."), **Then** "Tag deleted" confirms. _(tag-04)_
 5. **When** they create one ("New tag": Name, where Enter submits; Color, by default the next in the palette; Preview), **Then** "Tag “<name>” created" confirms; with no name, "A name is required." _(tag-05, was C5)_
 6. **Given** no tags, or none matching, **Then** "No tags yet" or "No tags match that search" shows with New tag. _(tag-06)_
