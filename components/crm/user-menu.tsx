@@ -4,7 +4,12 @@ import { useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
 import { UserProfileDropdown } from "@iblai/iblai-js/web-containers/next";
-import { selectRbacPermissions, useTenantMetadata, type Tenant } from "@iblai/iblai-js/web-utils";
+import {
+  selectRbacPermissions,
+  useSubscriptionConfig,
+  useTenantMetadata,
+  type Tenant,
+} from "@iblai/iblai-js/web-utils";
 import { useAdminMode } from "@/components/crm/admin-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
@@ -26,6 +31,7 @@ export function UserMenu({ onCredits }: { onCredits?: () => void }) {
   const rbacPermissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s));
   const { metadata } = useTenantMetadata({ org: tenantKey });
   const { locked } = shell();
+  const { mainTenantKey } = useSubscriptionConfig();
   // The SDK prints `platform_name`: a platform without one reads "Platform <key>".
   const named = (t: TenantEntry) => ({ ...t, platform_name: platformName(t.key, t) });
 
@@ -44,7 +50,7 @@ export function UserMenu({ onCredits }: { onCredits?: () => void }) {
   return (
     <UserProfileDropdown
       email={email}
-      mainPlatformKey={config.mainTenantKey()}
+      mainPlatformKey={mainTenantKey}
       username={username || undefined}
       userIsAdmin={isAdmin}
       userIsStudent={false}
@@ -52,9 +58,9 @@ export function UserMenu({ onCredits }: { onCredits?: () => void }) {
       userTenants={tenants.map(named) as unknown as Tenant[]}
       showProfileTab
       showAccountTab={isAdmin}
-      // A locked build has no way to another platform (nat-22).
+      // A locked build has no way to another platform (nat-22); the chooser lists its own (sw-01).
       showTenantSwitcher={!locked}
-      showOrganizationsLink={!locked && tenants.length > 1}
+      showOrganizationsLink={!locked}
       showHelpLink
       showLogoutButton
       // Renders nothing on a desktop; lets the phone sheet carry the User / Admin picker.
@@ -73,7 +79,8 @@ export function UserMenu({ onCredits }: { onCredits?: () => void }) {
       metadataLoaded
       authURL={config.authUrl()}
       currentPlatformBaseDomain={config.platformBaseDomain()}
-      enableRbac={config.enableRBAC()}
+      // Off, the SDK lets everyone through: a non-admin's platform row follows the platform's roles (sw-06).
+      enableRbac={config.enableRBAC() || !isAdmin}
       rbacPermissions={rbacPermissions ?? {}}
       onboardingBasePath={`${config.appUrl()}${href()}`}
       onLogout={() => handleLogout()}

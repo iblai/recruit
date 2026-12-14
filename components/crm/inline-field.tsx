@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { InfoTip } from "@/components/crm/info-tip";
 import { SimpleSelect, type SelectOption } from "@/components/crm/simple-select";
 import { cn } from "@/lib/utils";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 
 /** A labelled row of a record's fields: the label, its one-sentence tip, and the value. */
 export function FieldRow({
@@ -73,6 +74,7 @@ export function InlineText({
   useEffect(() => {
     if (!editing) setDraft(value ?? "");
   }, [value, editing]);
+  useHoldsEdits(editing && draft !== (value ?? ""));
   useEffect(() => {
     if (editing) ref.current?.focus();
     else if (refocus.current) {

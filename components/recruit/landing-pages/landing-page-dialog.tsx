@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SearchSelect, type SearchResults } from "@/components/crm/search-select";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { useDebounced } from "@/hooks/use-debounced";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
   errorStatus,
@@ -192,6 +193,14 @@ export function LandingPageDialog({
     setKind("page");
     setBrief("");
   }, [open]);
+  // The funnel and its stage are preselected, so the typed fields tell an edit.
+  useHoldsEdits(
+    open &&
+      changedFrom(
+        { title: "", slug: "", program: "", term: "", kind: "page", brief: "" },
+        { title, slug, program, term, kind, brief },
+      ),
+  );
 
   // The default funnel, preselected (page-19).
   useEffect(() => {

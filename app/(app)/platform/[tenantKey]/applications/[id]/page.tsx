@@ -40,6 +40,7 @@ import { SchoolSelect } from "@/components/crm/people/school-select";
 import { LoadingScreen } from "@/components/loading-screen";
 import { SisInviteButton } from "@/components/recruit/sis/sis-invite-button";
 import { SisStatusItem } from "@/components/recruit/sis/sis-status";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
   errorStatus,
@@ -573,6 +574,7 @@ function DateField({
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
+  useHoldsEdits(draft !== value);
   const commit = () => {
     if (draft !== value) void onSave(draft).catch(() => setDraft(value));
   };
@@ -606,6 +608,7 @@ function NotesField({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  useHoldsEdits(editing && draft !== value);
   const commit = async () => {
     if (draft !== value) {
       try {

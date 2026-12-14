@@ -7,13 +7,18 @@ import { useTranslations } from "next-intl";
 import { ShieldCheck, UserPlus, X } from "lucide-react";
 import { InviteUserDialog, InvitedUsersDialog } from "@iblai/iblai-js/web-containers";
 import { Account } from "@iblai/iblai-js/web-containers/next";
-import { selectRbacPermissions, setOpenPricingModal, type Tenant } from "@iblai/iblai-js/web-utils";
+import {
+  selectRbacPermissions,
+  useSubscriptionConfig,
+  type Tenant,
+} from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/crm/page-header";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
 import type { IblaiRootState } from "@/store/iblai-store";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 /** Users & roles: the SDK's management surface, where the CRM roles are given (US14). */
 export default function UsersAndRolesPage() {
@@ -23,13 +28,14 @@ export default function UsersAndRolesPage() {
   const sample = useSampleMode();
   const { tenantKey, tenants, username, email, isAdmin, href } = useSession();
   const rbacPermissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s)) ?? {};
+  const { mainTenantKey } = useSubscriptionConfig();
   const [inviting, setInviting] = useState(false);
   const [pending, setPending] = useState(false);
 
   // The community platform's people are never shown here (mem-09).
   useEffect(() => {
     if (!sample) return;
-    dispatch(setOpenPricingModal(true));
+    openHouseUpgrade(dispatch);
     router.replace(href());
   }, [sample, dispatch, router, href]);
   if (sample) return null;
@@ -63,7 +69,7 @@ export default function UsersAndRolesPage() {
           tenants={tenants as unknown as Tenant[]}
           username={username}
           email={email}
-          mainPlatformKey={config.mainTenantKey()}
+          mainPlatformKey={mainTenantKey}
           isAdmin={isAdmin}
           authURL={config.authUrl()}
           currentPlatformBaseDomain={config.platformBaseDomain()}

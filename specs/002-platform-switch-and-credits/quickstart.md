@@ -3,8 +3,8 @@
 ## 1. Before starting
 
 - Feature 001's uncommitted changes are committed (research R11); `git status` is clean.
-- cred-07 is answered or its default accepted; the maintainer has confirmed (or not) the User-mode
-  reading of constitution IV (plan, Constitution Check).
+- cred-07 is answered and the User-mode reading of constitution IV confirmed (the maintainer,
+  2026-12-11; spec, Session 2026-12-11).
 - Test accounts exist (`pnpm e2e:accounts`): an admin and a member of a throwaway platform with a
   paywall, the admin also linked to a second throwaway platform (the CRM's two-platform setup,
   `smooth show f2e2b7cd`), and a trial account holding only the community platform. Password

@@ -19,7 +19,8 @@ The body of a 402 for spent credits, as the chat socket frame or a REST answer c
 
 `document.dispatchEvent(new CustomEvent("creditsexhausted", { detail }))`, `detail` =
 `{ type: "credits.exhausted", error?, message?, pricing_table? }`. Dispatched by the data layer's
-402 handler, `platformFetch` and `agentTurn`; listened to by the one `CreditsProvider` of the page.
+402 handler, the SDK chat's `on402Error`, `platformFetch` and `agentTurn`; listened to by the one
+`CreditsProvider` of the page.
 A second event within 1 000 ms of the last handled one is dropped (FR-C06).
 
 ## Platform plan (read when the change-mode picker opens)
@@ -36,15 +37,16 @@ The same rule as the SDK's credit badge (web-containers 2.12.0 `credit-balance.j
 
 ## Next step (what the handler shows)
 
-`apple` | `admin-picker` (change mode, either Admin mode) | `admin-elsewhere` (cred-07 default:
-the Agentic OS) | `choose-plan` (the SDK's four cards) | `contact`. `admin-picker` is the
-provider's own state; the others are the SDK's store flags or recruit's existing behaviour.
+`apple` | `admin-picker` (change mode, either Admin mode) | `admin-no-paywall` (cred-07: the
+notice that ibl.ai adds the credits, with Contact ibl.ai, either mode) | `choose-plan` (the SDK's
+four cards) | `contact`. `admin-picker` and `admin-no-paywall` are the provider's own state; the
+others are the SDK's store flags.
 
 ## Upgrade reason (`store/upgrade-reason.ts`)
 
 | Field | Values | Set by | Cleared |
 | --- | --- | --- | --- |
-| `upgradeReason` | `"house"` \| `null` | `openHouseUpgrade()` (recruit's eight house openers), dispatched with `setOpenPricingModal(true)` | when `UpgradeModal` closes |
+| `upgradeReason` | `"house"` \| `null` | `openHouseUpgrade()` (recruit's ten house openers), dispatched with `setOpenPricingModal(true)` | when `UpgradeModal` closes |
 
 `UpgradeModal` renders "Upgrade for free" (`checkoutUrl` = the $0 checkout) for `"house"`, and
 "Choose Your Plan" (no `checkoutUrl`) for `null`, which is how the SDK's `handle402Error` leaves it.

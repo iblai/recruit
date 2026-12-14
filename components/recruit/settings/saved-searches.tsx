@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SimpleSelect } from "@/components/crm/simple-select";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { CHANNELS, PLATFORMS } from "@/lib/recruit/found";
@@ -80,6 +81,7 @@ export function SavedSearches({
   const [remove] = useDeletePeriodicAgentMutation();
   const [form, setForm] = useState<SavedSearch>(BLANK);
   const [busy, setBusy] = useState(false);
+  useHoldsEdits(changedFrom(BLANK, form));
   const searches = ((tasks.data?.results ?? []) as unknown as Task[]).filter(
     (task) => task.title.startsWith(FIND_PREFIX) && !task.one_off,
   );

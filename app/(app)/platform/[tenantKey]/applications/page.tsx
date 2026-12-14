@@ -7,7 +7,6 @@ import { ClipboardList, Kanban, Plus, Search, Table2, UserPlus } from "lucide-re
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { ThunkDispatch, UnknownAction } from "@reduxjs/toolkit";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -41,6 +40,7 @@ import { apiErrorMessage } from "@/lib/crm/errors";
 import type { Deal, DealStatus } from "@/lib/crm/types";
 import type { BulkRow } from "@/lib/recruit/sis";
 import { everyDeal, useBulkSisInvite } from "@/lib/recruit/use-sis";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 type View = "board" | "table";
 /** Board or Table, as last picked in this browser (data-model.md "On the device"). */
@@ -168,7 +168,7 @@ function Applications() {
   };
   const inviteSelected = () => {
     // The sample sends nothing: the press opens the upgrade (sis-24).
-    if (sample) return void dispatch(setOpenPricingModal(true));
+    if (sample) return void openHouseUpgrade(dispatch);
     setBulkOpen(true);
     void bulk.read([...chosen.values()]);
   };

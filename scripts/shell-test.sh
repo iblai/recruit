@@ -155,6 +155,7 @@ Touch test against $HOST — sign in on a throwaway platform, never main. Close 
   6. the upgrade dialog → Stripe checkout loads → cancel returns here
   7. narrow the window to a phone width: the layout holds
   8. right-click → Inspect → Console: no errors, no "not allowed"; on the auth page the URL carries scheme=$SCHEME (nat-11)
+  9. profile menu → Organizations: the chooser opens in this window, not the system browser; pick your platform → back in Recruit on its home (sw-08)
 EOF
 "${RUN[@]}" 2>&1 | tee "$LOG" || true
 

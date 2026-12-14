@@ -91,6 +91,7 @@ Phone checklist — $OUT/launch.png should show the app; the console is chrome:/
   5. the back key goes back, not out of the app
   6. links that open a new tab (help, the learning platform, downloads): note where they open
   7. start a Google sign-in, swipe the app away in recents, finish in Chrome → the app opens signed in (nat-08)
+  8. profile menu → Organizations: the chooser opens in the app, not Chrome; pick your platform → back in Recruit on its home (sw-08)
 EOF
 read -rp "Enter when done… "
 chk "no crash of $IDENT"                   "! grep -Eq 'Process: $IDENT|>>> $IDENT <<<|panicked at' '$LOGCAT'"

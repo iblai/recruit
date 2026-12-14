@@ -8,19 +8,17 @@ import { useDispatch, useSelector } from "react-redux";
 import { useTranslations } from "next-intl";
 import { Search } from "lucide-react";
 import { skipToken } from "@reduxjs/toolkit/query/react";
-import { InviteUserDialog } from "@iblai/iblai-js/web-containers";
 import {
   PLATFORM_SIDEBAR_NAV_MUTED,
-  PlatformAccountSheet,
   PlatformSidebar,
   PlatformSidebarCollapsedLabelFlyout,
   useSidebar,
-  type PlatformAccountTab,
   type PlatformSidebarFooterActionId,
   type PlatformSidebarSectionConfig,
   type PlatformSidebarSectionContext,
 } from "@iblai/iblai-js/web-containers/next";
-import { selectRbacPermissions, setOpenPricingModal, type Tenant } from "@iblai/iblai-js/web-utils";
+import { selectRbacPermissions, type Tenant } from "@iblai/iblai-js/web-utils";
+import { useOpenAccount, useOpenInvite } from "@/components/crm/account-sheet";
 import { useAdminMode } from "@/components/crm/admin-mode";
 import { PAGES, useCommandPalette, type PageKey } from "@/components/crm/command-palette";
 import { useSampleMode } from "@/hooks/use-sample-mode";
@@ -33,6 +31,7 @@ import { platformName } from "@/lib/iblai/platform-name";
 import { canCountNeedsYou, needsYouQueries } from "@/lib/recruit/needs-you-query";
 import { cn } from "@/lib/utils";
 import type { IblaiRootState } from "@/store/iblai-store";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 const EVERY_MINUTE = { pollingInterval: 60_000 } as const;
 
@@ -62,7 +61,7 @@ export function AppSidebar() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const dispatch = useDispatch();
-  const { href, tenantKey, username, email, isAdmin, currentTenant, tenants } = useSession();
+  const { href, tenantKey, isAdmin, currentTenant, tenants } = useSession();
   const { adminMode } = useAdminMode();
   const { isMobile, setOpenMobile } = useSidebar();
   const { open: openPalette } = useCommandPalette();
@@ -75,20 +74,20 @@ export function AppSidebar() {
   const trial = isTrialUser(tenantKey, tenants);
   const rbacPermissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s)) ?? {};
   const needsYou = useNeedsYouCount();
-  const [sheet, setSheet] = useState<PlatformAccountTab | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const openAccount = useOpenAccount();
+  const openInvite = useOpenInvite();
   const name = platformName(tenantKey, currentTenant);
 
   // The SDK closes the phone's sheet only for its own links: a dialog opened here closes it first.
   const onFooterAction = useCallback(
     (id: PlatformSidebarFooterActionId) => {
       if (isMobile) setOpenMobile(false);
-      if (trial) dispatch(setOpenPricingModal(true));
+      if (trial) openHouseUpgrade(dispatch);
       else if (id === "notifications") router.push(href("/notifications"));
-      else if (id === "invites") setInviteOpen(true);
-      else setSheet(id);
+      else if (id === "invites") openInvite();
+      else openAccount(id);
     },
-    [isMobile, setOpenMobile, trial, dispatch, router, href],
+    [isMobile, setOpenMobile, trial, dispatch, router, href, openInvite, openAccount],
   );
 
   const sections = useMemo<PlatformSidebarSectionConfig[]>(
@@ -112,54 +111,32 @@ export function AppSidebar() {
   );
 
   return (
-    <>
-      <PlatformSidebar
-        logo={<PlatformLogo tenantKey={tenantKey} name={name} home={href()} />}
-        primaryAction={{
-          label: t("newConversation"),
-          // The sample has no Chief of Staff of its own.
-          onClick: () => {
-            if (isMobile) setOpenMobile(false);
-            if (sample) dispatch(setOpenPricingModal(true));
-            else router.push(`${href()}?new=${Date.now().toString(36)}`);
-          },
-        }}
-        sections={sections}
-        footer={{
-          isAdmin,
-          isLiveAdmin: isAdmin && adminMode,
-          showTrialGatedAdminMenu: trial,
-          enableRbac: config.enableRBAC(),
-          rbacPermissions,
-          tenantKey,
-          currentTenant: (currentTenant as unknown as Tenant | undefined) ?? null,
-          notificationsAllowed: true,
-          invitesUserTypeAllowed: true,
-          supportUrl: config.helpCenterUrl(),
-          onAction: onFooterAction,
-        }}
-      />
-      <PlatformAccountSheet
-        tab={sheet}
-        onClose={() => setSheet(null)}
-        tenantKey={tenantKey}
-        username={username}
-        email={email}
-        onInviteClick={() => setInviteOpen(true)}
-        mainPlatformKey={config.mainTenantKey()}
-        authUrl={config.authUrl()}
-        currentSpa="recruit"
-        platformBaseDomain={config.platformBaseDomain()}
-        onboardingBasePath={`${config.appUrl()}${href()}`}
-        enableRbac={config.enableRBAC()}
-        rbacPermissions={rbacPermissions}
-      />
-      <InviteUserDialog
-        isOpen={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        tenant={tenantKey}
-      />
-    </>
+    <PlatformSidebar
+      logo={<PlatformLogo tenantKey={tenantKey} name={name} home={href()} />}
+      primaryAction={{
+        label: t("newConversation"),
+        // The sample has no Chief of Staff of its own.
+        onClick: () => {
+          if (isMobile) setOpenMobile(false);
+          if (sample) openHouseUpgrade(dispatch);
+          else router.push(`${href()}?new=${Date.now().toString(36)}`);
+        },
+      }}
+      sections={sections}
+      footer={{
+        isAdmin,
+        isLiveAdmin: isAdmin && adminMode,
+        showTrialGatedAdminMenu: trial,
+        enableRbac: config.enableRBAC(),
+        rbacPermissions,
+        tenantKey,
+        currentTenant: (currentTenant as unknown as Tenant | undefined) ?? null,
+        notificationsAllowed: true,
+        invitesUserTypeAllowed: true,
+        supportUrl: config.helpCenterUrl(),
+        onAction: onFooterAction,
+      }}
+    />
   );
 }
 

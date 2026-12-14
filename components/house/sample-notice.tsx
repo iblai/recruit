@@ -3,7 +3,7 @@
 import { useDispatch } from "react-redux";
 import { useTranslations } from "next-intl";
 import { Info } from "lucide-react";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 /** On the community platform every page sits under this line: recruit's sample, and the way to one's own (smp-01, mob-08). */
 export function SampleNotice() {
@@ -16,7 +16,7 @@ export function SampleNotice() {
       <button
         type="button"
         className="font-medium text-gray-900 underline underline-offset-4"
-        onClick={() => dispatch(setOpenPricingModal(true))}
+        onClick={() => openHouseUpgrade(dispatch)}
       >
         {t("create")}
       </button>

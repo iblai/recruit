@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TagChip } from "@/components/crm/tag-chip";
 import { TagColorSwatches, isValidHex } from "@/components/crm/tags/tag-color-picker";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useCreateTagMutation } from "@/lib/crm/api";
 import { isTaken, toastApiError } from "@/lib/crm/errors";
 
@@ -36,17 +37,20 @@ export function TagDialog({
   const tm = useTranslations("crm");
   const [create, { isLoading }] = useCreateTagMutation();
   const [name, setName] = useState("");
-  const [color, setColor] = useState(defaultColor);
+  // The palette's next color until one is picked: the list may arrive after the dialog opened.
+  const [picked, setPicked] = useState<string | null>(null);
+  const color = picked ?? defaultColor;
   const [touched, setTouched] = useState(false);
   const [taken, setTaken] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName("");
-    setColor(defaultColor);
+    setPicked(null);
     setTouched(false);
     setTaken(false);
-  }, [open, defaultColor]);
+  }, [open]);
+  useHoldsEdits(open && (name !== "" || picked !== null));
 
   const missing = !name.trim();
   const problem = touched && missing ? t("nameRequired") : taken ? tm("taken") : null;
@@ -101,7 +105,7 @@ export function TagDialog({
           </div>
           <div className="grid gap-2">
             <p className="text-sm leading-none font-medium text-gray-700">{t("color")}</p>
-            <TagColorSwatches color={color} onChange={setColor} />
+            <TagColorSwatches color={color} onChange={setPicked} />
           </div>
           <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2.5">
             <span className="text-muted-foreground text-xs">{t("preview")}</span>

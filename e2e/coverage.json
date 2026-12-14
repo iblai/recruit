@@ -515,7 +515,8 @@
         "tag-07": "a name another tag holds, 64 characters at most, says Already in use on this platform beside the field",
         "tag-08": "a CRM Viewer who renames, recolors, deletes or creates a tag is told they don’t have permission",
         "tag-09": "Add tag on a prospect, school or application searches the platform’s tags, attaches, detaches or creates one",
-        "tag-10": "× on a chip detaches the tag; a refusal shows the platform’s message"
+        "tag-10": "× on a chip detaches the tag; a refusal shows the platform’s message",
+        "tag-11": "New tag keeps a typed name and a picked color when the list arrives after it opened; until one is picked, the color is the palette’s next"
       }
     },
     "fun": {
@@ -1244,6 +1245,49 @@
         "sis-35": "a status that can’t be read says so with no Invite to the SIS, and enrolling still works, inviting no one",
         "sis-36": "when the selected students can’t be read the dialog says so and nothing is sent",
         "sis-37": "a CRM Inviter’s prospect page shows In the SIS for a linked prospect and no SIS status otherwise, reading no records"
+      }
+    },
+    "cred": {
+      "file": "e2e/journeys/cred.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]"],
+      "checkpoints": {
+        "cred-01": "an admin on a platform with billing on, refused a Chief of Staff turn for credits, sees the SDK’s toast and the plan picker over the same page, in change mode",
+        "cred-02": "in change mode the platform’s plan reads “Current Plan”, and a platform on the main platform’s free trial has no card marked",
+        "cred-03": "a plan change the platform confirms shows in the credit badge and the picker without a reload",
+        "cred-04": "Add One-Time Credits closes the picker, turns Admin mode on if it was off, and opens Account on Billing",
+        "cred-05": "an admin in User mode gets the same picker and stays in User mode until Add One-Time Credits",
+        "cred-06": "when the platform’s plan can’t be read, a message says so and no picker opens",
+        "cred-07": "an admin on a platform with no paywall gets a notice that ibl.ai adds its credits, with Contact ibl.ai mailing the support address, and no other app opens",
+        "cred-08": "a refusal of recruit’s own agent calls (a page draft, an enrichment) keeps its local error and opens the role’s next step once",
+        "cred-09": "an admin refused in an SDK settings tab gets the same picker once, and no other app opens",
+        "cred-10": "one refusal arriving twice within a second opens the next step once",
+        "cred-11": "an item paywall’s 402 is not handled as spent credits",
+        "cred-12": "a refusal while a next step is open stacks no second dialog",
+        "cred-13": "a member out of credits gets the SDK’s contact-your-admin notice, whose Contact Now mails the platform’s support address",
+        "cred-14": "a refusal carrying a pricing table, or a trial user’s, opens the SDK’s “Choose Your Plan” with the main platform’s cards, not “Upgrade for free”",
+        "cred-15": "a member of a platform flagged as advertising gets the same “Choose Your Plan”",
+        "cred-16": "a build that may not sell in the app shows the SDK’s Apple notice instead of any checkout",
+        "cred-17": "after a “Choose Your Plan” was closed, a trial user’s footer row or sample write opens “Upgrade for free”"
+      }
+    },
+    "sw": {
+      "file": "e2e/journeys/sw.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]"],
+      "checkpoints": {
+        "sw-01": "in an unlocked build the profile menu offers Organizations, whatever number of platforms the user holds",
+        "sw-02": "Organizations opens the sign-in app’s chooser in its own tab, asked to switch and to return to recruit, and the page stays as it was",
+        "sw-03": "closing the chooser without picking changes nothing: same platform, same session",
+        "sw-04": "picking a platform hands this tab the new session and opens that platform’s Home",
+        "sw-05": "a second tab with no work in progress moves to the new platform’s Home once the new session is stored, and never asks to sign in again for the old one",
+        "sw-06": "the profile menu’s platform row opens platform settings only for those who may manage it and never on the community platform; for anyone else it is a label",
+        "sw-07": "a locked build offers no Organizations item and no platform row",
+        "sw-08": {
+          "description": "in the desktop or mobile shell, Organizations opens the chooser in the app’s own window, and its hand-back returns to recruit there",
+          "proof": "scripts/shell-test.sh"
+        },
+        "sw-09": "a second tab holding unsaved changes or a running request stays after the switch and says “You switched to {platform} in another tab.” with Go, which opens the new platform’s Home",
+        "sw-10": "once that tab’s changes are saved or discarded and its requests have ended, it follows to the new platform’s Home by itself",
+        "sw-11": "a save from that tab on the old platform fails where they acted with the switch message, and nothing is sent"
       }
     }
   }

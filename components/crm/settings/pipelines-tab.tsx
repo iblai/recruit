@@ -73,6 +73,7 @@ import {
 } from "@/lib/crm/pipelines";
 import type { Pipeline, PipelineInput, PipelineStage, PipelineStageInput } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 
 const PAGE_SIZE = 100;
 const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
@@ -622,6 +623,10 @@ function FunnelDialog({
     setTouched(false);
     setTaken(false);
   }, [open]);
+  useHoldsEdits(
+    open &&
+      changedFrom({ fields: NO_NAME, days: "30", isDefault: false }, { fields, days, isDefault }),
+  );
 
   const rotten = staleDays(days);
 
@@ -753,6 +758,10 @@ function StageDialog({
     setTouched(false);
     setTaken(false);
   }, [open]);
+  useHoldsEdits(
+    open &&
+      changedFrom({ fields: NO_NAME, chance: "50", outcome: "open" }, { fields, chance, outcome }),
+  );
 
   const probability = wholeNumber(chance, 0, 100);
 

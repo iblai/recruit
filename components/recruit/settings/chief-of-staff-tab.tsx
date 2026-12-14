@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useAdminMode } from "@/components/crm/admin-mode";
 import { ChiefOfStaffSetupCard, SetupLog } from "@/components/recruit/chief-of-staff/setup-card";
 import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
@@ -37,13 +38,14 @@ export function ChiefOfStaffTab() {
   const [institution, setInstitution] = useState<string | null>(null);
   const [manualId, setManualId] = useState("");
   const [saving, setSaving] = useState(false);
+  const named = settings.institutionName ?? (branding.name !== tenantKey ? branding.name : "");
+  useHoldsEdits((institution !== null && institution.trim() !== named) || manualId.trim() !== "");
 
   // The community platform has no Chief of Staff of its own (cos-25).
   if (sample) return <ChiefOfStaffSetupCard compact />;
   if (isLoading) return <LoadingScreen className="h-96 min-h-0 bg-transparent" />;
 
-  const name =
-    institution ?? settings.institutionName ?? (branding.name !== tenantKey ? branding.name : "");
+  const name = institution ?? named;
   const canRun = isAdmin && adminMode && !error;
 
   const setUp = async () => {

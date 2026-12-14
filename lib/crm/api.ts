@@ -13,11 +13,11 @@ import {
   type FetchArgs,
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
 import { LOCAL_STORAGE_KEYS, redirectToAuthSpa } from "@/lib/iblai/auth-utils";
 import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import { readCurrentTenantKey, tenantKeyFromPath } from "@/lib/iblai/tenant";
+import { staleWriteRefusal } from "@/lib/iblai/tenant-follow";
 import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
 import { CRM_APP, SCOPE_MISSING, isOwnRecords } from "@/lib/crm/app";
 import { detailOf } from "@/lib/crm/detail";
@@ -66,6 +66,7 @@ import type {
   WebFormListParams,
   WebFormSubmission,
 } from "@/lib/crm/types";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 export const CRM_TAG_TYPES = [
   "Person",
@@ -172,10 +173,13 @@ const baseQuery: typeof rawBaseQuery = async (args, api, extra) => {
       visitor: sampleVisitor(),
     });
     if (data !== undefined && data !== NOT_FOUND) return { data };
-    if (data === undefined) api.dispatch(setOpenPricingModal(true));
+    if (data === undefined) openHouseUpgrade(api.dispatch);
     const error: CrmApiError = { status: data === NOT_FOUND ? 404 : "SAMPLE", detail: "" };
     return { error: error as unknown as FetchBaseQueryError };
   }
+  // A tab left behind by a switch in another tab writes nothing (FR-S06).
+  const stale = staleWriteRefusal(request.method, pathname);
+  if (stale) return { error: stale as unknown as FetchBaseQueryError };
   const platform = tenantKeyFromPath(pathname) ?? readCurrentTenantKey();
   const result = await scopedQuery(request, api, extra, platform);
   if (!result.error) return result;

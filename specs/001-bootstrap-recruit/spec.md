@@ -106,7 +106,7 @@ fit on a phone (US24).
 | `/platform/[tenantKey]/schools`, `…/schools/[id]`                    | members and admins                                                             | schools and partners                                                      | US8                         | sch-01 to sch-19                                                                                   |
 | `/platform/[tenantKey]/applications`, `…/applications/[id]`          | members and admins                                                             | the board, the table and an application                                   | US4                         | app-01 to app-48                                                                                   |
 | `/platform/[tenantKey]/activities`                                   | members and admins                                                             | the activity schedule                                                     | US5                         | act-01 to act-21                                                                                   |
-| `/platform/[tenantKey]/tags`                                         | members and admins                                                             | tags                                                                      | US20                        | tag-01 to tag-10                                                                                   |
+| `/platform/[tenantKey]/tags`                                         | members and admins                                                             | tags                                                                      | US20                        | tag-01 to tag-11                                                                                   |
 | `/platform/[tenantKey]/landing-pages`, `…/landing-pages/[slug]`      | members read; admins in Admin mode edit                                        | the pages list and the editor                                             | US6, US18                   | page-01 to page-67                                                                                 |
 | `/platform/[tenantKey]/needs-you`                                    | every member                                                                   | shortlists, handoffs, drafts and pages to approve                         | US11                        | need-01 to need-16                                                                                 |
 | `/platform/[tenantKey]/conversations`, `…/conversations/[sessionId]` | admins in Admin mode; a handed-over conversation for its counselor             | Recruit's chats                                                           | US19                        | conv-01 to conv-09                                                                                 |
@@ -161,7 +161,7 @@ Changes lists. Its per-request content policy is carried, on every page (FR-006)
 | 27  | Events and taster courses      | Admin, Visitor                       | tst-01 to tst-11                                     | US18            |
 | 28  | Conversations                  | Admin                                | conv-01 to conv-09                                   | US19            |
 | 29  | Scoreboard                     | Admin                                | score-01 to score-09                                 | US19            |
-| 30  | Tags                           | Member                               | tag-01 to tag-10                                     | US20            |
+| 30  | Tags                           | Member                               | tag-01 to tag-11                                     | US20            |
 | 31  | Branding and ad tags           | Admin, Visitor                       | brand-01 to brand-09                                 | US21            |
 | 32  | Notifications                  | Anyone signed in                     | notif-01 to notif-05                                 | US23            |
 | 33  | Phone                          | Admin on a phone                     | mob-01 to mob-09                                     | US24            |
@@ -269,7 +269,7 @@ User mode; as a member, see only what members see.
 12. **Given** an admin opens Management › Onboarding, **Then** the agent link to copy is `<this site>/platform/<platform>/onboarding/<agent>`. _(nav-12, was H10)_
 13. **Given** any page, **Then** the breadcrumbs start with the platform's name (for a platform with no name, the institution name from Branding) and name every page, Needs you, Conversations, Scoreboard, Recruit and onboarding included; no crumb links to a page that does not exist. _(nav-13, changed)_
 14. **Given** any page but Home, **When** they press Chief of Staff in the top bar, **Then** the side panel opens or closes, remembered in this browser. _(nav-14)_
-15. **When** they open the profile menu, **Then** it shows their profile, the Account tab (admins), the platform switcher (two or more platforms, unnamed ones as "Platform <key>"), Help (a new tab), Log out and the platform's name. _(nav-15, changed)_
+15. **When** they open the profile menu, **Then** it shows their profile, the Account tab (admins), the platform's name (unnamed ones as "Platform <key>"), Organizations in an unlocked build whatever number of platforms they hold (spec 002, sw-01), Help (a new tab) and Log out. _(nav-15, changed)_
 16. **Given** an admin, or anyone on the community platform, **When** they flip User / Admin, **Then** the admin rows appear or go, the choice is kept per platform in this browser, and leaving Admin mode on an admin page (Settings, Users & roles, Recruit, Scoreboard, Conversations) goes Home. _(nav-16, was S4, changed)_
 17. **Given** a member, or an admin in User mode, **When** they open Settings, Recruit, Scoreboard, Conversations or Users & roles by address, **Then** Home opens. _(nav-17, was S4)_
 18. **Given** a conversation was handed to them, **When** they open its address outside Admin mode, **Then** it opens; only the list of conversations is for admins. _(nav-18)_
@@ -989,7 +989,7 @@ switching platforms in another.
 9. **Given** one such refusal, **Then** every page of the visit shows it until the platform is checked again on reload, the setup wizard included. _(err-10)_
 10. **Given** the network is down, **When** a request fails, **Then** "Network error — check your connection." shows where they acted. _(err-12)_
 11. **Given** they lack the CRM permission, **When** the platform answers 403, **Then** "You don’t have permission to do that" shows. _(err-13, changed)_
-12. **Given** a tab left behind after a switch in another tab, **When** its platform no longer matches the session, **Then** it goes to `/` unless a switch is under way. _(err-16)_
+12. **Given** a tab left behind after a switch in another tab, **When** its platform no longer matches the session, **Then** it goes to `/` unless a switch is under way or it holds work in progress (spec 002, sw-09). _(err-16)_
 
 ---
 
@@ -1198,6 +1198,7 @@ Viewer, see each write refused.
 8. **Given** a CRM Viewer, **When** they rename, recolor, delete or create, **Then** "You don’t have permission to do that" shows. _(tag-08, changed)_
 9. **Given** a prospect, school or application, **When** they press Add tag, **Then** "Find or create a tag…" searches the platform's tags; picking one attaches or detaches it, "Create “<text>”" creates and attaches it, and "No matching tag." or "No tags yet." shows when there is nothing. _(tag-09, changed)_
 10. **When** they press × on a chip, **Then** the tag detaches; a refusal shows the platform's message. _(tag-10)_
+11. **Given** New tag is open, **When** the list arrives after they typed a name or picked a color, **Then** both stay; until they pick one, the color is the palette's next. _(tag-11, new)_
 
 ---
 
@@ -1342,7 +1343,7 @@ setup; as a member with a form, answer it.
 20. **Given** they cancel the checkout, **Then** they come back the same way, still on their old platform. _(house-21)_
 21. **Given** a trial user on a desktop, **Then** the credit badge shows their credits, and its panel names the plan Trial with Upgrade. _(house-22, was H16, changed)_
 22. **When** they press Upgrade, **Then** the plan picker opens with the community platform's plans, and a chosen plan's checkout returns through the sign-in app to recruit. _(house-23, was H16, changed)_
-23. **Given** the platform answers with a pricing table (402), **Then** the upgrade dialog opens. _(house-24)_
+23. **Given** the platform answers with a pricing table (402), **Then** the SDK's "Choose Your Plan" opens with the main platform's plans (spec 002, cred-14). _(house-24)_
 24. **Given** a signed-in user opens a platform they are not a member of, **Then** they see its logo and name (its key until the name loads) and "You’re not a member of {name} yet…", with no shell. _(house-12, was H3)_
 25. **When** they press Join {name}, **Then** the sign-in app's join page for that platform opens and returns to this address. _(house-13, was H3)_
 26. **When** they press Create Your Own Platform, **Then** ibl.ai's free sign-up opens with their email and returns through the sign-in app to recruit. _(house-14, was H4)_
@@ -2123,9 +2124,11 @@ the entry goes once its release is in production and recruit has taken it.
 | The SDK asking recruit's desktop shell for the OS's commands (FR-250) | inside a shell the SDK asks for the OS's local-model commands (`check_ollama_status`, `get_system_memory`) and its computer-use driver's (`check_cua_driver_status`), which recruit's shell doesn't have, and logs each refusal; the journeys ignore those three logs | those checks only where the host says it has the feature | none yet |
 | The SDK's activity rows (FR-250) | Settings › Schedule's list of runs makes each row a `div` with the button role and puts its own controls inside it, which axe fails as nested controls; the audit skips that rule on those rows only | the row's open action a button beside its controls | none yet |
 | The SDK's prompt gallery tabs (FR-250) | the composer's Prompt Gallery draws its category tabs with no tab panels, so each tab's `aria-controls` names an element that isn't there, which axe's ARIA values rule fails; the audit skips that rule on those tabs only | the tabs given their panels, or no `aria-controls` | none yet |
+| The SDK's auto-recharge chip (FR-250) | Account › Billing shows auto-recharge's state in a chip of #6a7282 on #f3f4f6 (4.4:1); the audit skips that chip only | a grey of 4.5:1 or more on the chip's tint | none yet |
 | The SDK's task run greys (FR-250) | a task's run logs title their stat cards in #898989 (3.5:1 on white), and the selected task's time line is #6b7280 on its blue; the audit skips those two only | greys of 4.5:1 or more on their backgrounds | none yet |
 | The SDK's Web Crawler icon (SC-003, rec-27) | Sources › Add Resources shows the Web Crawler's icon from `/la-toile.png`, which the SDK doesn't ship; recruit serves the OS's copy from `public/la-toile.png`, to be removed with this entry | the SDK bundling or inlining the icon | none yet |
 | The SDK's data layer passing on a refusal's status and message (SC-008) | it throws `{status, data}` and RTK reduces that to `{}`; recruit's own settings writes and the agent tabs' grant read go around it, and the SDK's other reads (conversations, the Scoreboard's chat tiles, schedules, saved searches, the first-run check) show a general message | the data layer returning `{ error }` with the platform's status and body | none yet |
+| The data layer handing on a refusal for credits at once (spec 002, cred-09) | it asks again five times with growing waits before its 402 handler runs, so an SDK tab's refusal (Sources' upload) reads “Submitting” for about 31 s before the plan picker opens | 402 among the statuses the data layer never retries, beside 400, 401 and 403 | none yet |
 | The SDK's history list saying when it can't be read (conv-01) | a failed read of Recruit's chats shows "No conversations found" | the history tab showing its read's error | none yet |
 | A billing refusal when a public conversation starts (chat-07) | a refusal during a reply reads "The agent can’t answer right now. Please contact the admissions office."; one when the conversation starts shows nothing, as the SDK drops session errors for an agent anyone can view | the SDK passing that 402 to `on402Error` for a public agent | none yet |
 | The SDK's credit badge asking about in-app purchase (FR-262, nat-15) | on macOS and iOS the badge's Upgrade, Add credits and plan buttons show the restriction notice even in a build with in-app purchase | the badge asking `isInAppPurchaseAllowed`, as the SDK's other purchase gates do | none yet |

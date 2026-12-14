@@ -31,6 +31,7 @@ import {
   StageCodeSelect,
 } from "@/components/recruit/landing-pages/landing-page-dialog";
 import { LessonsEditor } from "@/components/recruit/landing-pages/lessons-editor";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
   errorStatus,
@@ -145,6 +146,7 @@ export default function LandingPageEditor() {
     { label: draft?.title || stored?.name || t("loading") },
   ]);
   useLeaveGuard(dirty, setLeaving);
+  useHoldsEdits(dirty);
 
   if (isLoading || (stored && !draft)) return <LoadingScreen className="min-h-0 flex-1" />;
   if (!stored || !draft) {

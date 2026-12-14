@@ -14,8 +14,9 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain — one remains (cred-07); cred-14, sw-01 and the
-      User-mode and other-tab questions were answered by the user on 2026-12-09
+- [x] No [NEEDS CLARIFICATION] markers remain — cred-07 was answered by the maintainer on
+      2026-12-11; cred-14, sw-01 and the User-mode and other-tab questions were answered by the
+      user on 2026-12-09
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic
@@ -34,5 +35,6 @@
 ## Notes
 
 - Clarify first ran without the maintainer; four answers from the user followed the same day and
-  are recorded in the spec's Clarifications session. cred-07 stays open. The User-mode reading of
-  constitution IV awaits the maintainer's confirmation.
+  are recorded in the spec's Clarifications session. On 2026-12-11 the maintainer answered cred-07
+  and confirmed the User-mode reading of constitution IV (Session 2026-12-11); re-validated
+  2026-12-12, with no markers left in the spec.

@@ -33,6 +33,7 @@ import {
 import { isTaken, toastApiError } from "@/lib/crm/errors";
 import { formatDate } from "@/lib/crm/format";
 import type { LeadSource } from "@/lib/crm/types";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 
 // The page size `listLeadSources` asks for.
 const PAGE_SIZE = 100;
@@ -222,6 +223,7 @@ function SourceDialog({
     setTouched(false);
     setTaken(false);
   }, [open]);
+  useHoldsEdits(open && changedFrom(NO_NAME, fields));
 
   const submit = async () => {
     setTouched(true);

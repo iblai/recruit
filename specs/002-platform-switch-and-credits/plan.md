@@ -14,7 +14,9 @@ Bring recruit to the SDK's current switching and credits design, on the SDK it a
   the SDK settings tabs', the data layer's, and recruit's own `platformFetch` and agent turns
   through a `creditsexhausted` DOM event) and hands it to the SDK's `handle402Error` (R5).
   - An admin, in either mode, gets the SDK plan picker in change mode over the page; Add One-Time
-    Credits turns Admin mode on if it was off and opens Account › Billing (R4).
+    Credits turns Admin mode on if it was off and opens Account › Billing (R4). On a platform with
+    no paywall, where Account has no Billing tab, a notice says ibl.ai adds the credits, with
+    Contact ibl.ai (cred-07).
   - A trial user, an advertising platform's member or a refusal with a pricing table gets the SDK's
     four-card "Choose Your Plan"; the house trial gate keeps "Upgrade for free", told apart by a
     reason marker beside the SDK's shared flag (R6).
@@ -26,8 +28,9 @@ Bring recruit to the SDK's current switching and credits design, on the SDK it a
   old platform fail before anything is sent (R13).
 - **The registry**: the journey check reads every feature's checkpoints (R10).
 
-One decision stays open: cred-07 (an admin whose platform has no paywall). Its default in R4 keeps
-today's behaviour; an answer that differs changes T013 only.
+The maintainer settled both open points on 2026-12-11 (spec, Session 2026-12-11): cred-07 is a
+notice in recruit with Contact ibl.ai (R4, T013), and the User-mode reading of constitution IV
+stands.
 
 ## Technical Context
 
@@ -58,7 +61,7 @@ settled within 10 s of the new session (SC-003).
 **Constraints**: English only; the SDK's components as shipped; no new route, server code or
 endpoint; the files feature 001's session holds uncommitted (R11) are edited only after they land.
 
-**Scale/Scope**: about seventeen source files changed (eight of them the house upgrade openers, a
+**Scale/Scope**: about nineteen source files changed (ten of them the house upgrade openers, a
 one-line change each, plus the audited edit forms of R12), eight added; 28 checkpoints (cred-01 to
 cred-17, sw-01 to sw-11).
 
@@ -75,7 +78,7 @@ touch).
 | II. Existing endpoints, one server | reads the billing account through the SDK hook; no route, server code or proxy added | Pass |
 | II. Community platform's sample | the sample makes no credits-spending call; sample writes still open "Upgrade for free" (cred-17) | Pass |
 | III. Fail loudly | a failed plan read says so (FR-C04); local errors stay beside the global step (FR-C05); no SDK path left pushing a parameter recruit ignores (FR-C09); a stale tab's write fails before sending (FR-S06) | Pass |
-| IV. Records private; admin gate | admin decided by `is_admin` on the address's platform. The picker opens in User mode too and Admin mode is entered only on Add One-Time Credits: the user's decision of 2026-12-09, read as "a dialog, not an admin surface". **The maintainer has not confirmed that reading**; the constitution is not amended | Pass on the user's reading, pending the maintainer |
+| IV. Records private; admin gate | admin decided by `is_admin` on the address's platform. The picker opens in User mode too and Admin mode is entered only on Add One-Time Credits: the user's decision of 2026-12-09, read as "a dialog, not an admin surface", confirmed by the maintainer on 2026-12-11; the constitution is not amended | Pass |
 | V. English, "platform" | new strings in `messages/en.json`; the SDK's "organization" toasts listed under Waiting | Pass |
 | VI. Done end to end | gates, then journeys `cred` and `sw` on a throwaway platform; no SDK bump (R1) | Pass |
 | VII. Staff in charge | not touched | n/a |

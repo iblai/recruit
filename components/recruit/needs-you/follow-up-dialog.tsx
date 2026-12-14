@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminMode } from "@/components/crm/admin-mode";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
   useGetPersonQuery,
@@ -78,6 +79,9 @@ export function FollowUpDialog({
     const record = activity?.metadata?.follow_up as FollowUpRecord | undefined;
     setUnknown(!!record?.approved || !!record?.unknown);
   }, [activity]);
+  useHoldsEdits(
+    !!activity && (subject !== (activity.title ?? "") || body !== (activity.comment ?? "")),
+  );
 
   if (!activity) return null;
   const channel = followUpOf(activity)?.channel ?? "email";

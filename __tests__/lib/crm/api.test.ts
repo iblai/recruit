@@ -320,6 +320,33 @@ describe("on the community platform (FR-220)", () => {
   });
 });
 
+describe("a tab left on another platform (R13, FR-S06)", () => {
+  /** The session another tab switched to, while this one is still on its own platform's page. */
+  const switched = () =>
+    visit(`/platform/p${++platforms}/prospects`, {
+      dm_token: "t0k3n",
+      tenant: "acme",
+      tenants: JSON.stringify([{ key: "acme", platform_name: "Acme University" }]),
+    });
+
+  it("sends no write, failing it in the switch's words", async () => {
+    switched();
+    const { store } = newStore();
+    await expect(run(store, "createPerson", { name: "Ada" })).rejects.toEqual({
+      status: "STALE",
+      detail: "You switched to Acme University in another tab. Go there, or reload, to carry on.",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("still reads, as the platform answers them", async () => {
+    switched();
+    const { store } = newStore();
+    await run(store, "listPersons");
+    expect(sent()).toEqual(["GET /overview/", "GET /persons/"]);
+  });
+});
+
 describe("a failed call", () => {
   /** The platform answers `body` with `status` to a list, once the scope is confirmed. */
   async function failing(status: number, body: unknown) {

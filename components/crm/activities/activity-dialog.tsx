@@ -22,6 +22,7 @@ import { InfoTip } from "@/components/crm/info-tip";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { SearchSelect, type SearchResults } from "@/components/crm/search-select";
 import { SimpleSelect } from "@/components/crm/simple-select";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { fromLocalInput, toLocalInput } from "@/lib/crm/activities";
 import {
@@ -130,6 +131,7 @@ export function ActivityDialog({
     setDraft(draftOf(activity, userId));
     setTouched(false);
   }, [open, activity, userId]);
+  useHoldsEdits(open && changedFrom(draftOf(activity, userId), draft));
 
   // An edited activity's records, read for their names.
   const person = useGetPersonQuery(draft.person, {

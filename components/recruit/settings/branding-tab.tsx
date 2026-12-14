@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { EmptyState } from "@/components/crm/empty-state";
 import { BrandBand } from "@/components/landing/landing-page-view";
 import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { isAdsLabel, isGoogleTagId, isMetaPixelId } from "@/lib/recruit/ad-tags";
@@ -99,6 +100,12 @@ function BrandingCard({
   }));
   const [tried, setTried] = useState(false);
   const { busy, save } = useSave(update, t("saved"));
+  // Compared as a save stores them: trimmed.
+  useHoldsEdits(
+    (Object.keys(values) as BrandingField[]).some(
+      (k) => values[k].trim() !== text(settings[k]).trim(),
+    ),
+  );
   const bad = new Set(tried ? brandingProblems(values) : []);
   // What a page shows with these values, its fallbacks and readable accent included.
   const brand = (recruit: Partial<Record<BrandingField, string>>) =>
@@ -230,6 +237,7 @@ function AdTagsCard({ settings, update }: { settings: RecruitSettings; update: U
     metaPixelId: text(settings.metaPixelId),
   }));
   const { busy, save } = useSave(update, t("saved"));
+  useHoldsEdits(AD_FIELDS.some((f) => values[f.key].trim() !== text(settings[f.key]).trim()));
   const bad = (f: AdField) => values[f.key].trim() !== "" && !f.valid(values[f.key].trim());
 
   return (

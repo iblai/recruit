@@ -18,6 +18,7 @@ import {
   topBannerReducer,
 } from "@iblai/iblai-js/web-utils";
 import { crmApi } from "@/lib/crm/api";
+import { upgradeReasonReducer } from "@/store/upgrade-reason";
 
 type RtkApi = { reducerPath: string; reducer: Reducer; middleware: Middleware };
 
@@ -45,6 +46,7 @@ const appReducers = {
   imagePreviews: imagePreviewsReducer,
   appleRestriction: appleRestrictionReducer,
   monetization: monetizationSlice.reducer,
+  upgradeReason: upgradeReasonReducer,
 };
 
 const claimedTwice = sdkApis

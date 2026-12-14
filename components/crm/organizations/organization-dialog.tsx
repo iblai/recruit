@@ -25,6 +25,7 @@ import {
   withAddressLine,
   type AddressKey,
 } from "@/components/crm/organizations/school-type";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { useCreateOrganizationMutation } from "@/lib/crm/api";
 import { isTaken, toastApiError } from "@/lib/crm/errors";
@@ -67,6 +68,13 @@ export function OrganizationDialog({
     setOwner(userId);
     setTaken(false);
   }, [open, userId]);
+  useHoldsEdits(
+    open &&
+      changedFrom(
+        { name: "", type: "", address: NO_ADDRESS, owner: userId },
+        { name, type, address, owner },
+      ),
+  );
 
   const submit = async () => {
     if (!name.trim() || isLoading) return;

@@ -2104,6 +2104,21 @@
       "back": "Back"
     }
   },
+  "credits": {
+    "planFailed": "Recruit couldn’t read this platform’s plan. Try again in a moment.",
+    "noPaywall": {
+      "title": "{platform} is out of credits",
+      "body": "ibl.ai adds this platform’s credits. Contact ibl.ai to add more.",
+      "contact": "Contact ibl.ai",
+      "subject": "Out of credits: {platform}",
+      "mailBody": "Please add credits to {platform} ({key})."
+    }
+  },
+  "switch": {
+    "notice": "You switched to {platform} in another tab.",
+    "go": "Go",
+    "staleWrite": "You switched to {platform} in another tab. Go there, or reload, to carry on."
+  },
   "offline": {
     "title": "You’re offline",
     "body": "Recruit can’t reach the internet right now. Check your connection.",

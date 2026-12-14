@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { iblaiStore } from "@/store/iblai-store";
 import { storageService } from "@/lib/iblai/storage-service";
 import config from "@/lib/iblai/config";
+import { bodyOf, dispatchCreditsExhausted } from "@/lib/iblai/credits";
 import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import { readStoredTenantKey, readTenants, readUsername } from "@/lib/iblai/tenant";
 import { decideEntry } from "@/lib/iblai/house-journeys";
@@ -103,8 +104,10 @@ function Providers({ children }: { children: ReactNode }) {
       config.legacyLmsUrl(),
       storageService,
       // The DM answers an ended session 403 on most views: a refusal asks whether it ended (auth-21).
+      // Spent credits go to the platform page's handler (spec 002, FR-C01).
       {
         401: () => void redirectToAuthSpa(undefined, undefined, true),
+        402: (error: unknown) => dispatchCreditsExhausted(bodyOf(error)),
         403: () => void signInIfSessionEnded(),
       },
       undefined,
@@ -144,25 +147,6 @@ function Providers({ children }: { children: ReactNode }) {
       ? decideEntry({ routeOrg: routeTenant, stored: storedTenant, tenants, locked: shell.locked })
           .org
       : "";
-
-  // A switch made in another tab: once it is over, a tab on another platform goes to `/` (err-16).
-  useEffect(() => {
-    if (skip || !requestedTenant) return;
-    let stale = false;
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === LOCAL_STORAGE_KEYS.TENANT && e.newValue && e.newValue !== requestedTenant)
-        stale = true;
-    };
-    const follow = setInterval(() => {
-      if (stale && !isTenantSwitchInProgress() && readStoredTenantKey() !== requestedTenant)
-        window.location.href = "/";
-    }, 2000);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      clearInterval(follow);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [skip, requestedTenant]);
 
   // The session mirrors into the cross-app `ibl_*` cookies on real hosts only: on localhost every
   // dev server shares them, and on *.iblai.me they belong to unrelated apps.

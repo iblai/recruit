@@ -28,6 +28,7 @@ import {
   type Picked,
 } from "@/components/crm/deals/pickers";
 import { SchoolSelect } from "@/components/crm/people/school-select";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
   useCreateDealMutation,
@@ -148,13 +149,20 @@ export function DealDialog({
   const [draft, setDraft] = useState(() => blank(userId, funnel));
   const [touched, setTouched] = useState(false);
   const [now] = useState(() => new Date());
-  const set = (next: Partial<Draft>) => setDraft((d) => ({ ...d, ...next }));
+  // What the user changed, apart from what the dialog fills in itself.
+  const [edited, setEdited] = useState(false);
+  useHoldsEdits(open && edited);
+  const set = (next: Partial<Draft>) => {
+    setEdited(true);
+    setDraft((d) => ({ ...d, ...next }));
+  };
 
   // A fresh form each time it opens.
   useEffect(() => {
     if (!open) return;
     setDraft(blank(userId, funnel));
     setTouched(false);
+    setEdited(false);
     // The page's funnel only fills an empty one, below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, userId]);
@@ -253,6 +261,7 @@ export function DealDialog({
                 invalid={touched && !draft.person}
                 onChange={(id, option) => {
                   const picked = option?.record as Person | undefined;
+                  setEdited(true);
                   setDraft((d) => ({
                     ...d,
                     person: null,

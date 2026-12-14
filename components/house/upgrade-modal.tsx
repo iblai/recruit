@@ -11,32 +11,42 @@ import {
   setOpenAppleRestrictionModal,
   setOpenContactAdminModal,
   setOpenPricingModal,
+  useSubscriptionConfig,
 } from "@iblai/iblai-js/web-utils";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
-import { createPlatformUrl, loginReturnUrl, mainOrg } from "@/lib/iblai/house-journeys";
+import { createPlatformUrl, loginReturnUrl } from "@/lib/iblai/house-journeys";
 import { shell } from "@/lib/iblai/native";
+import { setUpgradeReason, type UpgradeReason } from "@/store/upgrade-reason";
 
 type State = {
   subscription?: { openPricingModal?: boolean; openContactAdminModal?: boolean };
   appleRestriction?: { openAppleRestrictionModal?: boolean };
+  upgradeReason?: UpgradeReason;
 };
 
 /**
- * The SDK's "Upgrade for free" dialog (house-19, house-20, house-24, smp-02): the $0 checkout that
- * gives someone on the community platform one of their own, opened outside the app in the shell
- * (nat-15, nat-26) and returning through the sign-in app. Opened by any trial-gated click and by a
- * 402 with a pricing table; mounted once in the layout, beside the SDK's other purchase notices.
+ * The SDK's plan picker on the shared upgrade flag, mounted once in the layout beside the SDK's
+ * other purchase notices. Recruit's house gate opens "Upgrade for free" (house-19, house-20,
+ * smp-02): the $0 checkout that gives someone on the community platform one of their own, opened
+ * outside the app in the shell (nat-15, nat-26) and returning through the sign-in app. A refusal
+ * opens "Choose Your Plan" with the main platform's plans (cred-14, cred-15).
  */
 export function UpgradeModal() {
   const t = useTranslations("house.upgrade");
   const dispatch = useDispatch();
   const { tenantKey, email } = useSession();
+  const { mainTenantKey } = useSubscriptionConfig();
   const pricing = useSelector((state: State) => !!state.subscription?.openPricingModal);
   const contact = useSelector((state: State) => !!state.subscription?.openContactAdminModal);
   const restricted = useSelector(
     (state: State) => !!state.appleRestriction?.openAppleRestrictionModal,
   );
+  const house = useSelector((state: State) => state.upgradeReason === "house");
+  const close = () => {
+    dispatch(setOpenPricingModal(false));
+    dispatch(setUpgradeReason(null));
+  };
   // An iOS build without in-app purchase shows the SDK's notice instead of any checkout (nat-25).
   if (restricted || (pricing && shell().noCheckout))
     return (
@@ -44,7 +54,7 @@ export function UpgradeModal() {
         isOpen
         onClose={() => {
           dispatch(setOpenAppleRestrictionModal(false));
-          dispatch(setOpenPricingModal(false));
+          close();
         }}
       />
     );
@@ -54,12 +64,11 @@ export function UpgradeModal() {
   return (
     <UpgradePackageModal
       open
-      onClose={() => dispatch(setOpenPricingModal(false))}
+      onClose={close}
       redirectUrl={loginReturnUrl(config.appUrl())}
-      checkoutUrl={createPlatformUrl(config.appUrl(), email)}
-      ctaLabel={t("cta")}
+      {...(house && { checkoutUrl: createPlatformUrl(config.appUrl(), email), ctaLabel: t("cta") })}
       sourcePlatformKey={tenantKey}
-      mainPlatformKey={mainOrg()}
+      mainPlatformKey={mainTenantKey}
       currentUserEmail={email}
     />
   );

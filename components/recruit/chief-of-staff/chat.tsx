@@ -13,14 +13,17 @@ import {
   useCachedSessionId,
   useUserTenants,
   useUsername,
+  useSubscriptionConfig,
   useVisitingTenant,
 } from "@iblai/iblai-js/web-utils";
 import { useAdminMode } from "@/components/crm/admin-mode";
 import { EmptyState } from "@/components/crm/empty-state";
+import { useOpenBilling } from "@/components/house/credit-exhaustion";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
 import { redirectToAuthSpa } from "@/lib/iblai/auth-utils";
 import config from "@/lib/iblai/config";
+import { dispatchCreditsExhausted } from "@/lib/iblai/credits";
 import { useAgentAccess } from "@/lib/recruit/use-agent-permissions";
 
 /** A fresh thread in the chat on screen, through the SDK's own New chat (home-03, home-20). */
@@ -52,6 +55,8 @@ function ChatInner({ agentId, onHome }: { agentId: string; onHome: boolean }) {
   const searchParams = useSearchParams();
   const { tenantKey, href } = useSession();
   const { adminMode } = useAdminMode();
+  const { mainTenantKey } = useSubscriptionConfig();
+  const openBilling = useOpenBilling();
   const access = useAgentAccess(agentId, tenantKey);
   const username = useUsername();
   const axdToken = useAxdToken();
@@ -106,13 +111,10 @@ function ChatInner({ agentId, onHome }: { agentId: string; onHome: boolean }) {
     supportEmail: () => config.supportEmail(),
     authUrl: () => config.authUrl(),
     dmUrl: () => config.dmUrl(),
-    mainTenantKey: config.mainTenantKey(),
-    navigateToAdminBilling: () =>
-      window.open(
-        `${config.osUrl()}/platform/${encodeURIComponent(tenantKey)}`,
-        "_blank",
-        "noopener",
-      ),
+    mainTenantKey,
+    // Through the page's handler, whose repeat gate also sees the data layer's copy of a refusal.
+    on402Error: (data: unknown) => dispatchCreditsExhausted(data),
+    navigateToAdminBilling: openBilling,
     navigateToExplore: () => router.push(href()),
     navigateToMentor: () => router.push(href()),
     onSessionChange,

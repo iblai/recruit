@@ -4,12 +4,13 @@ import {
   CreditBalance,
   isPlatformNavbarCreditBalanceVisible,
 } from "@iblai/iblai-js/web-containers";
+import { useSubscriptionConfig } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
-import { isTrialUser, loginReturnUrl, mainOrg } from "@/lib/iblai/house-journeys";
+import { isTrialUser, loginReturnUrl } from "@/lib/iblai/house-journeys";
 import { readTenants, readUserEmail, readUsername } from "@/lib/iblai/tenant";
 
-/** The SDK's rule for the badge: a live admin behind the paywall, or a trial user on `main`. */
-export function creditBadgeVisible(org: string, isLiveAdmin: boolean): boolean {
+/** The SDK's rule for the badge: a live admin behind the paywall, or a trial user on the SDK's main platform. */
+export function creditBadgeVisible(org: string, isLiveAdmin: boolean, mainKey: string): boolean {
   const tenants = readTenants();
   return isPlatformNavbarCreditBalanceVisible({
     tenantKey: org,
@@ -17,8 +18,8 @@ export function creditBadgeVisible(org: string, isLiveAdmin: boolean): boolean {
     // The hosted platform's ecommerce switch is on.
     stripeEnabled: true,
     isLiveAdmin,
-    userOnFreeTrial: isTrialUser(org, tenants),
-    mainPlatformKey: mainOrg(),
+    userOnFreeTrial: isTrialUser(org, tenants, mainKey),
+    mainPlatformKey: mainKey,
     currentUserEmail: readUserEmail(),
     username: readUsername(),
   });
@@ -39,11 +40,12 @@ export function CreditBadge({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { mainTenantKey } = useSubscriptionConfig();
   return (
     <CreditBalance
       tenant={org}
       username={readUsername()}
-      mainPlatformKey={mainOrg()}
+      mainPlatformKey={mainTenantKey}
       currentUserEmail={readUserEmail()}
       redirectUrl={loginReturnUrl(config.appUrl())}
       sheet={sheet}

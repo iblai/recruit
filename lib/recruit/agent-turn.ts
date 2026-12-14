@@ -4,7 +4,9 @@
  * run on it; each is one press by a signed-in person.
  */
 import config from "@/lib/iblai/config";
+import { dispatchCreditsExhausted } from "@/lib/iblai/credits";
 import { failedWith, platformFetch } from "@/lib/iblai/platform";
+import { whileRunning } from "@/lib/iblai/work-in-progress";
 
 /** The platform refused before the agent ran: nothing it could have done happened. */
 export class NotStarted extends Error {
@@ -45,8 +47,14 @@ type Frame = {
 const REFUSED = new Set([401, 402, 403, 404, 429]);
 
 /** Runs one turn with `agentId` as the signed-in person and answers its reply's text. */
-export async function agentTurn(input: TurnInput): Promise<string> {
+export function agentTurn(input: TurnInput): Promise<string> {
+  // The tab holds the turn as work in progress until it settles (research R12).
+  return whileRunning(() => turn(input));
+}
+
+async function turn(input: TurnInput): Promise<string> {
   const enc = encodeURIComponent;
+  // `platformFetch` hands a credits refusal of the conversation to the page's handler.
   const session = await platformFetch<{ session_id?: string }>(
     `/api/ai-mentor/orgs/${enc(input.platform)}/users/${enc(input.username)}/sessions/`,
     { method: "POST", body: { mentor: input.agentId } },
@@ -97,6 +105,7 @@ export async function agentTurn(input: TurnInput): Promise<string> {
       if (frame.session_id && frame.session_id !== sessionId) return;
       if (frame.error) {
         const message = Array.isArray(frame.error) ? frame.error.join(" ") : String(frame.error);
+        if (frame.status_code === 402) dispatchCreditsExhausted({ ...frame, error: message });
         return finish(() =>
           reject(
             !started && REFUSED.has(frame.status_code ?? 0)

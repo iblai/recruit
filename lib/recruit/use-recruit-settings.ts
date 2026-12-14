@@ -6,7 +6,6 @@
  */
 import { useDispatch } from "react-redux";
 import { tenantApiSlice, useGetTenantMetadataQuery } from "@iblai/iblai-js/data-layer";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
@@ -15,6 +14,7 @@ import { readRecruitSettings, recruitWrite } from "@/lib/recruit/org-settings";
 import { pageBranding } from "@/lib/recruit/public-page";
 import { samplePublicSettings } from "@/lib/recruit/sample/respond";
 import type { PublicSettings } from "@/lib/security/policy";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 export function useRecruitSettings() {
   const { tenantKey } = useSession();
@@ -37,7 +37,7 @@ export function useRecruitSettings() {
     /** Writes `patch` (an emptied value unsets its key); false when the sample opened the upgrade dialog instead. */
     update: async (patch: Record<string, unknown>) => {
       if (sample) {
-        dispatch(setOpenPricingModal(true));
+        openHouseUpgrade(dispatch);
         return false;
       }
       // Not through the SDK's mutation: its failures reach here as `{}`, and a refusal must keep

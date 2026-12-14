@@ -15,6 +15,7 @@ import { AgentFrame } from "@/components/recruit/agent-frame";
 import { SavedSearches } from "@/components/recruit/settings/saved-searches";
 import { ZoneSelect } from "@/components/recruit/zone-select";
 import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { hasBasis } from "@/lib/recruit/found";
@@ -45,6 +46,13 @@ export function ScheduleTab() {
   const [end, setEnd] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  const stored = windowOf(settings);
+  useHoldsEdits(
+    (zone ?? settings.timeZone ?? "") !== (settings.timeZone ?? "") ||
+      (start ?? stored.start) !== stored.start ||
+      (end ?? stored.end) !== stored.end ||
+      Number(drafts ?? settings.dailyDrafts ?? 50) !== (settings.dailyDrafts ?? 50),
+  );
 
   if (isLoading) return <LoadingScreen className="h-96 min-h-0 bg-transparent" />;
   if (!agentId) return <p className="text-sm text-gray-600">{t("needsAgent")}</p>;

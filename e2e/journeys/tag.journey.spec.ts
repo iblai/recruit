@@ -35,9 +35,30 @@ const card = (page: Page, tag: string) =>
     .filter({ has: page.getByRole("button", { name: `Delete tag ${tag}`, exact: true }) });
 const searchBox = (page: Page) => main(page).getByRole("searchbox", { name: "Search tags" });
 const newTag = (page: Page) => page.getByRole("dialog", { name: "New tag" });
+const swatch = (page: Page, color: string) =>
+  newTag(page).getByRole("button", { name: `Use color ${color}`, exact: true });
+const LIST = /\/api\/crm\/tags\/\?/;
 
 async function openTags(page: Page, org: string) {
   await visit(page, `${APP_HOST}${home(org)}/tags`);
+}
+
+/** The count in Tags' header once the list has arrived, read past an open dialog. */
+async function tagCount(page: Page) {
+  const title = main(page).locator("h1");
+  await expect(title).toContainText(/\d/, { timeout: 30_000 });
+  return Number((await title.textContent())?.replace(/\D/g, ""));
+}
+
+/** Holds Tags' list reads until the returned call lets them through; writes pass. */
+async function holdList(page: Page) {
+  let release = () => {};
+  const gate = new Promise<void>((done) => (release = done));
+  await page.route(LIST, async (route) => {
+    if (route.request().method() === "GET") await gate;
+    await route.fallback();
+  });
+  return release;
 }
 
 /** A prospect's, school's or application's page, once its tags show. */
@@ -222,6 +243,51 @@ test.describe("Journey 30: Tags — the list and a tag", () => {
     });
     await expect(main(page).getByRole("button", { name: "New tag" })).toHaveCount(2);
     await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("tag-11: New tag keeps a typed name and a picked color when the list arrives after it opened; until a color is picked, it is the palette’s next", async ({
+    page,
+  }) => {
+    await openTags(page, org);
+    // The palette's next color moves when the list arrives only if the count isn't a multiple of twelve.
+    if ((await tagCount(page)) % PALETTE.length === 0) await crm.tag(name(`Pad ${stamp()}`));
+    const field = newTag(page).getByLabel("Name", { exact: true });
+    /** Tags with its list held, New tag open and `typed` in its name; returns the call that lets the list arrive. */
+    const openHeld = async (typed: string) => {
+      const release = await holdList(page);
+      await page.goto(`${APP_HOST}${home(org)}/tags`);
+      await main(page).getByRole("button", { name: "New tag" }).first().click();
+      await field.fill(typed);
+      return async () => {
+        release();
+        return tagCount(page);
+      };
+    };
+
+    // Nothing picked: the name stays and the color moves to the palette's next.
+    const kept = name(`Held ${stamp()}`);
+    const count = await (await openHeld(kept))();
+    await expect(field).toHaveValue(kept);
+    await expect(swatch(page, PALETTE[count % PALETTE.length])).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await newTag(page).getByRole("button", { name: "Cancel" }).click();
+
+    // A color picked: it stays, and Create sends the name and that color.
+    const color = PALETTE.find((_, i) => i !== 0 && i !== count % PALETTE.length)!;
+    const tag = name(`Picked ${stamp()}`);
+    const arrive = await openHeld(tag);
+    await swatch(page, color).click();
+    await arrive();
+    await expect(field).toHaveValue(tag);
+    await expect(swatch(page, color)).toHaveAttribute("aria-pressed", "true");
+    const sent = page.waitForRequest(
+      (r) => r.method() === "POST" && /\/api\/crm\/tags\/(\?|$)/.test(r.url()),
+    );
+    await newTag(page).getByRole("button", { name: "Create tag" }).click();
+    expect((await sent).postDataJSON()).toMatchObject({ name: tag, color });
+    await expect(toast(page, `Tag “${tag}” created`)).toBeVisible({ timeout: 20_000 });
   });
 });
 

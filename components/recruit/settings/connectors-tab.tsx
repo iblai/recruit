@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { AgentFrame } from "@/components/recruit/agent-frame";
 import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { platformFetch, rowsOf } from "@/lib/iblai/platform";
@@ -74,6 +75,7 @@ function Mail({ chiefId }: { chiefId: string }) {
   const saved = settings.mailConnector ? String(settings.mailConnector.id) : "";
   const pick = chosen ?? saved;
   const postal = address ?? settings.mailingAddress ?? "";
+  useHoldsEdits(pick !== saved || postal.trim() !== (settings.mailingAddress ?? "").trim());
 
   const save = async () => {
     setBusy(true);
@@ -190,6 +192,7 @@ function Finding({ chiefId }: { chiefId: string }) {
   }, [base, chiefId, reads]);
 
   const text = (basis ?? settings.foundBasis ?? "").trim();
+  useHoldsEdits(text !== (settings.foundBasis ?? "").trim());
   const [min, max] = BASIS_LENGTH;
   const goodBasis = !text || (text.length >= min && text.length <= max);
 

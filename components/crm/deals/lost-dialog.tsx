@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 
 const REASONS = ["elsewhere", "cost", "denied", "incomplete", "plans", "deferred"] as const;
 
@@ -41,6 +42,7 @@ export function LostDialog({
   useEffect(() => {
     if (open) setReason("");
   }, [open]);
+  useHoldsEdits(open && reason !== "");
   const given = reason.trim();
 
   return (

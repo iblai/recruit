@@ -22,6 +22,11 @@ const WAITING = [
   },
   { rule: "color-contrast", html: "text-[#717985]", row: "the SDK's secondary grey" },
   {
+    rule: "color-contrast",
+    html: 'data-testid="billing-auto-recharge-status"',
+    row: "the SDK's auto-recharge chip",
+  },
+  {
     rule: "aria-allowed-attr",
     html: 'data-testid="alerts-template-card',
     row: "the SDK's notification template cards",

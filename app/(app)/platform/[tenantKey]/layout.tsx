@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SidebarInset, SidebarProvider } from "@iblai/iblai-js/web-containers/next";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AccountSheet, AccountSheetProvider } from "@/components/crm/account-sheet";
 import { AdminModeProvider, useAdminMode } from "@/components/crm/admin-mode";
 import { AppSidebar } from "@/components/crm/app-sidebar";
 import { BreadcrumbProvider } from "@/components/crm/breadcrumbs";
@@ -15,9 +16,11 @@ import {
   AssistantPanel,
   AssistantPanelProvider,
 } from "@/components/recruit/chief-of-staff/assistant-panel";
+import { CreditsProvider } from "@/components/house/credit-exhaustion";
 import { FirstRunGate } from "@/components/house/first-run-gate";
 import { OrganizationPreview } from "@/components/house/organization-preview";
 import { SampleNotice } from "@/components/house/sample-notice";
+import { SwitchFollow } from "@/components/house/switch-follow";
 import { UpgradeModal } from "@/components/house/upgrade-modal";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useSampleMode } from "@/hooks/use-sample-mode";
@@ -52,49 +55,55 @@ export default function PlatformLayout({ children }: { children: ReactNode }) {
   // On the community platform everyone browses the sample in Admin mode.
   return (
     <AdminModeProvider isAdmin={isAdmin || sample} tenantKey={tenantKey}>
-      <TooltipProvider>
-        <CommandPaletteProvider>
-          <BreadcrumbProvider>
-            {/* The keyboard's first stop on every page (a11y-09). */}
-            <a
-              href="#main-content"
-              className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-gray-900 focus:shadow-md focus:ring-1 focus:ring-gray-300"
-            >
-              {t("skipToContent")}
-            </a>
-            <SidebarProvider defaultOpen={sidebarOpen} className="min-h-0">
-              <AppSidebar />
-              {/* The shell fills the safe area; the body carries the insets as padding. */}
-              <SidebarInset
-                asChild
-                className="flex h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-0 flex-col overflow-hidden bg-[var(--sidebar-bg,#fafbfc)]"
-              >
-                <div>
-                  <AssistantPanelProvider>
-                    <TopBar />
-                    {sample ? <SampleNotice /> : null}
-                    <div className="flex min-h-0 flex-1">
-                      <AdminGate>
-                        <main
-                          id="main-content"
-                          tabIndex={-1}
-                          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-none"
-                        >
-                          <FirstRunGate isAdmin={isAdmin} onboarding={href("/onboarding")}>
-                            <CrmScopeGate>{children}</CrmScopeGate>
-                          </FirstRunGate>
-                        </main>
-                      </AdminGate>
-                      <AssistantPanel />
+      <AccountSheetProvider>
+        <CreditsProvider>
+          <TooltipProvider>
+            <CommandPaletteProvider>
+              <BreadcrumbProvider>
+                {/* The keyboard's first stop on every page (a11y-09). */}
+                <a
+                  href="#main-content"
+                  className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-gray-900 focus:shadow-md focus:ring-1 focus:ring-gray-300"
+                >
+                  {t("skipToContent")}
+                </a>
+                <SidebarProvider defaultOpen={sidebarOpen} className="min-h-0">
+                  <AppSidebar />
+                  <AccountSheet />
+                  {/* The shell fills the safe area; the body carries the insets as padding. */}
+                  <SidebarInset
+                    asChild
+                    className="flex h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-w-0 flex-col overflow-hidden bg-[var(--sidebar-bg,#fafbfc)]"
+                  >
+                    <div>
+                      <AssistantPanelProvider>
+                        <TopBar />
+                        <SwitchFollow />
+                        {sample ? <SampleNotice /> : null}
+                        <div className="flex min-h-0 flex-1">
+                          <AdminGate>
+                            <main
+                              id="main-content"
+                              tabIndex={-1}
+                              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden outline-none"
+                            >
+                              <FirstRunGate isAdmin={isAdmin} onboarding={href("/onboarding")}>
+                                <CrmScopeGate>{children}</CrmScopeGate>
+                              </FirstRunGate>
+                            </main>
+                          </AdminGate>
+                          <AssistantPanel />
+                        </div>
+                      </AssistantPanelProvider>
+                      <UpgradeModal />
                     </div>
-                  </AssistantPanelProvider>
-                  <UpgradeModal />
-                </div>
-              </SidebarInset>
-            </SidebarProvider>
-          </BreadcrumbProvider>
-        </CommandPaletteProvider>
-      </TooltipProvider>
+                  </SidebarInset>
+                </SidebarProvider>
+              </BreadcrumbProvider>
+            </CommandPaletteProvider>
+          </TooltipProvider>
+        </CreditsProvider>
+      </AccountSheetProvider>
     </AdminModeProvider>
   );
 }

@@ -280,6 +280,8 @@ and their wording in 001's spec follows later (T033):
 | --- | --- | --- | --- |
 | "Platform" in the SDK's credit toasts and contact notice | the SDK says "Your organization has run out of credits" and "Pick a plan" in its own words | the SDK's catalog change (with feature 001's FR-243 row) | none yet |
 | The SDK exporting its Add Credits dialog | Add One-Time Credits closes the picker and opens Account › Billing, where Add Credits is | `AddCreditsModal` exported, so it can open in place | none yet |
+| The SDK's RBAC rule with RBAC off | `checkRbacPermission` lets everyone through when `enableRbac` is false, so recruit turns it on for a non-admin's profile menu: the platform row then follows the roles the SDK loads (sw-06); an admin's menu keeps the build's setting, since the settings' API tab asks for a permission the SDK never loads | an off setting that denies, or the tokens' permission loaded with the rest | none yet |
+| The SDK's organization field buttons | Organization settings › Organization shows an edit button beside each field as an icon with no name, which axe's button-name rule fails; sw-06 closes the dialog before its audit | a name on each button, such as "Edit name" | none yet |
 
 ### Key Entities
 

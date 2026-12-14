@@ -34,6 +34,7 @@ import { OwnerName } from "@/components/crm/owner-select";
 import { PaginationBar } from "@/components/crm/pagination-bar";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
   ACTIVITY_PAGE_SIZE,
@@ -384,6 +385,7 @@ export function ActivityComposer({ host }: { host: TimelineHost }) {
   const [location, setLocation] = useState("");
   const [reminder, setReminder] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  useHoldsEdits(Boolean(title || comment || when || location));
 
   const submit = async () => {
     if (!title.trim() || isLoading) return;

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import config from "@/lib/iblai/config";
+import { CREDITS_EVENT } from "@/lib/iblai/credits";
 import { failedWith, platformFetch, rowsOf, sessionAuthorization } from "@/lib/iblai/platform";
+import { isBusy } from "@/lib/iblai/work-in-progress";
 
 // Whether a refusal came from a session that ended (lib/iblai/session-check.ts): it held, by default.
 const check = vi.hoisted(() => ({
@@ -9,6 +11,15 @@ const check = vi.hoisted(() => ({
 vi.mock("@/lib/iblai/session-check", () => check);
 
 const fetchMock = vi.fn<typeof fetch>();
+
+/** The `creditsexhausted` events the page receives from now on. */
+function caught() {
+  const page = new EventTarget();
+  const details: unknown[] = [];
+  page.addEventListener(CREDITS_EVENT, (e) => details.push((e as CustomEvent).detail));
+  vi.stubGlobal("document", page);
+  return details;
+}
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -80,6 +91,27 @@ describe("platformFetch", () => {
     await expect(platformFetch("/api/z/", { method: "DELETE" })).resolves.toBeUndefined();
   });
 
+  it("hands a credits refusal to the page's handler and still throws it (FR-C05)", async () => {
+    const details = caught();
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "Out of credits." }), { status: 402 }),
+    );
+    await expect(platformFetch("/api/z/")).rejects.toMatchObject({ status: 402 });
+    fetchMock.mockResolvedValueOnce(new Response("<html>", { status: 402 }));
+    await expect(platformFetch("/api/z/")).rejects.toMatchObject({ status: 402 });
+    // An item paywall's 402, and any other refusal, hand nothing on.
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ has_access: false }), { status: 402 }),
+    );
+    await expect(platformFetch("/api/z/")).rejects.toMatchObject({ status: 402 });
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 400 }));
+    await expect(platformFetch("/api/z/")).rejects.toMatchObject({ status: 400 });
+    expect(details).toEqual([
+      { type: "credits.exhausted", error: "Out of credits." },
+      { type: "credits.exhausted" },
+    ]);
+  });
+
   it("asks whether the session ended before a 403 stands, and only for a 403 (auth-21)", async () => {
     vi.stubGlobal("window", {});
     let held = (_ended: boolean) => {};
@@ -104,6 +136,40 @@ describe("platformFetch", () => {
     fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
     await expect(platformFetch("/api/z/")).rejects.toMatchObject({ status: 500 });
     expect(check.signInIfSessionEnded).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the tab as work in progress while it runs, and a failed call ends its count (R12)", async () => {
+    expect(isBusy()).toBe(false);
+    let answer = (_response: Response) => {};
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+    const call = platformFetch("/api/x/", { method: "POST" });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(isBusy()).toBe(true);
+    answer(new Response("{}"));
+    await call;
+    expect(isBusy()).toBe(false);
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(platformFetch("/api/x/")).rejects.toMatchObject({ status: "FETCH_ERROR" });
+    expect(isBusy()).toBe(false);
+  });
+
+  it("sends no write from a tab left on another platform, and says why where they acted (FR-S06)", async () => {
+    const session: Record<string, string> = {
+      dm_token: "dm-1",
+      tenant: "acme",
+      tenants: JSON.stringify([{ key: "acme", platform_name: "Acme University" }]),
+    };
+    vi.stubGlobal("window", { location: { pathname: "/platform/beta/prospects" } });
+    vi.stubGlobal("localStorage", { getItem: (k: string) => session[k] ?? null });
+    await expect(platformFetch("/api/x/", { method: "POST", body: {} })).rejects.toEqual({
+      status: "STALE",
+      detail: "You switched to Acme University in another tab. Go there, or reload, to carry on.",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(isBusy()).toBe(false);
+    // A read still goes out.
+    fetchMock.mockResolvedValueOnce(new Response("{}"));
+    await expect(platformFetch("/api/x/")).resolves.toEqual({});
   });
 });
 

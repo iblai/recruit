@@ -20,6 +20,7 @@ import { InfoTip } from "@/components/crm/info-tip";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { SchoolSelect } from "@/components/crm/people/school-select";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { useCreatePersonMutation, useGetOrganizationQuery } from "@/lib/crm/api";
 import { toastApiError } from "@/lib/crm/errors";
@@ -115,6 +116,7 @@ export function PersonDialog({
   useEffect(() => {
     if (open) setDraft(blank(userId));
   }, [open, userId]);
+  useHoldsEdits(open && changedFrom(blank(userId), draft));
 
   const schoolId = draft.school?.id ?? defaultOrganization ?? null;
   const schoolName = draft.school?.name ?? school.currentData?.name;

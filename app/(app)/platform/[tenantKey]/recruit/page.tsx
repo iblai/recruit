@@ -14,7 +14,6 @@ import {
   AgentSettingsTab,
   AgentSpendCapsTab,
 } from "@iblai/iblai-js/web-containers/next";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,6 +26,7 @@ import { PageHeader } from "@/components/crm/page-header";
 import { LoadingScreen } from "@/components/loading-screen";
 import { AgentFrame } from "@/components/recruit/agent-frame";
 import { SetupLog } from "@/components/recruit/chief-of-staff/setup-card";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
@@ -34,6 +34,7 @@ import config from "@/lib/iblai/config";
 import { cleanOrigins } from "@/lib/recruit/org-settings";
 import { useAgentSetup } from "@/lib/recruit/use-agent-setup";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4";
 // The SDK's panels fill what is left, with no card around them.
@@ -196,7 +197,9 @@ function SetUp({ recruit, setup }: { recruit: Recruit; setup: Setup }) {
   const sample = useSampleMode();
   const dispatch = useDispatch();
   const [institution, setInstitution] = useState<string | null>(null);
-  const name = institution ?? recruit.settings.institutionName ?? recruit.branding.name;
+  const named = recruit.settings.institutionName ?? recruit.branding.name;
+  const name = institution ?? named;
+  useHoldsEdits(institution !== null && institution.trim() !== named);
 
   const run = async () => {
     const result = await setup.run("recruit", {
@@ -216,10 +219,7 @@ function SetUp({ recruit, setup }: { recruit: Recruit; setup: Setup }) {
       <p className="text-sm text-gray-600">{sample ? t("community") : t("setupBody")}</p>
       {sample ? (
         <div>
-          <Button
-            className="ibl-button-primary"
-            onClick={() => dispatch(setOpenPricingModal(true))}
-          >
+          <Button className="ibl-button-primary" onClick={() => openHouseUpgrade(dispatch)}>
             {t("setup")}
           </Button>
         </div>
@@ -261,6 +261,7 @@ function Voice({
   const t = useTranslations("recruitAgent");
   const { busy, save } = useSave();
   const [voice, setVoice] = useState(recruit.settings.studentVoice ?? "");
+  useHoldsEdits(voice.trim() !== (recruit.settings.studentVoice ?? "").trim());
 
   return (
     <section className={`${card} grid max-w-2xl gap-2`}>
@@ -302,6 +303,7 @@ function Website({ recruit }: { recruit: Recruit }) {
     .filter(Boolean);
   const valid = cleanOrigins(typed);
   const good = valid.length === typed.length;
+  useHoldsEdits(changedFrom(recruit.settings.websiteOrigins ?? [], typed));
   const app = config.appUrl();
   const chat = `${app}/chat/${encodeURIComponent(tenantKey)}`;
   const snippet = `<script src="${app}/embed.js" data-platform="${tenantKey}" async></script>`;
@@ -382,6 +384,19 @@ function Handoffs({ recruit }: { recruit: Recruit }) {
         .map((r) => [r.program.trim().toLowerCase(), r.counselor]),
     ),
   };
+  const assigned = (map: Record<string, number | null>) =>
+    JSON.stringify(
+      Object.entries(map)
+        .filter(([, counselor]) => counselor != null)
+        .map(([program, counselor]) => [program.trim().toLowerCase(), counselor])
+        .sort(),
+    );
+  // What Save would store, or a row with only its program or only its counselor.
+  useHoldsEdits(
+    fallback !== (recruit.settings.handoffCounselorId ?? null) ||
+      assigned(counselors) !== assigned(stored) ||
+      rows.some((r) => !r.program.trim() !== (r.counselor === null)),
+  );
 
   return (
     <section className={`${card} grid max-w-2xl gap-4`}>

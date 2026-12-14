@@ -5,7 +5,6 @@ import { useDispatch } from "react-redux";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
@@ -15,6 +14,7 @@ import type { Deal, Person } from "@/lib/crm/types";
 import { platformName } from "@/lib/iblai/platform-name";
 import type { SisBlock } from "@/lib/recruit/sis";
 import { useInviteToSis, type InviteResult } from "@/lib/recruit/use-sis";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 /** What an invitation came to, said where the user acted; none of it claims an email went (FR-A04). */
 export function useSayInvited() {
@@ -78,7 +78,7 @@ export function SisInviteButton({
               size="sm"
               disabled={!!block}
               focusableWhenDisabled
-              onClick={() => (sample ? dispatch(setOpenPricingModal(true)) : setOpen(true))}
+              onClick={() => (sample ? openHouseUpgrade(dispatch) : setOpen(true))}
             />
           }
         >

@@ -7,17 +7,18 @@ import { useTranslations } from "next-intl";
 import { CircleAlert, CircleCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAdminMode } from "@/components/crm/admin-mode";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { useAgentSetup, useToolEndpointCheck } from "@/lib/recruit/use-agent-setup";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
 import { cn } from "@/lib/utils";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 /**
  * Where the Chief of Staff would be on a platform without one (home-12 to home-18, home-23): an
@@ -34,8 +35,9 @@ export function ChiefOfStaffSetupCard({ compact = false }: { compact?: boolean }
   const check = useToolEndpointCheck(tenantKey);
   const { run, busy, lines, failure } = useAgentSetup();
   const [institution, setInstitution] = useState<string | null>(null);
-  const name =
-    institution ?? settings.institutionName ?? (branding.name !== tenantKey ? branding.name : "");
+  const named = settings.institutionName ?? (branding.name !== tenantKey ? branding.name : "");
+  const name = institution ?? named;
+  useHoldsEdits(institution !== null && institution.trim() !== named);
 
   const setUp = async () => {
     if (await run("chief", { institutionName: name })) {
@@ -62,10 +64,7 @@ export function ChiefOfStaffSetupCard({ compact = false }: { compact?: boolean }
 
         {sample ? (
           <div className="px-5 py-4">
-            <Button
-              className="ibl-button-primary"
-              onClick={() => dispatch(setOpenPricingModal(true))}
-            >
+            <Button className="ibl-button-primary" onClick={() => openHouseUpgrade(dispatch)}>
               {t("createPlatform")}
             </Button>
           </div>

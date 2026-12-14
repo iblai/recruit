@@ -474,7 +474,7 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
     await expect(menu.getByRole("menuitem", { name: "Profile", exact: true })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Account", exact: true })).toBeVisible();
     await expect(menu.getByText(name, { exact: true })).toBeVisible();
-    // Every account holds its own platform and the community one: the chooser is offered.
+    // An unlocked build offers the chooser to everyone (sw-01).
     await expect(menu.getByRole("menuitem", { name: "Organizations", exact: true })).toBeVisible();
     await expect(menu.getByRole("link", { name: "Help" })).toHaveAttribute("target", "_blank");
     await expect(menu.getByRole("menuitem", { name: "Log Out", exact: true })).toBeVisible();
@@ -538,9 +538,23 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
   }) => {
     const member = await pageAs("member");
     const org = await gotoHome(member);
-    await member.goto(platformUrl(org, "/conversations/e2e-session"));
-    await expect(member.locator("#main-content")).toBeVisible({ timeout: 60_000 });
-    await expect(member).toHaveURL(at(org, "/conversations/e2e-session"));
+    // The platform's record of a chat handed to them, which only a visitor's chat with the model
+    // writes; it answers an id it doesn't hold 400.
+    const session = `/conversations/e2e-nav-${Date.now().toString(36)}`;
+    const asked = "E2E: can I visit the campus?";
+    await member.route(/\/api\/analytics\/messages\/details\//, (route) =>
+      route.fulfill({
+        json: {
+          summary: { created_at: new Date().toISOString() },
+          messages: [{ human: asked, ai: "E2E: yes." }],
+        },
+      }),
+    );
+    await member.goto(platformUrl(org, session));
+    await expect(member.locator("#main-content").getByText(asked, { exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(member).toHaveURL(at(org, session));
     await member.goto(platformUrl(org, "/conversations"));
     await expect(member).toHaveURL(at(org), { timeout: 30_000 });
   });

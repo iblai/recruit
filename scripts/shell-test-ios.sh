@@ -72,6 +72,7 @@ Phone checklist — $OUT/launch.png and deep-link.png should show the app. Conso
   4. the keyboard does not cover the focused input
   5. links that open a new tab (help, the learning platform, downloads): note where they open
   6. on a device: start a Google sign-in, swipe the app away, finish in Safari → the app opens signed in (nat-08)
+  7. profile menu → Organizations: the chooser opens in the app, not Safari; pick your platform → back in Recruit on its home (sw-08)
 EOF
 read -rp "Enter when done… "
 chk "no panic or failed auth session" "! grep -Eq 'panicked at|Failed to open auth session|ASWebAuthenticationSession error' '$LOG'"

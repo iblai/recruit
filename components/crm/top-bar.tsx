@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Menu, PanelLeft } from "lucide-react";
 import { NotificationDropdown } from "@iblai/iblai-js/web-containers";
 import { useSidebar } from "@iblai/iblai-js/web-containers/next";
+import { useSubscriptionConfig } from "@iblai/iblai-js/web-utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAdminMode } from "@/components/crm/admin-mode";
@@ -28,7 +29,8 @@ export function TopBar() {
   const { adminMode } = useAdminMode();
   const { toggleSidebar, isMobile } = useSidebar();
   const [creditsOpen, setCreditsOpen] = useState(false);
-  const credits = creditBadgeVisible(tenantKey, isAdmin && adminMode);
+  const { mainTenantKey } = useSubscriptionConfig();
+  const credits = creditBadgeVisible(tenantKey, isAdmin && adminMode, mainTenantKey);
 
   return (
     <header className="z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#D0E0FF] bg-white pr-3 pl-2 font-[ui-sans-serif,system-ui,sans-serif] md:pr-4">
