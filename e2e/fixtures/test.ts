@@ -92,14 +92,29 @@ const WAITING = [
 const waiting = (rule: string, html: string) =>
   WAITING.find((w) => w.rule === rule && html.includes(w.html));
 
+/** `run` in the page and in each of its frames; a frame that leaves or never loads answers nothing. */
+const inFrames = <T>(page: Page, run: () => T | Promise<T>) =>
+  Promise.all(
+    page
+      .frames()
+      .map((f) =>
+        f === page.mainFrame()
+          ? f.evaluate(run)
+          : Promise.race([
+              f.evaluate(run),
+              new Promise<undefined>((gone) => setTimeout(gone, 3_000)),
+            ]).catch(() => undefined),
+      ),
+  );
+
 /** WCAG 2.1 AA violations on the page as it stands, but for the SDK's listed waits. */
 export async function audit(page: Page): Promise<string[]> {
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 1, reads = 1; ;) {
     if (!onApp(page)) return [];
     try {
-      // Entrances and transitions end first, those that start meanwhile too (a tooltip on returned
-      // focus): axe would read a half-faded element's contrast.
-      await page.evaluate(async () => {
+      // Entrances and transitions end first, in every frame axe reads, those that start meanwhile
+      // too (a tooltip on returned focus): axe would read a half-faded element's contrast.
+      await inFrames(page, async () => {
         const until = Date.now() + 2_000;
         const running = () =>
           document
@@ -113,10 +128,20 @@ export async function audit(page: Page): Promise<string[]> {
             new Promise((done) => setTimeout(done, until - Date.now())),
           ]);
       });
+      // What starts moving while axe reads is marked, and asked for after.
+      await inFrames(page, () => {
+        const seen = window as unknown as { auditMoved?: boolean };
+        seen.auditMoved = false;
+        const mark = () => {
+          seen.auditMoved = true;
+        };
+        document.addEventListener("transitionrun", mark, { capture: true, once: true });
+        document.addEventListener("animationstart", mark, { capture: true, once: true });
+      });
       const { violations } = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
-      return violations.flatMap((v) =>
+      const found = violations.flatMap((v) =>
         v.nodes.flatMap((n) => {
           const known = waiting(v.id, n.html);
           if (!known)
@@ -127,9 +152,25 @@ export async function audit(page: Page): Promise<string[]> {
           return [];
         }),
       );
+      const moved = await inFrames(
+        page,
+        () => (window as unknown as { auditMoved?: boolean }).auditMoved,
+      );
+      // A contrast read while something moved is read again once it is still: twice at most, and
+      // the last read stands.
+      if (
+        moved.some(Boolean) &&
+        reads < 3 &&
+        found.some((f) => f.startsWith("axe color-contrast"))
+      ) {
+        reads++;
+        continue;
+      }
+      return found;
     } catch (error) {
       // The app moved on while axe ran (a redirect, a reload): check where it landed, once.
       if (attempt > 1 || !String(error).includes("Execution context was destroyed")) throw error;
+      attempt++;
       await page.waitForLoadState();
     }
   }

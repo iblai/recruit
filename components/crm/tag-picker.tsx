@@ -29,6 +29,7 @@ import {
   useListTagsQuery,
 } from "@/lib/crm/api";
 import { apiErrorMessage, toastApiError } from "@/lib/crm/errors";
+import { sortTags } from "@/lib/crm/format";
 import type { TagChip as TagChipType } from "@/lib/crm/types";
 
 const PICKER_PAGE = 20;
@@ -120,7 +121,7 @@ export function TagPicker({
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {tags.map((tag) => (
+      {sortTags(tags).map((tag) => (
         <TagChip
           key={tag.id}
           tag={tag}

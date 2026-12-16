@@ -75,11 +75,13 @@ pages, the first-run marker and the sidebar state ([data-model.md](data-model.md
 
 - Vitest 5 with v8 coverage at 95 % of lines over every pure module and recruit's server modules
   (R9), plus the server-shape guard (R3) and the registry check (R8) in `pnpm test`.
-- Playwright with axe-core: 36 journeys and 731 checkpoints on desktop Chrome, the phone journey
-  at 390 × 844, run locally against the build that would ship on a throwaway platform, with
-  stand-ins for Apify and the mail connector (R10).
-- The touch test with `npx @playwright/cli@latest`; for the shell, `cargo test`, the smoke test and
-  a touch test per OS, and the desktop app in a macOS VM.
+- Playwright journey files (36 journeys, 731 checkpoints, the phone journey at 390 × 844) as the
+  written steps of a Claude-driven Chrome pass through `claude --chrome`, never run: the pass
+  drives the touched checkpoints and a page smoke as an admin and a member against the build that
+  would ship on a throwaway platform, with stand-ins for Apify and the mail connector (R10), in
+  one Chrome profile per test account.
+- For the shell, `cargo test`, the smoke test and a touch test per OS, and the desktop app in a
+  macOS VM.
 
 **Target Platform**:
 
@@ -122,7 +124,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._ (Const
 | III. Fail loudly, never fake       | probes before each slice's features (R14); errors where the user acted, never an empty list or a zero; the scope confirmed before the first list; a missing time zone asks rather than guesses (R11); the sample is the one stand-in                                                                                                                                 | PASS            | PASS         |
 | IV. Student records stay private   | sessions from the SDK and the sign-in app; each agent's key minted in the page and never stored (R4); the public side holds no credential; no records on the device, in logs or with the ad tags; synthetic fixtures; `E2E` records swept; admin surfaces need admin AND Admin mode except on `main`                                                                 | PASS            | PASS         |
 | V. One vocabulary, in English      | one English catalog; the SDK pinned to English; `pnpm copy:check` with recruit's banned words (R7); "platform" for what users sign in to; a wrong SDK word stays, listed                                                                                                                                                                                             | PASS            | PASS         |
-| VI. Done means proven end to end   | the six gates; pure and server modules at 95 % of lines (R9); journeys with line reach at 95 %, run locally against the build that would ship and named in the hand-over (R8, R10); the touch test; shell smoke; the desktop app in a macOS VM; an SDK upgrade re-runs every journey                                                                                 | PASS            | PASS         |
+| VI. Done means proven end to end   | the six gates; pure and server modules at 95 % of lines (R9); checkpoints driven in a Claude-driven Chrome pass against the build that would ship and named in the hand-over (R8, R10), the journey gate's line reach at 95 %; shell smoke; the desktop app in a macOS VM; an SDK upgrade's pass treats every page with an SDK component as touched                  | PASS            | PASS         |
 | VII. Staff stay in charge          | the agents' AI notice, no decisions, sourced answers and handoffs; consent and quiet hours enforced at Approve and send (R11); the found-people carve-out as worded; every message and page waits for a person's press                                                                                                                                               | PASS            | PASS         |
 | Platform & Stack                   | Next.js App Router, TypeScript, exact SDK pin, next-intl, Vitest, Playwright, pnpm; one dev-only addition (axe-core), which nothing else covers; every CRM call with `app=recruit` but the CRM app's copy; the shell loads the deployed host with no dev hook; e2e on a throwaway platform, `main` only for the sample's journeys                                    | PASS            | PASS         |
 | Development workflow               | Spec Kit end to end; the plan names its platform routes, its tools and its sample answers (contracts/, data-model.md); gaps go under the spec's "Waiting on the Platform and the SDK"; no paired checkout, since no platform or SDK change is made                                                                                                                   | PASS            | PASS         |

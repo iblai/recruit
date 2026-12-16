@@ -10,7 +10,7 @@
   default stands.
 - Test accounts exist (`pnpm e2e:accounts`) on the throwaway platform: the admin, a CRM Manager
   (`PLAYWRIGHT_MANAGER_*`), a CRM User (`PLAYWRIGHT_MEMBER_*`) and a CRM Inviter
-  (`PLAYWRIGHT_INVITER_*`). Sign-in is by password only.
+  (`PLAYWRIGHT_INVITER_*`), each in its own Chrome profile, signed in by hand (constitution VI).
 - The build under test sets `NEXT_PUBLIC_SIS_URL`. Production names `https://sis.iblai.me`.
 
 ## 2. Gates
@@ -75,11 +75,16 @@ SCIM call (research R17), never from an inbox.
 applications. The invitations and the students' accounts are left as T002 chose (plan, Complexity
 Tracking).
 
-The hand-over names the run: the build, the browser (Chrome, headless) and the counts.
+Since constitution 4.0.0 these checkpoints are driven in Chrome through `claude --chrome`, not run
+by Playwright: their tests are the written steps, a request a step routes is answered by a
+`window.fetch` patch in the page, and a fixture's platform call is made from a script that prints
+no token. The hand-over names the pass: the build, the checkpoints driven, the pages and the
+findings.
 
 ## 4. Touch test
 
-Run `npx @playwright/cli@latest`, headless Chrome, one command at a time, as the CRM Manager:
+Through `claude --chrome`, in the Chrome profile kept for tests, one action at a time
+(constitution VI), as the CRM Manager, signed in by hand:
 
 1. On an enrolled application, press Invite to the SIS, then Cancel.
 2. On Applications with Status Enrolled, select a row, press the toolbar's Invite to the SIS, then
@@ -88,7 +93,8 @@ Run `npx @playwright/cli@latest`, headless Chrome, one command at a time, as the
 
 Expected:
 
-- The console is clean, and nothing scrolls sideways at 390 px.
+- The console is clean, and nothing scrolls sideways at 390 px, or at the narrowest width the
+  window reaches, named in the report.
 - Measured with `getBoundingClientRect`:
   - Invite to the SIS shares the actions cluster's row (its top and bottom), the cluster ending on
     the card's content edge, and the status item's top sits on the muted line's. At 390 px the

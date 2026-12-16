@@ -11,14 +11,9 @@ const PHONE = "journeys/mob.journey.spec.ts";
 const chrome = { ...devices["Desktop Chrome"], channel: "chrome" };
 
 /**
- * The journeys, on Chrome against the build that would ship, never in CI:
- *
- *   pnpm e2e:accounts   # once: the test accounts on the throwaway platform
- *   pnpm e2e:sign-in    # when you choose: every account signed in ahead of a run, one at a time
- *   pnpm e2e:sign-in:by-hand  # the same, each signed in by you in a visible Chrome
- *   pnpm test:e2e       # every journey: desktop, and mob at 390 × 844
- *
- * An account is signed in when a journey first needs it and kept in e2e/.auth/ for later runs.
+ * Nothing runs these journeys (constitution 4.0.0, VI): they are the written steps and
+ * expectations of a Claude-driven Chrome pass, and `pnpm e2e:coverage` reads them as the registry.
+ * The projects below record how they were run until 2026-12-16.
  */
 export default defineConfig({
   testDir: ".",

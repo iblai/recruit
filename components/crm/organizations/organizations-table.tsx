@@ -7,7 +7,7 @@ import { OwnerName } from "@/components/crm/owner-select";
 import { TagChip } from "@/components/crm/tag-chip";
 import { locationLabel, schoolTypeLabel } from "@/components/crm/organizations/school-type";
 import { useSession } from "@/hooks/use-session";
-import { formatDate } from "@/lib/crm/format";
+import { formatDate, sortTags } from "@/lib/crm/format";
 import type { Organization } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
@@ -66,7 +66,7 @@ export function OrganizationsTable({ schools }: { schools: Organization[] }) {
               <td className={td}>
                 {school.tags?.length ? (
                   <div className="flex flex-wrap gap-1">
-                    {school.tags.map((tag) => (
+                    {sortTags(school.tags).map((tag) => (
                       <TagChip key={tag.id} tag={tag} />
                     ))}
                   </div>

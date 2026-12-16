@@ -37,10 +37,13 @@ async function patient(send: () => Promise<APIResponse>, again = false): Promise
 /**
  * The platform's CRM as a signed-in page's session reaches it, in recruit's scope: a journey seeds
  * the `E2E` records it needs through it (no token is printed), and `sweep` removes them after the
- * run. The page opens Tags first, to learn the platform's address from recruit's own request.
+ * run. The page opens Tags first, to learn the platform's address from its list read, sent once
+ * the scope check has answered: no overview of this page is left for a journey to count.
  */
 export async function crmOf(page: Page, platform: string) {
-  const asked = page.waitForRequest((r) => r.url().includes("/api/crm/"), { timeout: 60_000 });
+  const asked = page.waitForRequest((r) => r.url().includes("/api/crm/tags/?"), {
+    timeout: 60_000,
+  });
   await page.goto(`${APP_HOST}${home(platform)}/tags`);
   const base = `${(await asked).url().split("/api/crm/")[0]}/api/crm`;
   const { token, userId } = await page.evaluate(() => ({

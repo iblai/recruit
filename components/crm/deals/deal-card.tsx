@@ -19,7 +19,7 @@ import { OwnerName } from "@/components/crm/owner-select";
 import { TagChip } from "@/components/crm/tag-chip";
 import { useSession } from "@/hooks/use-session";
 import { programLine } from "@/lib/crm/deals";
-import { dealValue, formatCurrency, formatDate, isOverdue } from "@/lib/crm/format";
+import { dealValue, formatCurrency, formatDate, isOverdue, sortTags } from "@/lib/crm/format";
 import { outcomeOf } from "@/lib/crm/pipelines";
 import type { Deal, PipelineStage } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
@@ -158,9 +158,11 @@ export function DealCard({
         ) : null}
         {deal.tags?.length ? (
           <span className="mt-2 flex flex-wrap gap-1">
-            {deal.tags.slice(0, 2).map((tag) => (
-              <TagChip key={tag.id} tag={tag} className="text-[11px]" />
-            ))}
+            {sortTags(deal.tags)
+              .slice(0, 2)
+              .map((tag) => (
+                <TagChip key={tag.id} tag={tag} className="text-[11px]" />
+              ))}
           </span>
         ) : null}
       </button>

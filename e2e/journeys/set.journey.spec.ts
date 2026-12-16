@@ -155,6 +155,8 @@ async function moveUp(page: Page, handle: Locator, steps: number) {
   await handle.focus();
   await page.keyboard.press("Space");
   await expect(handle).toHaveAttribute("aria-pressed", "true");
+  // Said once the list is measured: an arrow pressed before that moves nothing.
+  await expect(said).toContainText(`${stage} is at position ${from} of`);
   for (let i = 1; i <= steps; i++) {
     await page.keyboard.press("ArrowUp");
     await expect(said).toContainText(`${stage} is at position ${from - i} of`);

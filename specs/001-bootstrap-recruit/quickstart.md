@@ -13,7 +13,8 @@ touch test and the shells. What each checks is in [plan.md](plan.md) and
 - A public https address for recruit while the agents' journeys run: the staging deployment, or a
   tunnel to the local build. The platform calls recruit's tool endpoints and the test stand-ins
   there.
-- Playwright's Chrome: `pnpm exec playwright install chrome`.
+- Google Chrome with one profile per test account, each with the Claude in Chrome extension and
+  signed in to claude.ai, and a Claude Code session started with `claude --chrome`.
 
 ## 1. Install and build what would ship
 
@@ -48,31 +49,38 @@ and its entry stays under the spec's "Waiting on the Platform and the SDK".
 ```bash
 pnpm e2e:accounts   # an admin, a member per CRM role the platform allows, a community-only user
 pnpm e2e:stand-ins  # the Apify-shaped and mail stand-ins, behind the public https address
-pnpm e2e:sign-in    # optional: each account signed in ahead of a run, one at a time
-pnpm e2e:sign-in:by-hand  # the same, each signed in by you in a visible Chrome
 ```
 
 The accounts land in `e2e/.env.development` (never committed), at plus-addresses of the inbox its
-`E2E_INBOX` names when set, else at `example.com`. Each signs in with its password once, when a
-journey first needs it; the session is kept in `e2e/.auth/` and renewed without the password while
-the sign-in app's own session lasts. The stand-ins hold only synthetic people (FR-272).
+`E2E_INBOX` names when set, else at `example.com`. The sign-in app's bot check refuses a sign-in
+sent by automation, so each account gets its own Chrome profile, which you sign in to by hand
+(constitution VI); a pass asks you to pick the profile under `/chrome` when it changes account.
+The stand-ins hold only synthetic people (FR-272).
 
-## 5. The journeys
+## 5. The Chrome pass
 
-```bash
-pnpm test:e2e       # every journey, desktop Chrome, against the build from step 1
-```
+Claude drives the build from step 1 live in Chrome through `claude --chrome`
+(`/iblai-vibe-ops-test`, "Touch test in the browser"), one action at a time; nothing runs
+Playwright (constitution VI):
 
-Expected: every registered checkpoint passes, axe finds no WCAG 2.1 AA violation, and no page logs
-a console error. The community-sample journeys visit `main` and write nothing there. Name the run in
-the hand-over: the build, the browser and the counts (constitution VI).
+1. Every checkpoint the change touches, in full, following its test in `e2e/journeys/` as the
+   written steps and expectations. A request a step routes (`route.fulfill`, `page.route`) is
+   answered by a `window.fetch` patch in the page; a fixture's platform call is made from a
+   script that prints no token.
+2. Every sidebar page as an admin and as a member, a public page and the chat signed out, with
+   the console and the network read.
+3. The phone: the window resized to 390 pixels, `innerWidth` read and reported.
 
-## 6. The touch test
+Before the first action in each profile, read the account the app shows: it must be the e2e
+account that profile is for. The community-sample checkpoints visit `main` and write nothing
+there. Name the pass in the hand-over: the build, the checkpoints driven, the pages opened and the
+findings.
 
-Drive the whole app live, headless Chrome, one command at a time, with
-`npx @playwright/cli@latest` (`/iblai-vibe-ops-test`, "The whole app, headless"): every sidebar
-page as an admin and as a member, a public page and the chat signed out, at 1440 and at 390
-pixels wide. SC-010's timings are read here, unthrottled, on staging.
+## 6. The whole app
+
+A pass over every checkpoint runs when the maintainer asks. SC-010's timings are read in such a
+pass, unthrottled, on staging: recruit's own staging deployment against the hosted platform,
+never `stg.iblai.app`.
 
 ## 7. The native shells
 

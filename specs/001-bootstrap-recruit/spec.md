@@ -133,7 +133,7 @@ Changes lists. Its per-request content policy is carried, on every page (FR-006)
 | #   | Journey                        | Actor                                | Checkpoints                                          | Stories         |
 | --- | ------------------------------ | ------------------------------------ | ---------------------------------------------------- | --------------- |
 | 1   | Sign-in                        | Visitor, Admin                       | auth-01 to auth-21 (no auth-15)                      | US1             |
-| 2   | Shell and navigation           | Admin, Member                        | nav-01 to nav-21                                     | US2             |
+| 2   | Shell and navigation           | Admin, Member                        | nav-01 to nav-22                                     | US2             |
 | 3   | Command palette                | Admin, Member                        | pal-01 to pal-09                                     | US22            |
 | 4   | Prospects                      | Member                               | pro-01 to pro-46                                     | US3             |
 | 5   | Applications and funnels       | Admin, Member                        | app-01 to app-48 (no app-40)                         | US4             |
@@ -237,6 +237,7 @@ profile menu with a second tab open, let the session expire, and log out.
 18. **Given** the native apps' sign-in return carries its data, **When** it opens, **Then** the SDK's own sign-in landing stores only the session's keys and opens the remembered page. _(auth-19, changed)_
 19. **Given** the native return with no data or data that is not valid, **Then** the 400 notice shows; it never spins. _(auth-20, changed)_
 20. **Given** a session the platform ends mid-use, **When** a request is refused with 403, **Then** recruit asks the platform whether the session still holds and, as it doesn't, they sign in again once and come back to the same page; a refusal while the session holds keeps its message (err-13). _(auth-21, new)_
+21. **Given** a signed-in user, **When** the platform can't be reached for their memberships as a page loads, **Then** nobody is signed out for it: recruit reads the list itself and, while that fails too, says so with Try again, which opens the page once the platform answers. _(auth-22, new)_
 
 ---
 
@@ -276,6 +277,7 @@ User mode; as a member, see only what members see.
 19. **Given** an admin in Admin mode on a platform with a paywall, on a desktop, **Then** the credit badge shows their credits, and its panel names the plan with Change Plan when the plan has one, and Add Credits (with Manage Usage once a card is on file). _(nav-19, was H16, changed)_
 20. **Given** any action reports a result, **Then** its toast shows at the bottom right with a close button. _(nav-20)_
 21. **Given** any page of the signed-in app, **Then** no other site can show it in a frame. _(nav-21, changed)_
+22. **Given** any address of recruit, a page, a file or a tool endpoint, **Then** its response forbids guessing the file's type, sends other sites only recruit's origin, and turns off the camera, microphone, location and payment; framing stays each page's own rule. _(nav-22, new)_
 
 ---
 
@@ -295,7 +297,7 @@ applications, and see each refusal as a Viewer.
 **Acceptance Scenarios**:
 
 1. **Given** a member opens Prospects, **When** it loads, **Then** "Prospects" shows the platform's count, "The students and families you are recruiting, plus your contacts at partner schools", and 50 rows a page. _(pro-01)_
-2. **Given** the list, **Then** its columns are Name (avatar, name, email), Stage, School (a link), Intended program, Grad year, Counselor, Tags (two, then "+N") and Created. _(pro-02)_
+2. **Given** the list, **Then** its columns are Name (avatar, name, email), Stage, School (a link), Intended program, Grad year, Counselor, Tags (the first two by name, then "+N") and Created. _(pro-02)_
 3. **When** they click a row or press Enter on it, **Then** the prospect opens; the school link opens the school instead. _(pro-03)_
 4. **When** they type in "Search by name, email, program…", **Then** after a short pause the platform searches name, email, program and external id, from page 1. _(pro-04)_
 5. **When** they pick a Stage ("All stages", Inquiry, Engaged, Applicant, Enrolled, Withdrawn; tip "Inquiry → Engaged → Applicant → Enrolled · Withdrawn"), **Then** the platform filters. _(pro-05)_
@@ -357,7 +359,7 @@ mark one enrolled and one withdrawn, reopen one, and delete one.
 1. **Given** Applications, **Then** a header shows the count, "Every prospect’s application, moving through the stages of your funnel", a Board / Table switch remembered in this browser, and New application. _(app-01)_
 2. **Given** the Funnel picker, **Then** it preselects the default funnel and searches the platform's funnels. _(app-02, changed)_
 3. **Given** Board, **Then** each stage is a column in order with its name, its probability on open stages (tip "Likelihood of enrolling…"), its count (tip "N applications in this stage") and its est. net tuition total, all as the platform counts them; Enrolled is green, Withdrawn rose. _(app-03, changed)_
-4. **Given** a card, **Then** it shows the title, program · term, prospect, school, tuition, counselor, deadline badge, Stale badge and two tags; a click opens the application. _(app-04)_
+4. **Given** a card, **Then** it shows the title, program · term, prospect, school, tuition, counselor, deadline badge, Stale badge and its first two tags by name; a click opens the application. _(app-04)_
 5. **Given** a decision deadline, **Then** the card reads "MMM d" in grey, or "Overdue · MMM d" in rose when open and past, with tip "Decision deadline <date>[ — that date has passed]". _(app-05)_
 6. **Given** an application the platform marks stale, **Then** "Stale" shows with tip "No movement for N days — the funnel marks applications stale after N days". _(app-06, changed)_
 7. **When** they drag a card to another open stage, **Then** it moves at once and moves back with "Could not move the application" when the platform refuses. _(app-07)_
@@ -1499,7 +1501,9 @@ start, open an outside link, and run a build locked to a platform.
 - **FR-010**: Every route but the sign-in landings, the error notices, the public pages and the
   chat MUST need a signed-in session. A visitor goes straight to the sign-in app (as `mentor`) and
   comes back to where they were going. A session the platform no longer accepts signs in again the
-  same way, whether the platform answers 401 or, for an ended session, 403 (auth-11, auth-21).
+  same way, whether the platform answers 401 or, for an ended session, 403 (auth-11, auth-21). A
+  platform that can't be reached is never a reason to sign anyone out: recruit says it couldn't
+  load their platforms, with Try again (auth-22).
 - **FR-011**: The sign-in landing MUST store the session, then open the saved path if it is a plain
   path on this site naming the session's platform, and home otherwise. The native landing uses the
   SDK's own handling. A missing or broken payload opens the 400 notice.
@@ -1518,7 +1522,8 @@ start, open an outside link, and run a build locked to a platform.
 - **FR-015**: Admin mode MUST be on by default for an admin and kept per platform in the browser;
   User mode shows what members see.
 - **FR-016**: No other site may show the signed-in app in a frame, and no session token may appear
-  in the console.
+  in the console. Every response MUST forbid guessing a file's type, send other sites only recruit's
+  origin, and turn off the camera, microphone, location and payment.
 - **FR-017**: Every return address (sign-in, checkout, pricing, landing-page links, the onboarding
   link) MUST come from recruit's one configured address.
 

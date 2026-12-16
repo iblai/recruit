@@ -1,19 +1,26 @@
 <!--
 Sync Impact Report
-Version change: 3.0.0 → 3.1.0 (MINOR: II expanded, from the maintainer's choice of 2026-12-09 for
-feature 001's public pages; nothing that complied stops complying, so not MAJOR)
+Version change: 3.1.0 → 4.0.0 (MAJOR by the last amendment's own test, "nothing that complied
+stops complying": a Playwright journey run as the proof of done, a headless `@playwright/cli`
+touch test and a sign-in submitted by automation complied and no longer do. No principle is
+removed, so the maintainer may rule it MINOR, 3.2.0.)
 Modified principles:
-  II. Existing Endpoints, One Server: the public side, and the content policy for the settings it
-      reads, may keep each answer the platform gives to a public read in the server's memory for
-      at most 60 seconds, shared by every request in that time; a read that fails is never kept,
-      and nothing else is kept between requests. The rationale says why: the platform throttles
-      signed-out reads per address, and a deployment's visitors all read through its server's
+  VI. Done Means Proven End to End: e2e is a Claude-driven Chrome pass through `claude --chrome`
+      against the build that would ship — every checkpoint the change touches in full, and every
+      sidebar page as an admin and as a member with the console and network read; a pass over
+      every checkpoint when the maintainer asks. The Playwright journey files are the steps the
+      pass follows and nothing runs them; the journey gate's line reach stays. Each test account
+      has its own Chrome profile, signed in by the maintainer; automation submits no sign-in,
+      works around no bot check and never targets `stg.iblai.app`. An SDK upgrade's pass treats
+      every page with an SDK component as touched (was: re-run every journey). The touch-test
+      bullet folds into the pass. The rationale says why: the sign-in app's bot check.
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
-Follow-up: feature 001's spec (FR-104, pub-04), contracts/public-side.md and research.md R3 carry
-the change. The workspace CLAUDE.md's exception to "i18n is not optional" names only the CRM and
-SIS; Principle V needs it to name recruit too (the maintainer writes that line).
+Follow-up: the workspace CLAUDE.md carries the rule this restates (2026-12-16). Feature 001's
+quickstart (§4–§6), plan.md (Testing, the Constitution Check's row VI) and tasks.md (T176),
+features 002's and 003's quickstart (§3, §4), README.md (Testing) and the header of
+`e2e/playwright.config.ts` carry the change.
 -->
 
 # Recruit Constitution
@@ -186,22 +193,35 @@ are the CRM's organizations, so "organization" never names the platform.
   `pnpm copy:check`, `pnpm test:coverage` and `pnpm build` MUST pass, and every pure module a
   change touches (the files in `vitest.config.ts` `coverage.include`) MUST have ≥ 95 % line
   coverage. Recruit's server modules are always in that list.
-- Pages and components are proven by their journeys instead: every change in behaviour MUST
-  come with a journey that fails before it and passes after, and the journey gate MUST hold line
-  reach (the share of the app's lines in files the journeys' pages import) at ≥ 95 %.
-- A feature is done only when its Playwright journeys pass on a throwaway platform against the
-  build that would ship, and the announcement names that run (build, browser, counts); no e2e
-  run is required on the PR. A whole-app touch test is driven live with
-  `npx @playwright/cli@latest`, headless Chrome, one command at a time, never a crawler script.
+- Pages and components are proven by their checkpoints instead: every change in behaviour MUST
+  come with a checkpoint that fails before it and passes after, driven in Chrome, and the
+  journey gate MUST hold line reach (the share of the app's lines in files the journeys' pages
+  import) at ≥ 95 %.
+- A feature is done only when a Claude-driven Chrome pass, through `claude --chrome` against the
+  build that would ship on a throwaway platform, has driven every checkpoint the change touches
+  in full and opened every sidebar page as an admin and as a member with the console and network
+  read; the announcement names that pass (build, checkpoints, pages, findings), and no e2e run is
+  required on the PR. A pass over every checkpoint runs when the maintainer asks.
+- The Playwright journey files are the written steps and expectations the pass follows; nothing
+  runs them.
+- Each test account MUST have its own Chrome profile, signed in by the maintainer by hand and
+  picked under `/chrome`, never his everyday profile; automation MUST NOT type or submit a
+  sign-in, work around a bot check, or target `stg.iblai.app`. A pass reads the account on screen
+  before its first action and stops on any other.
 - A native shell, when there is one, MUST pass `pnpm shell:smoke`; the desktop app is proven
   in a macOS VM.
 - Hooks MUST NOT be bypassed with `--no-verify`; a failing gate is fixed at its root cause.
-- An SDK upgrade is a change of its own and MUST re-run every journey.
+- An SDK upgrade is a change of its own, and its pass MUST treat every page that renders an SDK
+  component as touched.
 
 Rationale: a green build proves the code compiles, not that an admissions officer can move an
-application; only a journey on a real platform proves that. Pages and components meet the real
-SDK and platform only in a journey, so journeys hold them, as the SIS decided on 2026-12-01; no
-CI runs the CRM's or the SIS's journeys on a pull request either (`smooth show 3a76b5cc`).
+application; only driving it on a real platform proves that. Pages and components meet the real
+SDK and platform only there, so checkpoints hold them, as the SIS decided on 2026-12-01; no CI
+runs the CRM's or the SIS's journeys on a pull request either (`smooth show 3a76b5cc`). The
+sign-in app's bot check refuses automation at sign-in and sign-up (reCAPTCHA since 2026-12-02,
+with more coming to the sign-in app and the platform), so Playwright can no longer sign in, and
+the maintainer moved e2e to a Claude-driven Chrome pass in profiles he signs in to (2026-12-16);
+the journey files keep the exact steps the pass needs.
 
 ### VII. Staff Stay in Charge
 
@@ -282,4 +302,4 @@ and offers a way to stop. The one-way Do not contact is the first recruit's less
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p recruit <term>`), which holds the first recruit's lessons.
 
-**Version**: 3.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-09
+**Version**: 4.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-16

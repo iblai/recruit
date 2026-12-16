@@ -365,6 +365,57 @@ test.describe("Journey 1: sign-in, admin", () => {
     });
   });
 
+  test.describe("a platform that can't be reached as the page loads", () => {
+    // The outage's answers, and the SDK's words for its reads and its join.
+    test.use({
+      allowedConsoleErrors: allowConsole(
+        /status of 500/,
+        /\[data-layer\] API error/,
+        /iblFetchBaseQuery/,
+        /\{status: 500/,
+        /\[joinAndActivateTenant\] error/,
+      ),
+    });
+
+    test("auth-22: when the SDK can't read their memberships nobody is signed out: the page says so with Try again, which opens it once the platform answers", async ({
+      page,
+      context,
+    }) => {
+      // The data layer asks five more times, doubling from a second, before each read gives up.
+      test.setTimeout(300_000);
+      const own = await landOnHome(page);
+      await expect(shell(page)).toBeVisible({ timeout: 60_000 });
+      const down = { status: 500, json: { detail: "E2E outage" } };
+      const JOIN = /\/api\/core\/users\/platforms\/self-link\//;
+      await page.route(MEMBERSHIPS, (route) => route.fulfill(down));
+      await page.route(JOIN, (route) => route.fulfill(down));
+      await page.route(signInApp("/login"), (route) => route.fulfill(STUB));
+      const trips: string[] = [];
+      page.on("request", (r) => {
+        if (r.isNavigationRequest() && signInApp("/login")(new URL(r.url()))) trips.push(r.url());
+      });
+      const prospects = `${home(own)}/prospects`;
+      await page.goto(`${APP_HOST}${prospects}`);
+      const failed = page.getByRole("heading", {
+        level: 1,
+        name: "Recruit couldn’t load your platforms",
+      });
+      await expect
+        .poll(async () => trips.length > 0 || (await failed.isVisible()), { timeout: 240_000 })
+        .toBe(true);
+      expect(trips, "never sent to sign in").toEqual([]);
+      const stored = await appStorage(context);
+      for (const key of ["axd_token", "dm_token", "userData"])
+        expect(key in stored, `${key} kept`).toBe(true);
+      // The platform answers again.
+      await page.unroute(MEMBERSHIPS);
+      await page.unroute(JOIN);
+      await page.getByRole("button", { name: "Try again" }).click();
+      await expect(shell(page)).toBeVisible({ timeout: 60_000 });
+      expect(new URL(page.url()).pathname).toBe(prospects);
+    });
+  });
+
   test("auth-12: a sign-out in a sibling ibl.ai app is followed on other hosts, not on localhost or *.iblai.me", async ({
     page,
     context,

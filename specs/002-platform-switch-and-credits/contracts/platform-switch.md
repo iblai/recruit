@@ -32,6 +32,9 @@ shell. The providers' old effect is removed.
 - Every 2 s, when the tab stops holding work (`onIdle`) and when its CRM writes drop to zero, the
   component asks `mayFollow`: `follow` → `window.location.href = "/"`; `notice` → the band below,
   naming the platform as stored then (its list may be stored after its session).
+- `leaver(go, quiet = 10 000 ms)`: `follow` goes only when the tab hasn't left in the last `quiet`
+  ms, since those checks arrive together and a navigation asked for again is cancelled and started
+  over; `leave`, Go's, goes at once.
 
 ## The notice
 

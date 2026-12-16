@@ -7,8 +7,8 @@
   2026-12-11; spec, Session 2026-12-11).
 - Test accounts exist (`pnpm e2e:accounts`): an admin and a member of a throwaway platform with a
   paywall, the admin also linked to a second throwaway platform (the CRM's two-platform setup,
-  `smooth show f2e2b7cd`), and a trial account holding only the community platform. Password
-  sign-in only.
+  `smooth show f2e2b7cd`), and a trial account holding only the community platform, each in its
+  own Chrome profile, signed in by hand (constitution VI).
 
 ## 2. Gates
 
@@ -36,11 +36,16 @@ Against the build that would ship, on the throwaway platform:
 - Re-run auth-08, auth-09, err-16, nav-15 (now everyone), house-19 to house-24 and smp (the house
   openers now go through the reason marker).
 
-The hand-over names the run: build, browser (Chrome, headless), counts.
+Since constitution 4.0.0 these checkpoints are driven in Chrome through `claude --chrome`, not run
+by Playwright: their tests are the written steps, a request a step routes is answered by a
+`window.fetch` patch in the page, and a fixture's platform call is made from a script that prints
+no token. The hand-over names the pass: the build, the checkpoints driven, the pages and the
+findings.
 
 ## 4. Touch test
 
-`npx @playwright/cli@latest`, headless Chrome, one command at a time: as the admin, dispatch
+Through `claude --chrome`, in the Chrome profile kept for tests, one action at a time
+(constitution VI): as the admin, dispatch
 `document.dispatchEvent(new CustomEvent('creditsexhausted', { detail: { type: 'credits.exhausted' } }))`
 on Home, Prospects and Settings: a toast, then the picker over each page; console clean; no
-sideways scroll at 390 px.
+sideways scroll at 390 px, or at the narrowest width the window reaches, named in the report.

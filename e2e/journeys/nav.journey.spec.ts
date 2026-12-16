@@ -647,4 +647,29 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
       .toBe(true);
     await other.close();
   });
+
+  test("nav-22: every response forbids type guessing, sends other sites only the origin and turns off the camera, microphone, location and payment", async ({
+    page,
+  }) => {
+    const org = await gotoHome(page);
+    const signedIn = await page.goto(platformUrl(org, "/notifications"));
+    const chunk = await page.locator('script[src*="/_next/static/"]').first().getAttribute("src");
+    // A public page, a build file, a public file and a tool endpoint; proxy.ts sees only the first.
+    const key = encodeURIComponent(org);
+    const others = [`/chat/${key}`, chunk!, "/sw.js", `/api/mcp/${key}`];
+    const answers = [
+      signedIn!,
+      ...(await Promise.all(others.map((p) => page.request.get(new URL(p, APP_HOST).href)))),
+    ];
+    for (const answer of answers) {
+      const headers = answer.headers();
+      expect(headers, answer.url()).toMatchObject({
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "permissions-policy": "camera=(), geolocation=(), microphone=(), payment=()",
+      });
+      // Framing stays each page's own rule (nav-21).
+      expect(headers["x-frame-options"], answer.url()).toBeUndefined();
+    }
+  });
 });

@@ -14,6 +14,7 @@ import {
   isOverdue,
   scheduleState,
   sortStages,
+  sortTags,
   tagStyle,
   toDate,
   truncate,
@@ -232,6 +233,28 @@ describe("dealValue", () => {
     expect(dealValue({})).toBe(0);
     expect(dealValue({ lead_value: undefined })).toBe(0);
     expect(dealValue({ lead_value: "abc" })).toBe(0);
+  });
+});
+
+describe("sortTags", () => {
+  it("orders by name whatever the case, then by id", () => {
+    const tags = [
+      { id: 7, name: "transfer" },
+      { id: 3, name: "Athlete" },
+      { id: 9, name: "First-gen" },
+      { id: 2, name: "athlete" },
+    ];
+    expect(sortTags(tags).map((t) => t.id)).toEqual([2, 3, 9, 7]);
+  });
+
+  it("does not mutate the input", () => {
+    const tags = [
+      { id: 1, name: "b" },
+      { id: 2, name: "a" },
+    ];
+    const sorted = sortTags(tags);
+    expect(tags.map((t) => t.id)).toEqual([1, 2]);
+    expect(sorted).not.toBe(tags);
   });
 });
 

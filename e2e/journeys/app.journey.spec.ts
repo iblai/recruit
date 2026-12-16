@@ -405,7 +405,8 @@ test.describe("Journey 5: Applications — the board", () => {
       owner: crm.userId,
       metadata: { program: "E2E Nursing", term: "Fall 2027" },
     });
-    for (const tag of tags) await crm.tagRecord("deals", rich.id, tag.id);
+    // Attached last name first: the card shows them by name, whatever order the platform keeps.
+    for (const tag of tags.toReversed()) await crm.tagRecord("deals", rich.id, tag.id);
     Object.assign(seeded, {
       school,
       prospect,
@@ -1429,6 +1430,7 @@ test.describe("Journey 5: Applications — the record", () => {
     await sure.getByRole("button", { name: "Move", exact: true }).click();
     await expect(toast(page, "Moved to Enrolled")).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await dealOf(made.id)).status).toBe("won");
+    await expect(step(page, "Enrolled")).toHaveAttribute("aria-current", "step");
   });
 
   test("app-32: a click on Withdrawn opens the reason dialog for that stage", async ({ page }) => {
@@ -1443,6 +1445,7 @@ test.describe("Journey 5: Applications — the record", () => {
       stage_code: "withdrawn",
     });
     await expect(toast(page, "Application marked withdrawn")).toBeVisible({ timeout: 20_000 });
+    await expect(step(page, "Withdrawn")).toHaveAttribute("aria-current", "step");
   });
 
   test("app-33: a closed application asks “Reopen this application?” for an open stage or Reopen, clears its closing date, says “Application reopened”; Reopen is disabled with no open stage", async ({

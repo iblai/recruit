@@ -6,3 +6,15 @@ src-tauri/gen
 .git
 playwright
 test-results
+# Secrets, test sessions and reports stay out of the build context, as .vercelignore keeps them off
+# an upload: the build stage copies everything else.
+.env
+.env.*
+!.env.example
+iblai.env*
+e2e/.env*
+e2e/.auth
+playwright-report
+coverage
+.claude
+CLAUDE.local.md

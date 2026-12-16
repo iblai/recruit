@@ -8,7 +8,7 @@ import { isTenantSwitchInProgress } from "@iblai/iblai-js/web-utils";
 import { useSession } from "@/hooks/use-session";
 import { platformName } from "@/lib/iblai/platform-name";
 import { findTenant, readStoredTenantKey } from "@/lib/iblai/tenant";
-import { marksStale, mayFollow } from "@/lib/iblai/tenant-follow";
+import { leaver, marksStale, mayFollow } from "@/lib/iblai/tenant-follow";
 import { isBusy, onIdle } from "@/lib/iblai/work-in-progress";
 
 type State = { crmApi?: { mutations?: Record<string, { status?: string } | undefined> } };
@@ -17,9 +17,10 @@ type State = { crmApi?: { mutations?: Record<string, { status?: string } | undef
 const runningWrites = (s: State) =>
   Object.values(s.crmApi?.mutations ?? {}).filter((m) => m?.status === "pending").length;
 
-const goHome = () => {
+// One navigation, however many of the checks below say follow.
+const home = leaver(() => {
   window.location.href = "/";
-};
+});
 
 /**
  * A switch made in another tab (FR-S03, FR-S05): an idle tab goes to `/`, which opens the session's
@@ -44,7 +45,7 @@ export function SwitchFollow() {
       });
       const busy = isBusy() || latestWrites.current > 0;
       const step = mayFollow({ stale, switchInProgress: isTenantSwitchInProgress(), busy });
-      if (step === "follow") goHome();
+      if (step === "follow") home.follow();
       setMovedTo(step === "notice" ? platformName(storedTenant, findTenant(storedTenant)) : null);
     };
     const poll = setInterval(() => check.current(), 2000);
@@ -68,7 +69,7 @@ export function SwitchFollow() {
       <button
         type="button"
         className="font-medium text-gray-900 underline underline-offset-4"
-        onClick={goHome}
+        onClick={home.leave}
       >
         {t("go")}
       </button>

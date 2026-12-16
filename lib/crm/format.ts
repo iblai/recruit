@@ -118,6 +118,13 @@ export function sortStages<T extends Pick<PipelineStage, "sort_order" | "id">>(s
   return [...stages].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
 }
 
+/** A record's tags by name: the platform returns them in no set order. */
+export function sortTags<T extends Pick<TagChip, "id" | "name">>(tags: T[]) {
+  return [...tags].sort(
+    (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id - b.id,
+  );
+}
+
 export function truncate(s: string | undefined | null, max = 60) {
   if (!s) return "";
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;

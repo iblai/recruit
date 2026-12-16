@@ -150,7 +150,8 @@ test.beforeEach(async ({ page }) => {
     unique_id: `E2E-SIS-${run}`,
     metadata: { graduation_year: "2027" },
   });
-  for (const tag of tags) await crm.tagRecord("persons", rich.id, tag.id);
+  // Attached last name first: the list shows them by name, whatever order the platform keeps.
+  for (const tag of tags.toReversed()) await crm.tagRecord("persons", rich.id, tag.id);
   Object.assign(seeded, {
     school: { id: school.id, name: school.name },
     tags: tags.map((t) => ({ id: t.id, name: t.name })),

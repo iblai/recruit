@@ -18,7 +18,11 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Provider as ReduxProvider, useDispatch } from "react-redux";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
-import { initializeDataLayer, useGetUserTenantsQuery } from "@iblai/iblai-js/data-layer";
+import {
+  initializeDataLayer,
+  useGetUserTenantsQuery,
+  useLazyGetUserTenantsQuery,
+} from "@iblai/iblai-js/data-layer";
 import {
   AuthProvider,
   ServiceWorkerProvider,
@@ -141,7 +145,18 @@ function Providers({ children }: { children: ReactNode }) {
   const storedTenants = useMemo(() => (mounted ? readTenants() : []), [mounted]);
   const needFetch = mounted && !skip && !!username && storedTenants.length === 0;
   const memberships = useGetUserTenantsQuery({ username }, { skip: !needFetch });
-  const tenants = needFetch ? memberships.data : storedTenants;
+  // The SDK's provider signs out when it can't join the address's platform, and its own failed
+  // memberships read looks the same to it: the list is read again here and decides (auth-22).
+  const [readAgain, again] = useLazyGetUserTenantsQuery();
+  const [gaveUpOn, setGaveUpOn] = useState<string | null>(null);
+  const gaveUp = gaveUpOn !== null;
+  const fresh = gaveUp ? again : memberships;
+  const tenants = gaveUp || needFetch ? fresh.data : storedTenants;
+  const failed = (gaveUp || needFetch) && fresh.isError && !fresh.isFetching;
+  // An outage, not a refusal: the provider's next failed join comes here again, not to its 403.
+  useEffect(() => {
+    if (gaveUpOn && failed) sessionStorage.removeItem(`tenant_access_attempt_${gaveUpOn}`);
+  }, [gaveUpOn, failed]);
   const requestedTenant =
     tenants && shell
       ? decideEntry({ routeOrg: routeTenant, stored: storedTenant, tenants, locked: shell.locked })
@@ -156,18 +171,22 @@ function Providers({ children }: { children: ReactNode }) {
 
   const loading = <LoadingScreen />;
   if (!isInitialized || !mounted || !shell) return loading;
-  if (needFetch && memberships.isError && !memberships.isFetching) {
+  if (failed) {
     return (
       <main className="flex min-h-dvh flex-col bg-[var(--sidebar-bg,#fafbfc)]">
         <ErrorNotice title={t("platformsFailed")}>
-          <Button variant="outline" onClick={() => void memberships.refetch()}>
+          <Button
+            variant="outline"
+            onClick={() => void (gaveUp ? readAgain({ username }) : memberships.refetch())}
+          >
             {t("tryAgain")}
           </Button>
         </ErrorNotice>
       </main>
     );
   }
-  if (!tenants) return loading;
+  // While the list is read again the provider is gone, and starts over on what it says.
+  if (!tenants || (gaveUp && again.isFetching)) return loading;
 
   return (
     <>
@@ -210,9 +229,16 @@ function Providers({ children }: { children: ReactNode }) {
             handleTenantSwitch={(tenant: string, saveRedirect: boolean) =>
               handleTenantSwitch(tenant, saveRedirect)
             }
-            redirectToAuthSpa={(redirectTo, platformKey, logout, saveRedirect) =>
-              void redirectToAuthSpa(redirectTo, platformKey, logout, saveRedirect)
-            }
+            redirectToAuthSpa={(redirectTo, platformKey, logout, saveRedirect) => {
+              if (!logout)
+                return void redirectToAuthSpa(redirectTo, platformKey, logout, saveRedirect);
+              // Its failed join. An ended session fails it too, and that one does sign in again.
+              void signInIfSessionEnded().then((ended) => {
+                if (ended) return;
+                setGaveUpOn(requestedTenant);
+                void readAgain({ username });
+              });
+            }}
             onAuthFailure={(reason: string) => {
               console.error("[TenantProvider] Auth failure:", reason);
               // An ended session fails the join too: the 403 notice only while it holds.

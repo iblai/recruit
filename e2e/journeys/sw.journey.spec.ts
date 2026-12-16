@@ -412,9 +412,17 @@ test.describe("Journey 39: Switching platforms — the other tabs", () => {
       // The name discarded: that tab follows.
       await adding.keyboard.press("Escape");
       await adding.waitForURL(onPath(home(other)), { timeout: 30_000 });
-      // The save ends, refused: that tab follows too.
+      // The save ends, refused: that tab follows too, by one navigation however slowly `/` answers.
+      let left = 0;
+      await saving.route(onPath("/"), async (route) => {
+        if (!route.request().isNavigationRequest()) return route.fallback();
+        left++;
+        await new Promise((answered) => setTimeout(answered, 5_000));
+        await route.continue().catch(() => {});
+      });
       answer({ status: 400, json: { detail: "E2E refused" } });
       await saving.waitForURL(onPath(home(other)), { timeout: 30_000 });
+      expect(left, "asked again, a navigation is cancelled and started over").toBe(1);
     });
   });
 

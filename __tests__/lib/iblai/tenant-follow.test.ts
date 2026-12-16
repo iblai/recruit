@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { marksStale, mayFollow, staleWrite, staleWriteRefusal } from "@/lib/iblai/tenant-follow";
+import {
+  leaver,
+  marksStale,
+  mayFollow,
+  staleWrite,
+  staleWriteRefusal,
+} from "@/lib/iblai/tenant-follow";
 
 /** The browser with this stored session. */
 function stored(session: Record<string, string>) {
@@ -36,6 +42,51 @@ describe("mayFollow (FR-S03, FR-S05)", () => {
   it("follows from an idle stale tab; a busy one shows the notice", () => {
     expect(mayFollow({ stale: true, switchInProgress: false, busy: false })).toBe("follow");
     expect(mayFollow({ stale: true, switchInProgress: false, busy: true })).toBe("notice");
+  });
+});
+
+describe("leaver (FR-S03)", () => {
+  /** A way out on a clock the test moves. */
+  function out(quiet?: number) {
+    const go = vi.fn<() => void>();
+    const clock = { at: 1_000_000 };
+    return { go, clock, home: leaver(go, quiet, () => clock.at) };
+  }
+
+  it("follows once however many checks say so while that navigation is under way", () => {
+    const { go, clock, home } = out();
+    home.follow();
+    home.follow();
+    clock.at += 9_999;
+    home.follow();
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows again once the quiet time is over: a navigation that never came", () => {
+    const { go, clock, home } = out(500);
+    home.follow();
+    clock.at += 500;
+    home.follow();
+    expect(go).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves at once whenever asked, and a follow right after it waits", () => {
+    const { go, clock, home } = out();
+    home.follow();
+    home.leave();
+    home.leave();
+    expect(go).toHaveBeenCalledTimes(3);
+    clock.at += 5_000;
+    home.follow();
+    expect(go).toHaveBeenCalledTimes(3);
+  });
+
+  it("reads the time itself when given no clock", () => {
+    const go = vi.fn<() => void>();
+    const home = leaver(go);
+    home.follow();
+    home.follow();
+    expect(go).toHaveBeenCalledTimes(1);
   });
 });
 

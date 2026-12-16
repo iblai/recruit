@@ -37,6 +37,24 @@ export function mayFollow({
   return busy ? "notice" : "follow";
 }
 
+/**
+ * A tab's way out: `leave` goes at once, `follow` only when the tab hasn't left in the last `quiet`
+ * ms, since a navigation asked for again is cancelled and started over.
+ */
+export function leaver(go: () => void, quiet = 10_000, now: () => number = Date.now) {
+  let left = -Infinity;
+  const leave = () => {
+    left = now();
+    go();
+  };
+  return {
+    leave,
+    follow: () => {
+      if (now() - left >= quiet) leave();
+    },
+  };
+}
+
 const isWrite = (method = "GET") => method.toUpperCase() !== "GET";
 
 /** A write (any method but GET) from an address on another platform than the session's. */

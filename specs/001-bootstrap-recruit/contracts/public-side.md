@@ -12,6 +12,11 @@ requests but the platform settings it reads:
 | `/chat/<platform>`                                                       | `frame-ancestors 'self'` plus the sites under `apps.recruit.websiteOrigins`                                              |
 | `/p/<platform>/<slug>`                                                   | the Google and Meta hosts only when that platform set tags (framing left open for the embed snippet)                     |
 
+Every response, pages, files and tool endpoints alike, also carries `X-Content-Type-Options:
+nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `Permissions-Policy: camera=(),
+geolocation=(), microphone=(), payment=()` (`next.config.ts`), and no `X-Frame-Options`, which
+would override the frame rules above.
+
 For the chat and landing pages it reads the platform's public settings once and forwards them to
 the page in a request header; it reads nothing else, and no session.
 

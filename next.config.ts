@@ -43,8 +43,26 @@ const nextConfig: NextConfig = {
   output: process.env.VERCEL ? undefined : "standalone",
   // `next dev` would otherwise append its "AI agents" block to AGENTS.md on every start.
   agentRules: false,
+  poweredByHeader: false,
   images: { remotePatterns },
   turbopack: {},
+  async headers() {
+    // Framing is proxy.ts's, per page; transport security (HSTS) is the host's.
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Nothing in recruit uses them; the public chat runs with voice and camera off (chat-06).
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), geolocation=(), microphone=(), payment=()",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default withNextIntl(nextConfig);

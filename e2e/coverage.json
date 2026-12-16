@@ -53,7 +53,8 @@
         "auth-18": "no session token appears in the console",
         "auth-19": "the native return hands the SDK's landing the session's keys only and opens the remembered page",
         "auth-20": "a native return with no data or data that isn't valid shows the 400 notice and never spins",
-        "auth-21": "a session the platform ends mid-use answers 403, which asks whether it ended, signs in again once and comes back to the same page"
+        "auth-21": "a session the platform ends mid-use answers 403, which asks whether it ended, signs in again once and comes back to the same page",
+        "auth-22": "when the SDK can't read their memberships nobody is signed out: the page says so with Try again, which opens it once the platform answers"
       }
     },
     "err": {
@@ -116,7 +117,8 @@
         "nav-18": "a conversation's address opens outside Admin mode; the list is for admins",
         "nav-19": "the credit badge for an admin in Admin mode behind the paywall",
         "nav-20": "a toast shows at the bottom right with a close button",
-        "nav-21": "no other site can frame the signed-in app"
+        "nav-21": "no other site can frame the signed-in app",
+        "nav-22": "every response forbids type guessing, sends other sites only the origin and turns off the camera, microphone, location and payment"
       }
     },
     "pal": {

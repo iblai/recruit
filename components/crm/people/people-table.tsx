@@ -7,7 +7,7 @@ import { OwnerName } from "@/components/crm/owner-select";
 import { TagChip } from "@/components/crm/tag-chip";
 import { PersonAvatar } from "@/components/crm/people/person-avatar";
 import { useSession } from "@/hooks/use-session";
-import { formatDate } from "@/lib/crm/format";
+import { formatDate, sortTags } from "@/lib/crm/format";
 import type { Person } from "@/lib/crm/types";
 import { readMeta } from "@/lib/recruit/fields";
 import { lifecycleLabel } from "@/lib/recruit/vocabulary";
@@ -83,9 +83,11 @@ export function PeopleTable({
       case "tags":
         return p.tags?.length ? (
           <div className="flex items-center gap-1">
-            {p.tags.slice(0, 2).map((tag) => (
-              <TagChip key={tag.id} tag={tag} />
-            ))}
+            {sortTags(p.tags)
+              .slice(0, 2)
+              .map((tag) => (
+                <TagChip key={tag.id} tag={tag} />
+              ))}
             {p.tags.length > 2 ? (
               <span className="text-muted-foreground text-xs">
                 {t("moreTags", { count: p.tags.length - 2 })}

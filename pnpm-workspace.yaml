@@ -33,3 +33,17 @@ minimumReleaseAgeExclude:
 dedupePeerDependents: true
 publicHoistPattern:
   - "@iblai/*"
+overrides:
+  # Security floors, as the SIS keeps them; drop each once what asks for the old release moves past it.
+  dompurify@3: ^3.5.0 # @iblai/web-containers 2.12.0 pins 3.4.17 — GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j
+  katex@0: ^0.18.2 # @iblai/web-containers 2.12.0 pins 0.16.44, rehype-katex 7 asks ^0.16.0 — GHSA-238p-pmpm-9mq7
+  minimatch@10: ^11.0.10 # no 10.x is fixed; write-excel-file's archiver-node and readdir-glob ask ^10 — GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4
+  minimatch@11: ^11.0.10 # shadcn's ts-morph asks ^11.0.6 — GHSA-3924-r96c-gp9w
+  prismjs@1: ^1.30.0 # refractor 3 asks ~1.27.0 — GHSA-x7hr-w5r2-h6wg
+  "@tiptap/core@3": ^3.30.5 # @iblai/web-containers 2.12.0 pins 3.20.4 — GHSA-cp6q-959q-f8rh, GHSA-j95f-988m-3j2f
+  zod@4: ^4.6.6 # the SDK pins 4.3.6 — GHSA-mrhx-c7xc-m3w5
+# zod 3 (GHSA-mrhx-c7xc-m3w5) has no fix below zod 4.6.6, and the SDK and shadcn's CLI pin it;
+# recruit imports zod nowhere. Ignored until both move to zod 4, as the SIS does.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-mrhx-c7xc-m3w5
