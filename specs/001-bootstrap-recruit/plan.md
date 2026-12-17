@@ -190,7 +190,7 @@ e2e/                               # journeys/, page-objects/, fixtures/, stand-
                                    #   coverage.json, create-accounts.mjs, playwright.config.ts
 scripts/                           # check-copy.mjs, probe.mjs, shell tests, seed-demo
 src-tauri/                         # the native shell; gen/android and gen/apple committed
-.github/workflows/                 # the gates, the shell check, release builds
+.github/workflows/                 # the gates and the shell check
 ```
 
 **Structure Decision**: one Next.js app whose server holds only Principle II's three things (the

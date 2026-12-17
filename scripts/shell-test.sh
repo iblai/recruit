@@ -139,7 +139,7 @@ case $OS in
     echo "running $APP_BUNDLE"
     ;;
   *)
-    echo "unsupported OS: $OS (Windows: install the NSIS build from tauri-build-desktop and walk the list by hand)" >&2
+    echo "unsupported OS: $OS (Windows: scripts/shell-test.ps1)" >&2
     exit 1
     ;;
 esac

@@ -4,7 +4,7 @@ name: Shell check
 # tests, `cargo check` with warnings denied on Linux, macOS and Windows, the iOS
 # arm from the Mac, then the Linux binary headless against a local page — the
 # guard, both sign-in returns and the shell's commands (scripts/shell-test.sh
-# --smoke). Bundles come from the tauri-build-* workflows.
+# --smoke). Bundles are built by hand with the tauri:build scripts.
 
 on:
   push:

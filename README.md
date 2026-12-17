@@ -102,18 +102,18 @@ ibl.ai/recruit meets your admissions team wherever they are — the same product
 
 <div align="center">
 
-| Platform    |     | Status                                                                                                                                                                                                                          |
-| ----------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Web**     | 🌐  | Hosted app coming soon — today, [run it locally](#quick-start) or [deploy it yourself](#deployment); a browser that installs web apps installs it as one                                                                        |
-| **macOS**   | 🍎  | Native app (universal .dmg, Intel + Apple Silicon) — built by the [release workflow](.github/workflows/tauri-release-macos-dmg.yml); downloads coming soon                                                                      |
-| **Windows** | 🪟  | Native app (x64 + ARM64 installer) — built by the [release workflow](.github/workflows/tauri-release-windows.yml), an MSIX bundle by the [MSIX workflow](.github/workflows/tauri-build-windows-msix.yml); downloads coming soon |
-| **Linux**   | 🐧  | Native app (AppImage) — built by the [desktop build workflow](.github/workflows/tauri-build-desktop.yml); downloads coming soon                                                                                                 |
-| **iOS**     | 📱  | Native app — built by the [iOS workflow](.github/workflows/tauri-build-ios.yml); App Store listing coming soon                                                                                                                  |
-| **Android** | 🤖  | Native app — built by the [Android workflow](.github/workflows/tauri-build-android.yml); Google Play listing coming soon                                                                                                        |
+| Platform    |     | Status                                                                                                                                                   |
+| ----------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Web**     | 🌐  | Hosted app coming soon — today, [run it locally](#quick-start) or [deploy it yourself](#deployment); a browser that installs web apps installs it as one |
+| **macOS**   | 🍎  | Native app (universal .dmg, Intel + Apple Silicon); downloads coming soon                                                                                |
+| **Windows** | 🪟  | Native app (x64 + ARM64 installer, and an MSIX bundle); downloads coming soon                                                                            |
+| **Linux**   | 🐧  | Native app (AppImage); downloads coming soon                                                                                                             |
+| **iOS**     | 📱  | Native app; App Store listing coming soon                                                                                                                |
+| **Android** | 🤖  | Native app; Google Play listing coming soon                                                                                                              |
 
 </div>
 
-The native apps are [Tauri 2](https://tauri.app) WebView shells around the deployed app (`src-tauri/`): they load the host [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) names (`https://recruit.iblai.me`) and work once it is live — or point them at your own deployment ([below](#every-surface-on-your-own-backend)). They are built the same way [iblai/os](https://github.com/iblai/os) and [iblai/crm](https://github.com/iblai/crm) ship. Google and Apple sign-in go through the system's sign-in session or browser and return via the `iblai-recruit://` deep link, and a build can be locked to one platform ([build-time flags](#build-time-flags-native-apps)). An `app-v*` tag runs the macOS and Windows release workflows; the other build workflows run by hand.
+The native apps are [Tauri 2](https://tauri.app) WebView shells around the deployed app (`src-tauri/`): they load the host [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json) names (`https://recruit.iblai.me`) and work once it is live — or point them at your own deployment ([below](#every-surface-on-your-own-backend)). They are built the same way [iblai/os](https://github.com/iblai/os) and [iblai/crm](https://github.com/iblai/crm) ship. Google and Apple sign-in go through the system's sign-in session or browser and return via the `iblai-recruit://` deep link, and a build can be locked to one platform ([build-time flags](#build-time-flags-native-apps)). Each is built by hand with the `tauri:build` [scripts](#scripts): macOS and iOS on a Mac (`--target universal-apple-darwin` makes the universal .dmg), the installers and the MSIX on Windows, the AppImage on Linux, Android wherever its SDK is installed.
 
 ---
 
