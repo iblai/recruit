@@ -16,7 +16,9 @@ One agent your whole admissions team talks to, and one that answers prospective 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![Tauri](https://img.shields.io/badge/Tauri-2-FFC131?logo=tauri&logoColor=white)](https://tauri.app)
 
-**Live:** [recruit.iblai.me](https://recruit.iblai.me) · no published native builds yet
+**Live:** [recruit.iblai.me](https://recruit.iblai.me)
+
+![A university landing page made with ibl.ai/recruit](docs/images/university-landing-page/11-public-top.jpg)
 
 **Tutorial:** [Make a landing page for a university](docs/university-landing-page.md) · [the live example](https://recruit.iblai.me/p/searchcraft/fall-2027-undergraduate-admissions)
 
