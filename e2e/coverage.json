@@ -212,7 +212,7 @@
       }
     },
     "con": {
-      "file": "e2e/journeys/con.journey.spec.ts",
+      "file": "e2e/journeys/console.journey.spec.ts",
       "routes": [
         "/platform/[tenantKey]",
         "/platform/[tenantKey]/dashboard",

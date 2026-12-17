@@ -180,6 +180,7 @@ Spanish (journeys `a11y`, `con`, `lang`).
 ### Tests for User Story 16
 
 - [X] T042 [US16] Write `e2e/journeys/a11y.journey.spec.ts` (a11y-01 to a11y-07, a11y-09, a11y-11 to a11y-13), `e2e/journeys/con.journey.spec.ts` (con-01, as an admin and as a member) and `e2e/journeys/lang.journey.spec.ts` (lang-01, lang-02, lang-04 to lang-07), registered
+  - 2026-12-18: `con.journey.spec.ts` is now `console.journey.spec.ts`. Windows reserves `CON` as a device name, so git for Windows refused to check it out, and the shell check's Windows job failed at checkout on pull request #2. The journey and its checkpoint keep the prefix `con`.
 
 ### Implementation for User Story 16
 

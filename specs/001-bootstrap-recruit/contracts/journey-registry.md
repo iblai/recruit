@@ -9,7 +9,8 @@ registry is how a run proves that each one ran.
   cites two ids is two tests.
 - A test's title starts with its id: `test("pro-19: <what it proves>", …)`. One test, one id.
 - Journeys live in `e2e/journeys/<journey>.journey.spec.ts`, one file per prefix, sharing page
-  objects in `e2e/page-objects/` and fixtures in `e2e/fixtures/`.
+  objects in `e2e/page-objects/` and fixtures in `e2e/fixtures/`. `con`'s file is
+  `console.journey.spec.ts`: Windows refuses a file named `con`.
 - The first recruit's ids ("was C1") appear only in the spec; tests carry the new ids.
 
 ## `e2e/coverage.json`
