@@ -39,15 +39,22 @@ if ($Smoke) {
   Remove-Item -Recurse -Force $site -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $site | Out-Null
   # Guard page: an iframe the suffix list allows (served here), one it blocks,
-  # then after 3 s a sign-in return on the auth app's scheme; its page returns
-  # on this app's scheme, whose page redirects to a host the guard blocks. The
-  # return pages have no extension (the auth contract's paths): the test server
-  # maps "" to text/html (scripts/shell-test-server.mjs).
+  # the shell's commands' answers reported back as a request, then after 3 s a
+  # sign-in return on the auth app's scheme; its page returns on this app's
+  # scheme, whose page redirects to a host the guard blocks. The return pages
+  # have no extension (the auth contract's paths): the test server maps "" to
+  # text/html (scripts/shell-test-server.mjs).
   Set-Content -Path "$site/index.html" -Value @"
 <!doctype html><html><body><h1>guard test</h1>
 <iframe src="http://localhost:8765/ok.html" width="300" height="80"></iframe>
 <iframe src="https://example.com/" width="300" height="80"></iframe>
-<script>setTimeout(function () { location.href = "iblai-mentor:///sso-login-complete?data=x&redirect-path=/"; }, 3000);</script>
+<script>
+setTimeout(function () { location.href = "iblai-mentor:///sso-login-complete?data=x&redirect-path=/"; }, 3000);
+var core = window.__TAURI__.core;
+Promise.all([core.invoke("check_network_status"), core.invoke("get_locked_tenant"), core.invoke("allow_in_app_purchase")]).then(
+  function (r) { fetch("/commands?network=" + r[0] + "&tenant=" + r[1] + "&purchase=" + r[2]); },
+  function (e) { fetch("/commands?error=" + encodeURIComponent(e)); });
+</script>
 </body></html>
 "@
   Set-Content -Path "$site/ok.html" -Value '<!doctype html><p>allowed iframe</p>'
@@ -82,14 +89,15 @@ if ($Smoke) {
   $both = "$Out/app.both.log"
   Get-Content $Log, $Err -ErrorAction SilentlyContinue | Set-Content $both
   Chk "the page was requested"                 (Has $SrvLog 'GET / ')
-  Chk "the allowed iframe was served"          (Has $SrvLog 'GET /ok.html')
-  Chk "the foreign iframe was blocked"         (Has $both 'blocked navigation: https://example.com/')
-  Chk "the iblai-mentor return landed"         (Has $SrvLog 'GET /sso-login-complete?data=x&redirect-path=/')
+  Chk "the allowed iframe was served (nat-02)" (Has $SrvLog 'GET /ok.html')
+  Chk "the shell answered its commands, online (nat-17)" ([bool](Select-String -Quiet -Path $SrvLog -Pattern 'GET /commands\?network=true&tenant=[^&]*&purchase=(true|false) ' -ErrorAction SilentlyContinue))
+  Chk "the foreign iframe was blocked (nat-02)" (Has $both 'blocked navigation: https://example.com/')
+  Chk "the iblai-mentor return landed (nat-03)" (Has $SrvLog 'GET /sso-login-complete?data=x&redirect-path=/')
   Chk "the $Scheme return landed"              (Has $SrvLog 'GET /sso-login?data=y')
-  Chk "the final redirect was blocked"         (Has $both 'blocked navigation: https://example.org/')
-  Chk "nothing of the app's own origin was blocked" (-not ((Has $both 'blocked navigation: null') -or (Has $both 'blocked navigation: http://127.0.0.1') -or (Has $both 'blocked navigation: http://localhost')))
+  Chk "the final redirect was blocked (nat-02)" (Has $both 'blocked navigation: https://example.org/')
+  Chk "nothing of the app's own origin was blocked (nat-02)" (-not ((Has $both 'blocked navigation: null') -or (Has $both 'blocked navigation: http://127.0.0.1') -or (Has $both 'blocked navigation: http://localhost')))
   if ($ok) {
-    Write-Host "PASS: the app, the allowed iframe and both sign-in returns were served; the foreign iframe and the redirect were blocked"
+    Write-Host "PASS: the app, the allowed iframe and both sign-in returns were served; the shell answered its commands; the foreign iframe and the redirect were blocked"
     exit 0
   }
   Write-Host "== $SrvLog"; Get-Content $SrvLog
@@ -101,14 +109,14 @@ if ($Smoke) {
 Write-Host @"
 
 Touch test against $Url — sign in on a throwaway platform, never main. Close the window when done.
-  1. the window shows the app, not white
+  1. the "Recruit" window shows the app, not white (nat-01)
   2. password sign-in → signed in, on your platform's home
-  3. Log Out → the auth app; Google sign-in → the popup opens, closes, signed in
+  3. Log Out → the auth app; Google sign-in → the "Sign In" popup opens, closes, signed in (nat-05)
   4. links that open a new tab (help, the learning platform, downloads): note system browser / nothing / this window
   5. a download: was a file saved?
   6. the upgrade dialog → Stripe checkout loads → cancel returns here
   7. narrow the window to a phone width: the layout holds
-  8. right-click → Inspect → Console: no errors, no "not allowed"; on the auth page the URL carries scheme=$Scheme
+  8. right-click → Inspect → Console: no errors, no "not allowed"; on the auth page the URL carries scheme=$Scheme (nat-11)
 "@
 & $Bin 2>&1 | Tee-Object -FilePath $Log | Out-Host
 
@@ -117,8 +125,8 @@ Write-Host "== blocked origins"
 $blocked = Select-String -Path $Log -Pattern 'blocked navigation: .*' | ForEach-Object { $_.Matches[0].Value }
 if ($blocked) { $blocked | Group-Object | ForEach-Object { Write-Host ("{0,7} {1}" -f $_.Count, $_.Name) } } else { Write-Host "nothing blocked" }
 $hostRe = [regex]::Escape($Url)
-if ($blocked -match "blocked navigation: (null|$hostRe|https?://([^/]+\.)?(iblai\.app|iblai\.org|stripe\.com|localhost|127\.0\.0\.1))(:[0-9]+)?/") {
-  Write-Error "FAIL: the guard blocked the app or the platform (a blob:, data: or about: URL shows as the app origin or null) — log: $Log"
+if ($blocked -match "blocked navigation: (null|$hostRe|https://ibl\.ai|https?://([^/]+\.)?(iblai\.app|iblai\.org|stripe\.com|localhost|127\.0\.0\.1))(:[0-9]+)?/") {
+  Write-Error "FAIL: the guard blocked the app or the platform (a blob:, data: or about: URL shows as the app origin or null; nat-02) — log: $Log"
   exit 1
 }
-Write-Host "PASS: nothing of the app or the platform was blocked — log: $Log"
+Write-Host "PASS: nothing of the app or the platform was blocked (nat-02) — log: $Log"

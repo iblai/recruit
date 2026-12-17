@@ -2,44 +2,66 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  errorMessage,
   useCreateLeadSourceMutation,
   useCreatePipelineMutation,
   useCreateStageMutation,
+  useLazyListLeadSourcesQuery,
+  useLazyListPipelinesQuery,
 } from "@/lib/crm/api";
-import type { LeadSource } from "@/lib/crm/types";
-import { ADMISSIONS_FUNNEL, ADMISSIONS_SOURCES, ADMISSIONS_STAGES } from "@/lib/recruit/admissions";
+import { apiErrorMessage, toastApiError } from "@/lib/crm/errors";
+import { SetupError, setUpAdmissions } from "@/lib/recruit/admissions";
 
-/** Creates recruit's admissions funnel, its stages, and the sources it doesn't have yet. */
-export function SetUpAdmissions({ sources }: { sources: LeadSource[] }) {
-  const [createPipeline] = useCreatePipelineMutation();
+/** Where a setup stands, for the page that keeps it on screen until it is done. */
+export type SetupState = "running" | "done" | "failed";
+
+/**
+ * Set up admissions (FR-055): the default funnel with its stages and the sources the platform
+ * lacks. A refused step is named with the platform's reason; pressing again finishes the rest.
+ */
+export function SetUpAdmissions({ onState }: { onState: (state: SetupState) => void }) {
+  const t = useTranslations("admissions");
+  const [findFunnels] = useLazyListPipelinesQuery();
+  const [findSources] = useLazyListLeadSourcesQuery();
+  const [createFunnel] = useCreatePipelineMutation();
   const [createStage] = useCreateStageMutation();
   const [createSource] = useCreateLeadSourceMutation();
   const [busy, setBusy] = useState(false);
 
-  async function setUp() {
+  const run = async () => {
     setBusy(true);
+    onState("running");
     try {
-      const funnel = await createPipeline({ ...ADMISSIONS_FUNNEL, is_default: true }).unwrap();
-      for (const [i, stage] of ADMISSIONS_STAGES.entries())
-        await createStage({ pipeline: funnel.id, body: { ...stage, sort_order: i } }).unwrap();
-      const have = new Set(sources.map((s) => s.code));
-      for (const source of ADMISSIONS_SOURCES)
-        if (!have.has(source.code)) await createSource(source).unwrap();
-      toast.success("The admissions funnel is ready");
-    } catch (e) {
-      toast.error(errorMessage(e, "Could not set up the admissions funnel"));
+      await setUpAdmissions({
+        findFunnel: async (code) => (await findFunnels({ code, page_size: 1 }).unwrap()).results[0],
+        createFunnel: (body) => createFunnel(body).unwrap(),
+        createStage: (pipeline, body) => createStage({ pipeline, body }).unwrap(),
+        hasSource: async (code) => (await findSources({ code, page_size: 1 }).unwrap()).count > 0,
+        createSource: (body) => createSource(body).unwrap(),
+      });
+      toast.success(t("ready"));
+      onState("done");
+    } catch (err) {
+      if (err instanceof SetupError)
+        toast.error(
+          t("failed", {
+            step: t(`steps.${err.step.kind}`, { name: err.step.name }),
+            detail: apiErrorMessage(err.reason),
+          }),
+        );
+      else toastApiError(err);
+      onState("failed");
     } finally {
       setBusy(false);
     }
-  }
+  };
 
   return (
-    <Button className="ibl-button-primary" onClick={setUp} disabled={busy}>
-      <Plus data-icon="inline-start" /> {busy ? "Setting up…" : "Set up admissions"}
+    <Button className="ibl-button-primary" onClick={() => void run()} disabled={busy}>
+      <Plus data-icon="inline-start" aria-hidden /> {busy ? t("settingUp") : t("setUp")}
     </Button>
   );
 }

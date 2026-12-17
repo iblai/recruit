@@ -1,38 +1,35 @@
 "use client";
 
-import { useMemo } from "react";
+import { useTranslations } from "next-intl";
+import type { SearchResults } from "@/components/crm/search-select";
 import { useListMembersQuery } from "@/lib/crm/api";
-import type { PlatformMember } from "@/lib/crm/types";
 
-/**
- * The organization's members — for owner pickers and for showing who owns a
- * record. Reads the CRM's member list, open to every CRM role; emails come
- * back only for callers who may list the platform's users.
- */
-export function useMembers(tenantKey: string, options?: { skip?: boolean }) {
-  const { data, isLoading, isError } = useListMembersQuery(undefined, {
-    skip: !tenantKey || options?.skip,
-  });
+/** The members a picker shows: the platform's first page for the text typed, never a walk (FR-002). */
+export const MEMBER_PAGE = 20;
 
-  const members = useMemo<PlatformMember[]>(
-    () =>
-      (data ?? []).map((m) => ({
-        id: m.id,
-        username: m.username ?? "",
-        email: m.email,
-        name: m.name || undefined,
-        is_admin: m.is_admin,
-      })),
-    [data],
-  );
-
-  const byId = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-
-  return { members, byId, isLoading, isError };
+/** The signed-in counselor, offered as "<name> (me)". */
+export interface Me {
+  id: number | null;
+  label: string;
 }
 
-export function memberLabel(member?: PlatformMember | null, fallbackId?: number | null) {
-  if (member) return member.name || member.username || member.email || `User ${member.id}`;
-  if (fallbackId) return `User #${fallbackId}`;
-  return "Unassigned";
+/**
+ * One page of the platform's members matching `query`, asked only while the picker is open; with
+ * nothing typed the signed-in counselor comes first. A member the platform names neither by name
+ * nor by username reads "User #N".
+ */
+export function useMembers(query: string, open: boolean, me: Me): SearchResults {
+  const t = useTranslations("counselor");
+  const { currentData, isFetching, error } = useListMembersQuery(
+    { query: query || undefined, page_size: MEMBER_PAGE },
+    { skip: !open },
+  );
+  const options = (currentData?.results ?? [])
+    .filter((m) => query || m.id !== me.id)
+    .map((m) => ({
+      value: String(m.id),
+      label: m.id === me.id ? me.label : m.name || m.username || t("user", { id: String(m.id) }),
+    }));
+  if (!query && me.id !== null) options.unshift({ value: String(me.id), label: me.label });
+  return { options, isFetching, error };
 }

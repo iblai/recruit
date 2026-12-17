@@ -9,6 +9,11 @@
     ".next/**",
     "CHANGELOG.md",
     "CLAUDE.local.md",
-    "public/sw.js"
+    "public/sw.js",
+    "specs/**",
+    ".specify/**",
+    ".claude/**",
+    "src-tauri/gen/**",
+    "src-tauri/target/**"
   ]
 }

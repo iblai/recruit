@@ -1,182 +1,116 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
-import {
-  BookOpen,
-  Building2,
-  ExternalLink,
-  Eye,
-  Mail,
-  Plug,
-  ShieldCheck,
-  UserCog,
-  Users,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { BookOpen, ExternalLink, LifeBuoy, ShieldCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
-import { tenantDisplayName } from "@/lib/iblai/tenant";
 import config from "@/lib/iblai/config";
+import { platformName } from "@/lib/iblai/platform-name";
 
-/**
- * The platform's CRM roles keep their names — they are granted on the ibl.ai
- * Users & roles screen — but the mandates are described in admissions terms.
- */
-const ROLES = [
-  {
-    name: "CRM Viewer",
-    icon: Eye,
-    tone: "bg-gray-100 text-gray-600",
-    mandate:
-      "Read-only. Sees every prospect, school, application and activity; changes nothing. Good for leadership and the registrar.",
-  },
-  {
-    name: "CRM User",
-    icon: Users,
-    tone: "bg-[#eef6fc] text-[#0058cc]",
-    mandate:
-      "The counselor role. Adds and edits prospects, schools, applications, activities and tags, moves applications through the funnel and marks them enrolled or withdrawn. Funnels and sources are read-only; cannot invite.",
-  },
-  {
-    name: "CRM Manager",
-    icon: ShieldCheck,
-    tone: "bg-violet-50 text-violet-600",
-    mandate:
-      "The director of admissions. Everything a User can do, plus funnel, stage and source administration, and inviting prospects to the ibl.ai platform.",
-  },
-  {
-    name: "CRM Inviter",
-    icon: Mail,
-    tone: "bg-amber-50 text-amber-600",
-    mandate:
-      "Reads prospects and sends platform invitations — nothing else. Suited to a front-desk or student-ambassador account.",
-  },
-];
+// The platform's CRM roles keep their names; what each may do is said in admissions words.
+const ROLES = ["viewer", "user", "manager", "inviter"] as const;
 
-export function AboutTab() {
+const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
+const mono = "rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-700";
+
+/** About (FR-091): this platform, the docs and support, and the four CRM roles. */
+export function AboutTab({ manageRoles }: { manageRoles: boolean }) {
+  const t = useTranslations("settings.about");
   const { tenantKey, currentTenant, href } = useSession();
-  const apiBase = `${config.dmUrl()}/api/crm/`;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      <section className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <Building2 className="size-4 text-[#0058cc]" />
-          This organization
-        </h3>
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <section className={`${card} p-4`}>
+        <h2 className="text-sm font-semibold text-gray-900">{t("platform")}</h2>
         <dl className="mt-3 divide-y divide-gray-100 text-sm">
-          <Row label="Name">{tenantDisplayName(currentTenant) || tenantKey || "—"}</Row>
-          <Row label="Organization key">
-            <code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-700">
-              {tenantKey || "—"}
-            </code>
+          <Row label={t("name")}>{platformName(tenantKey, currentTenant)}</Row>
+          <Row label={t("key")}>
+            <code className={mono}>{tenantKey}</code>
           </Row>
-          <Row label="API base">
-            <code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] break-all text-gray-700">
-              {apiBase}
-            </code>
+          <Row label={t("apiBase")}>
+            <code className={`${mono} break-all`}>{`${config.dmUrl()}/api/crm/`}</code>
           </Row>
-          <Row label="App">
-            {config.appName()} · community org{" "}
-            <code className="font-mono text-[11px]">{config.mainTenantKey()}</code>
+          <Row label={t("app")}>
+            {t("appValue", { app: config.appName(), main: config.mainTenantKey() })}
           </Row>
         </dl>
-        <p className="text-muted-foreground mt-3 text-xs">
-          ibl.ai/recruit is the admissions CRM on the ibl.ai platform. Prospects, schools and
-          applications are stored by the platform's CRM API, so the same records are available to
-          the Chief of Staff, your landing pages and the rest of the ibl.ai suite.
-        </p>
+        <p className="text-muted-foreground mt-3 text-xs">{t("body")}</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            render={
-              <a
-                href={config.documentationUrl()}
-                target="_blank"
-                rel="noreferrer noopener"
-                aria-label="Open the ibl.ai documentation"
-              />
-            }
+          <a
+            href={config.documentationUrl()}
+            target="_blank"
+            rel="noreferrer noopener"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            <BookOpen data-icon="inline-start" /> ibl.ai docs
-            <ExternalLink data-icon="inline-end" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            render={
-              <a
-                href={config.helpCenterUrl()}
-                target="_blank"
-                rel="noreferrer noopener"
-                aria-label="Open ibl.ai support"
-              />
-            }
+            <BookOpen data-icon="inline-start" aria-hidden /> {t("docs")}
+            <ExternalLink data-icon="inline-end" aria-hidden />
+          </a>
+          <a
+            href={config.helpCenterUrl()}
+            target="_blank"
+            rel="noreferrer noopener"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            <Plug data-icon="inline-start" /> Support
-            <ExternalLink data-icon="inline-end" />
-          </Button>
+            <LifeBuoy data-icon="inline-start" aria-hidden /> {t("support")}
+            <ExternalLink data-icon="inline-end" aria-hidden />
+          </a>
         </div>
       </section>
 
-      <section className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className={card}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-            <UserCog className="size-4 text-[#0058cc]" />
-            Team roles
-          </h3>
-          <Button variant="outline" size="sm" render={<Link href={href("/admin/users")} />}>
-            <ShieldCheck data-icon="inline-start" /> Manage roles
-          </Button>
+          <h2 className="text-sm font-semibold text-gray-900">{t("roles")}</h2>
+          {/* Users & roles is an admin page: only an admin in Admin mode is offered it. */}
+          {manageRoles ? (
+            <Button variant="outline" size="sm" render={<Link href={href("/admin/users")} />}>
+              <ShieldCheck data-icon="inline-start" aria-hidden /> {t("manageRoles")}
+            </Button>
+          ) : null}
         </div>
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-[#fafbfc]">
-              <TableHead>Platform role</TableHead>
-              <TableHead>What they can do</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <table className="w-full border-separate border-spacing-0 text-sm">
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className="text-muted-foreground h-9 border-b border-gray-100 px-4 text-left text-xs font-medium"
+              >
+                {t("role")}
+              </th>
+              <th
+                scope="col"
+                className="text-muted-foreground h-9 border-b border-gray-100 px-4 text-left text-xs font-medium"
+              >
+                {t("mandate")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
             {ROLES.map((role) => (
-              <TableRow key={role.name}>
-                <TableCell className="py-2 align-top">
-                  <span className="flex items-center gap-2 text-sm font-medium whitespace-nowrap text-gray-900">
-                    <span
-                      className={`flex size-6 items-center justify-center rounded-md ${role.tone}`}
-                    >
-                      <role.icon className="size-3.5" />
-                    </span>
-                    {role.name}
-                  </span>
-                </TableCell>
-                <TableCell className="text-muted-foreground py-2 text-xs whitespace-normal">
-                  {role.mandate}
-                </TableCell>
-              </TableRow>
+              <tr key={role}>
+                <th
+                  scope="row"
+                  className="border-b border-gray-100 px-4 py-2 text-left align-top text-sm font-medium whitespace-nowrap text-gray-900"
+                >
+                  {t(`crmRoles.${role}.name`)}
+                </th>
+                <td className="text-muted-foreground border-b border-gray-100 px-4 py-2 align-top text-xs">
+                  {t(`crmRoles.${role}.mandate`)}
+                </td>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
-        <p className="text-muted-foreground border-t border-gray-100 px-4 py-3 text-[11px]">
-          Roles are granted on the organization's Users &amp; roles screen; the names are the ibl.ai
-          platform's CRM roles. Only CRM Managers (org admins) can change funnels, stages and
-          sources.
-        </p>
+          </tbody>
+        </table>
+        <p className="text-muted-foreground px-4 py-3 text-xs">{t("note")}</p>
       </section>
     </div>
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[9rem_minmax(0,1fr)] items-center gap-2 py-2">
+    <div className="grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-2 py-2">
       <dt className="text-muted-foreground text-xs font-medium">{label}</dt>
       <dd className="min-w-0 text-sm text-gray-900">{children}</dd>
     </div>

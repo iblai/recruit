@@ -1,14 +1,14 @@
-import { isSampleOrg } from "../../iblai/house-journeys";
+import { isSampleOrg } from "@/lib/iblai/house-journeys";
 import {
   readCurrentTenantKey,
   readUserData,
   readUserId,
   readUsername,
   tenantKeyFromPath,
-} from "../../iblai/tenant";
-import type { SampleVisitor } from "./data";
+} from "@/lib/iblai/tenant";
+import type { SampleVisitor } from "@/lib/recruit/sample/data";
 
-/** Whether this tab browses the sample: the community organization, for everyone. */
+/** Whether this tab browses the sample: the community platform, for everyone, its admins included. */
 export function sampleSession(pathname: string): boolean {
   return isSampleOrg(tenantKeyFromPath(pathname) ?? readCurrentTenantKey());
 }

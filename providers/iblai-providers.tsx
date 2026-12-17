@@ -1,31 +1,27 @@
 "use client";
 
 /**
- * ibl.ai provider chain for a MULTI-ORGANIZATION app (the os.ibl.ai model).
+ * The signed-in app's provider chain, as the OS runs it:
  *
- *   ReduxProvider > AuthProvider > TenantProvider > {children}
+ *   Redux > next-intl (English) > AuthProvider > TenantProvider > {children}
  *
- * - AuthProvider: is there a non-expired session? If not, redirect to the
- *   hosted Auth SPA. `PUBLIC_ROUTES` marks the routes that need no sign-in.
- * - TenantProvider: the organization requested by the URL
- *   (`/platform/[tenantKey]/…`) versus the one the session is scoped to. When
- *   they differ it re-authenticates against the requested org and hands back a
- *   fresh org-scoped token pair, which we persist (saveUserTokens) — without
- *   that the provider loops on "User still does not belong to tenant".
+ * - AuthProvider: no session that hasn't expired → the sign-in app. The sign-in landings and the
+ *   error notices need none.
+ * - TenantProvider: the platform in the address against the one the session is scoped to; when
+ *   they differ it signs in again for the address's platform.
  *
- * The requested organization is the route's when the user belongs to it, else
- * the one they own (a route organization they lack is previewed by the
- * platform layout, never joined from a link); with neither the SDK signs in
- * without `tenant=` and the Auth SPA picks the user's own.
+ * The platform asked for is the address's when the user belongs to it, else their own: a platform
+ * they lack is previewed by the platform layout, never joined from a link.
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Provider as ReduxProvider, useDispatch } from "react-redux";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { NextIntlClientProvider, useTranslations } from "next-intl";
 import {
   initializeDataLayer,
+  useGetUserTenantsQuery,
   useLazyGetUserTenantsQuery,
-  type TokenResponse,
 } from "@iblai/iblai-js/data-layer";
 import {
   AuthProvider,
@@ -38,61 +34,103 @@ import {
   updateRbacPermissions,
   type Tenant,
 } from "@iblai/iblai-js/web-utils";
+import { WebContainersI18nProvider } from "@iblai/iblai-js/web-containers/next";
 import { Toaster } from "sonner";
+import { ErrorNotice } from "@/components/error-notice";
 import { RadixPointerEventsGuard } from "@/components/radix-pointer-events-guard";
 import { LoadingScreen } from "@/components/loading-screen";
-
+import { Button } from "@/components/ui/button";
 import { iblaiStore } from "@/store/iblai-store";
-import { LocalStorageService } from "@/lib/iblai/storage-service";
+import { storageService } from "@/lib/iblai/storage-service";
 import config from "@/lib/iblai/config";
-import { readStoredTenantKey, readUsername } from "@/lib/iblai/tenant";
-import { decideEntry, readTenants, type OrgEntry } from "@/lib/iblai/house-journeys";
+import { bodyOf, dispatchCreditsExhausted } from "@/lib/iblai/credits";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
+import { readStoredTenantKey, readTenants, readUsername } from "@/lib/iblai/tenant";
+import { decideEntry } from "@/lib/iblai/house-journeys";
+import { readShell, type Shell } from "@/lib/iblai/native";
 import { redirectToAuthSpa, handleTenantSwitch, LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
+import messages from "@/messages/en.json";
 
-// The SDK logs the session tokens with console.log; production keeps warnings and errors only.
+// The SDK logs the session tokens with console.log; production keeps warnings and errors (FR-016).
 if (process.env.NODE_ENV === "production" && typeof window !== "undefined") {
   console.log = console.info = console.debug = () => {};
 }
 
-const storageService = LocalStorageService.getInstance();
-
-/** Routes that do NOT require authentication (`false` = public). */
+/** The routes that need no session (`false` = public). */
 const PUBLIC_ROUTES = new Map<RegExp, () => Promise<boolean>>([
-  [new RegExp("^/sso-login"), async () => false],
-  [new RegExp("^/mobile-sso-login"), async () => false],
-  [new RegExp("^/error/([0-9]+)"), async () => false],
-  [new RegExp("^/version"), async () => false],
+  [/^\/sso-login/, async () => false],
+  [/^\/mobile-sso-login/, async () => false],
+  [/^\/error\/[0-9]+/, async () => false],
 ]);
+const isPublicRoute = (pathname: string) => [...PUBLIC_ROUTES.keys()].some((r) => r.test(pathname));
+
+// Dates read in the viewer's own zone; the server renders only the spinner, so nothing mismatches.
+const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+const save = (key: string, value: unknown) =>
+  localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+
+/** The service worker's offline page in recruit's words (nat-16); it keeps them for a cold start. */
+function OfflineCopy() {
+  const t = useTranslations("offline");
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const copy = { title: t("title"), body: t("body"), retry: t("retry") };
+    void navigator.serviceWorker.ready.then((r) =>
+      r.active?.postMessage({ type: "SET_COPY", copy }),
+    );
+  }, [t]);
+  return null;
+}
+
+const PermissionsLoaded = createContext(false);
+/** Whether the SDK has reported the platform permissions, whatever it found. */
+export const usePermissionsLoaded = () => useContext(PermissionsLoaded);
 
 function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const params = useParams<{ tenantKey?: string }>();
   const dispatch = useDispatch();
+  const t = useTranslations("auth");
+  const tShell = useTranslations("shell");
+  // The SDK reports the platform permissions once, as `undefined` when the read failed.
+  const [permissionsLoaded, setPermissionsLoaded] = useState(false);
   const routeTenant = params?.tenantKey ? decodeURIComponent(params.tenantKey) : "";
+  const skip = isPublicRoute(pathname);
 
-  // initializeDataLayer MUST run synchronously before any child renders so
-  // the SDK's RTK Query hooks know the service URLs on their first call.
+  // Before any child renders, so the SDK's queries know the platform's addresses on their first call.
   const [isInitialized] = useState(() => {
     if (typeof window === "undefined") return false;
-    try {
-      initializeDataLayer(config.dmUrl(), config.lmsUrl(), config.legacyLmsUrl(), storageService, {
-        401: () => redirectToAuthSpa(undefined, undefined, true),
-      });
-    } catch (e) {
-      console.error("[ibl.ai] initializeDataLayer failed:", e);
-    }
+    initializeDataLayer(
+      config.dmUrl(),
+      config.lmsUrl(),
+      config.legacyLmsUrl(),
+      storageService,
+      // The DM answers an ended session 403 on most views: a refusal asks whether it ended (auth-21).
+      // Spent credits go to the platform page's handler (spec 002, FR-C01).
+      {
+        401: () => void redirectToAuthSpa(undefined, undefined, true),
+        402: (error: unknown) => dispatchCreditsExhausted(bodyOf(error)),
+        403: () => void signInIfSessionEnded(),
+      },
+      undefined,
+      undefined,
+      // LMS calls (the Profile save) go through the DM's edX proxy: sign-ins carry no edX token.
+      { edxProxy: true },
+    );
     return true;
   });
 
-  // Server and first client render both show LOADING; the tree appears on the
-  // next commit — avoids a hydration mismatch on every route.
+  // The server and the first client render both show the loading screen: no hydration mismatch.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // The shell's lock and purchase rule, read before anything decides a platform.
+  const [shell, setShell] = useState<Shell>();
+  useEffect(() => void readShell().then(setShell), []);
 
-  // Landing from an org switch: clear the switching cookie, extend the shared
-  // lock so a stale tab cannot revert the switch, and keep this tab in sync
-  // with switches made in other tabs.
+  // Landing from a switch: clear its cookie, hold the lock so a stale tab can't revert it, and
+  // follow switches made in other tabs.
   useEffect(() => {
     deleteCookieOnAllDomains("ibl_tenant_switching", window.location.hostname);
     refreshTenantSwitchLock();
@@ -102,107 +140,111 @@ function Providers({ children }: { children: ReactNode }) {
   const username = useMemo(() => (mounted ? readUsername() : ""), [mounted]);
   const storedTenant = useMemo(() => (mounted ? readStoredTenantKey() : ""), [mounted]);
 
-  // The membership list, before the SDK can attempt a join from a link: what
-  // the sign-in stored, else one fetch (/iblai-vibe-house-journeys).
+  // The memberships, before the SDK could attempt a join from a link: what the sign-in stored, else
+  // one read, whose failure says so (auth-07). A fresh profile has no session to ask with.
   const storedTenants = useMemo(() => (mounted ? readTenants() : []), [mounted]);
-  // A fresh profile has no session to ask with: the AuthProvider signs it in.
-  const needFetch = mounted && !!routeTenant && !!username && storedTenants.length === 0;
-  const [fetchUserTenants] = useLazyGetUserTenantsQuery();
-  const [fetched, setFetched] = useState<OrgEntry[] | null>(null);
+  const needFetch = mounted && !skip && !!username && storedTenants.length === 0;
+  const memberships = useGetUserTenantsQuery({ username }, { skip: !needFetch });
+  // The SDK's provider signs out when it can't join the address's platform, and its own failed
+  // memberships read looks the same to it: the list is read again here and decides (auth-22).
+  const [readAgain, again] = useLazyGetUserTenantsQuery();
+  const [gaveUpOn, setGaveUpOn] = useState<string | null>(null);
+  const gaveUp = gaveUpOn !== null;
+  const fresh = gaveUp ? again : memberships;
+  const tenants = gaveUp || needFetch ? fresh.data : storedTenants;
+  const failed = (gaveUp || needFetch) && fresh.isError && !fresh.isFetching;
+  // An outage, not a refusal: the provider's next failed join comes here again, not to its 403.
   useEffect(() => {
-    if (!needFetch || fetched) return;
-    fetchUserTenants()
-      .unwrap()
-      .then((list) => {
-        const known: OrgEntry[] = Array.isArray(list) ? list.map((t) => ({ ...t })) : [];
-        localStorage.setItem(LOCAL_STORAGE_KEYS.TENANTS, JSON.stringify(known));
-        setFetched(known);
-      })
-      .catch(() => setFetched([]));
-  }, [needFetch, fetched, fetchUserTenants]);
-  const tenants = needFetch ? fetched : storedTenants;
+    if (gaveUpOn && failed) sessionStorage.removeItem(`tenant_access_attempt_${gaveUpOn}`);
+  }, [gaveUpOn, failed]);
+  const requestedTenant =
+    tenants && shell
+      ? decideEntry({ routeOrg: routeTenant, stored: storedTenant, tenants, locked: shell.locked })
+          .org
+      : "";
 
-  const isPublicRoute =
-    pathname.startsWith("/sso-login") ||
-    pathname.startsWith("/mobile-sso-login") ||
-    pathname.startsWith("/error/") ||
-    pathname.startsWith("/version");
-
-  // Cross-SPA cookie sync mirrors the session into `ibl_*` cookies on the
-  // parent domain so sibling apps (os.ibl.ai, lms.ibl.ai, crm.ibl.ai) notice a
-  // sign-in or sign-out. On localhost cookies are shared by every dev server on
-  // the machine regardless of port, so another app's session would be read as
-  // "logged out elsewhere" and force a logout loop — keep the sync for real
-  // hosts only, and off on the shared vibe zone (*.iblai.me), where the parent
-  // domain's cookies belong to unrelated apps.
+  // The session mirrors into the cross-app `ibl_*` cookies on real hosts only: on localhost every
+  // dev server shares them, and on *.iblai.me they belong to unrelated apps.
   const enableStorageSync =
     typeof window !== "undefined" &&
     !/^(localhost|127\.0\.0\.1|\[::1\])$|\.iblai\.me$/.test(window.location.hostname);
 
-  const LOADING = <LoadingScreen />;
-  if (!isInitialized || !mounted || tenants === null) return LOADING;
-
-  // A route organization the user does not belong to is previewed by the
-  // platform layout; the app runs on their own underneath, so the SDK never
-  // attempts a join from a link (/iblai-vibe-house-journeys).
-  const requestedTenant = decideEntry({ routeOrg: routeTenant, stored: storedTenant, tenants }).org;
+  const loading = <LoadingScreen />;
+  if (!isInitialized || !mounted || !shell) return loading;
+  if (failed) {
+    return (
+      <main className="flex min-h-dvh flex-col bg-[var(--sidebar-bg,#fafbfc)]">
+        <ErrorNotice title={t("platformsFailed")}>
+          <Button
+            variant="outline"
+            onClick={() => void (gaveUp ? readAgain({ username }) : memberships.refetch())}
+          >
+            {t("tryAgain")}
+          </Button>
+        </ErrorNotice>
+      </main>
+    );
+  }
+  // While the list is read again the provider is gone, and starts over on what it says.
+  if (!tenants || (gaveUp && again.isFetching)) return loading;
 
   return (
     <>
       <RadixPointerEventsGuard />
-      <Toaster position="bottom-right" richColors closeButton />
+      <Toaster
+        position="bottom-right"
+        richColors
+        closeButton
+        containerAriaLabel={tShell("toasts")}
+      />
       <ServiceWorkerProvider basePath="">
+        <OfflineCopy />
         <AuthProvider
-          skip={isPublicRoute}
-          redirectToAuthSpa={(redirectTo, platformKey, logout, saveRedirect) => {
-            void redirectToAuthSpa(redirectTo, platformKey, logout, saveRedirect);
-          }}
+          skip={skip}
+          redirectToAuthSpa={(redirectTo, platformKey, logout, saveRedirect) =>
+            void redirectToAuthSpa(redirectTo, platformKey, logout, saveRedirect)
+          }
           username={username}
           pathname={pathname}
           storageService={storageService}
           middleware={PUBLIC_ROUTES}
           enableStorageSync={enableStorageSync}
-          fallback={LOADING}
+          fallback={loading}
         >
           <TenantProvider
-            skip={isPublicRoute}
+            skip={skip}
+            // The platform comes from the address, never from a custom domain.
+            skipCustomDomainCheck
             currentTenant={storedTenant}
             requestedTenant={requestedTenant}
             username={username}
             saveCurrentTenant={(t: Tenant) => {
-              localStorage.setItem(LOCAL_STORAGE_KEYS.CURRENT_TENANT, JSON.stringify(t));
-              localStorage.setItem(LOCAL_STORAGE_KEYS.TENANT, t.key);
+              save(LOCAL_STORAGE_KEYS.CURRENT_TENANT, t);
+              save(LOCAL_STORAGE_KEYS.TENANT, t.key);
             }}
-            saveUserTenants={(t: Tenant[]) =>
-              localStorage.setItem(LOCAL_STORAGE_KEYS.TENANTS, JSON.stringify(t))
-            }
-            saveVisitingTenant={(t: Tenant) =>
-              localStorage.setItem(LOCAL_STORAGE_KEYS.VISITING_TENANT, JSON.stringify(t))
-            }
+            saveUserTenants={(t: Tenant[]) => save(LOCAL_STORAGE_KEYS.TENANTS, t)}
+            saveVisitingTenant={(t: Tenant) => save(LOCAL_STORAGE_KEYS.VISITING_TENANT, t)}
             removeVisitingTenant={() => localStorage.removeItem(LOCAL_STORAGE_KEYS.VISITING_TENANT)}
-            saveUserTokens={(tokens: TokenResponse) => {
-              if (tokens?.axd_token) {
-                localStorage.setItem(LOCAL_STORAGE_KEYS.AXD_TOKEN, tokens.axd_token.token);
-                localStorage.setItem(
-                  LOCAL_STORAGE_KEYS.AXD_TOKEN_EXPIRES,
-                  tokens.axd_token.expires,
-                );
-              }
-              if (tokens?.dm_token) {
-                localStorage.setItem(LOCAL_STORAGE_KEYS.DM_TOKEN, tokens.dm_token.token);
-                localStorage.setItem(LOCAL_STORAGE_KEYS.DM_TOKEN_EXPIRES, tokens.dm_token.expires);
-              }
-            }}
-            saveTenant={(t: string) => localStorage.setItem(LOCAL_STORAGE_KEYS.TENANT, t)}
-            handleTenantSwitch={async (tenant: string, saveRedirect: boolean) => {
-              await handleTenantSwitch(tenant, saveRedirect);
-            }}
+            saveTenant={(t: string) => save(LOCAL_STORAGE_KEYS.TENANT, t)}
+            handleTenantSwitch={(tenant: string, saveRedirect: boolean) =>
+              handleTenantSwitch(tenant, saveRedirect)
+            }
             redirectToAuthSpa={(redirectTo, platformKey, logout, saveRedirect) => {
-              void redirectToAuthSpa(redirectTo, platformKey, logout, saveRedirect);
+              if (!logout)
+                return void redirectToAuthSpa(redirectTo, platformKey, logout, saveRedirect);
+              // Its failed join. An ended session fails it too, and that one does sign in again.
+              void signInIfSessionEnded().then((ended) => {
+                if (ended) return;
+                setGaveUpOn(requestedTenant);
+                void readAgain({ username });
+              });
             }}
             onAuthFailure={(reason: string) => {
               console.error("[TenantProvider] Auth failure:", reason);
-              router.push("/error/403");
+              // An ended session fails the join too: the 403 notice only while it holds.
+              void signInIfSessionEnded().then((ended) => {
+                if (!ended) router.push("/error/403");
+              });
             }}
             onLoadPlatformPermissions={(permissions) => {
               dispatch(
@@ -210,16 +252,18 @@ function Providers({ children }: { children: ReactNode }) {
                   (permissions ?? {}) as Parameters<typeof updateRbacPermissions>[0],
                 ),
               );
+              setPermissionsLoaded(true);
             }}
             onTenantMismatch={() => {
-              // A stale tab legitimately sees its old route != the new session
-              // org during a switch window; do not ping-pong.
+              // A stale tab sees its old address against the new session during a switch: no ping-pong.
               if (isTenantSwitchInProgress()) return;
               window.location.href = "/";
             }}
-            fallback={LOADING}
+            fallback={loading}
           >
-            {children}
+            <PermissionsLoaded.Provider value={permissionsLoaded}>
+              {children}
+            </PermissionsLoaded.Provider>
           </TenantProvider>
         </AuthProvider>
       </ServiceWorkerProvider>
@@ -230,7 +274,12 @@ function Providers({ children }: { children: ReactNode }) {
 export function IblaiProviders({ children }: { children: ReactNode }) {
   return (
     <ReduxProvider store={iblaiStore}>
-      <Providers>{children}</Providers>
+      {/* English only, the SDK's parts included (constitution V). */}
+      <NextIntlClientProvider locale="en" messages={messages} timeZone={localTimeZone}>
+        <WebContainersI18nProvider locale="en">
+          <Providers>{children}</Providers>
+        </WebContainersI18nProvider>
+      </NextIntlClientProvider>
     </ReduxProvider>
   );
 }

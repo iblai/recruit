@@ -1,6 +1,8 @@
+"use client";
+
 import { TenantRedirect } from "@/components/tenant-redirect";
 
-/** `/` names no organization: send the user to `/platform/<their organization>`. */
+/** `/` names no platform: it opens the user's own. */
 export default function RootPage() {
   return <TenantRedirect />;
 }

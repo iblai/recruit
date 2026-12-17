@@ -1,93 +1,134 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Check, Plus, Tag as TagIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TagChip } from "@/components/crm/tag-chip";
-import { errorMessage, useCreateTagMutation, useListTagsQuery } from "@/lib/crm/api";
+import { isValidHex, nextTagColor } from "@/components/crm/tags/tag-color-picker";
+import { useDebounced } from "@/hooks/use-debounced";
+import {
+  useAttachDealTagMutation,
+  useAttachOrganizationTagMutation,
+  useAttachPersonTagMutation,
+  useCreateTagMutation,
+  useDetachDealTagMutation,
+  useDetachOrganizationTagMutation,
+  useDetachPersonTagMutation,
+  useListTagsQuery,
+} from "@/lib/crm/api";
+import { apiErrorMessage, toastApiError } from "@/lib/crm/errors";
+import { sortTags } from "@/lib/crm/format";
 import type { TagChip as TagChipType } from "@/lib/crm/types";
-import { cn } from "@/lib/utils";
 
-const NEW_TAG_COLORS = [
-  "#0058cc",
-  "#00b0ef",
-  "#7c3aed",
-  "#db2777",
-  "#ea580c",
-  "#059669",
-  "#0891b2",
-  "#f59e0b",
-];
+const PICKER_PAGE = 20;
+
+/** The records a tag goes on, by their path on the platform. */
+export type TaggedKind = "persons" | "organizations" | "deals";
+
+/** The tag endpoints of one record. */
+function useTagging(kind: TaggedKind, id: string | number) {
+  const [attachPerson] = useAttachPersonTagMutation();
+  const [detachPerson] = useDetachPersonTagMutation();
+  const [attachSchool] = useAttachOrganizationTagMutation();
+  const [detachSchool] = useDetachOrganizationTagMutation();
+  const [attachDeal] = useAttachDealTagMutation();
+  const [detachDeal] = useDetachDealTagMutation();
+  return {
+    attach: (tag_id: number) =>
+      (kind === "deals"
+        ? attachDeal({ id: Number(id), tag_id })
+        : kind === "persons"
+          ? attachPerson({ id: String(id), tag_id })
+          : attachSchool({ id: String(id), tag_id })
+      ).unwrap(),
+    detach: (tag_id: number) =>
+      (kind === "deals"
+        ? detachDeal({ id: Number(id), tag_id })
+        : kind === "persons"
+          ? detachPerson({ id: String(id), tag_id })
+          : detachSchool({ id: String(id), tag_id })
+      ).unwrap(),
+  };
+}
 
 /**
- * Tag chips for a record plus a picker to attach existing tags or create a
- * new one on the fly. Attach / detach are handed to the caller because each
- * host (person / organization / deal) has its own endpoint.
+ * A record's tags (FR-080): × detaches one; Add tag searches the platform's tags, picks one to
+ * attach or detach, and creates one inline when no tag has that exact name.
  */
 export function TagPicker({
+  kind,
+  id,
   tags,
-  onAttach,
-  onDetach,
   disabled,
-  compact,
 }: {
+  kind: TaggedKind;
+  id: string | number;
   tags: TagChipType[];
-  onAttach: (tagId: number) => Promise<unknown> | void;
-  onDetach: (tagId: number) => Promise<unknown> | void;
+  /** Chips only: no Add tag and no ×. */
   disabled?: boolean;
-  compact?: boolean;
 }) {
+  const t = useTranslations("tags.picker");
+  const td = useTranslations("tags.dialog");
+  const { attach, detach } = useTagging(kind, id);
+  const [createTag, { isLoading: creating }] = useCreateTagMutation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { data } = useListTagsQuery(undefined, { skip: !open });
-  const [createTag, { isLoading: creating }] = useCreateTagMutation();
-
-  const attached = useMemo(() => new Set(tags.map((t) => t.id)), [tags]);
-  const all = data?.results ?? [];
-  const q = query.trim().toLowerCase();
-  const exact = all.some((t) => t.name.toLowerCase() === q);
+  const q = useDebounced(query.trim());
+  // With nothing typed this is the list itself; its count is every tag's, for the next color.
+  const everyTag = useListTagsQuery({ page_size: PICKER_PAGE }, { skip: !open });
+  const found = useListTagsQuery({ name: q || undefined, page_size: PICKER_PAGE }, { skip: !open });
+  const exact = useListTagsQuery({ name__iexact: q, page_size: 1 }, { skip: !open || !q });
+  const attached = new Set(tags.map((tag) => tag.id));
+  const match = exact.currentData?.results[0];
+  const results = found.currentData?.results ?? [];
+  // The exact name first, wherever the search's page put it.
+  const shown = match ? [match, ...results.filter((tag) => tag.id !== match.id)] : results;
+  const settled = !!found.currentData && (!q || !!exact.currentData);
+  const error = found.error ?? exact.error ?? everyTag.error;
 
   const toggle = async (tagId: number) => {
     try {
-      if (attached.has(tagId)) await onDetach(tagId);
-      else await onAttach(tagId);
+      await (attached.has(tagId) ? detach(tagId) : attach(tagId));
     } catch (err) {
-      toast.error(errorMessage(err));
+      toastApiError(err);
     }
   };
 
   const create = async () => {
-    const name = query.trim();
-    if (!name) return;
+    if (!q || creating) return;
     try {
-      const color = NEW_TAG_COLORS[all.length % NEW_TAG_COLORS.length];
-      const tag = await createTag({ name, color }).unwrap();
-      await onAttach(tag.id);
+      const color = nextTagColor(everyTag.data?.count ?? 0);
+      const tag = await createTag({ name: q, color }).unwrap();
+      await attach(tag.id);
       setQuery("");
-      toast.success(`Tag "${tag.name}" created`);
+      toast.success(td("created", { name: tag.name }));
     } catch (err) {
-      toast.error(errorMessage(err));
+      toastApiError(err);
     }
   };
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {tags.map((t) => (
-        <TagChip key={t.id} tag={t} onRemove={disabled ? undefined : () => void toggle(t.id)} />
+      {sortTags(tags).map((tag) => (
+        <TagChip
+          key={tag.id}
+          tag={tag}
+          onRemove={disabled ? undefined : () => void toggle(tag.id)}
+        />
       ))}
-      {!disabled ? (
+      {disabled ? null : (
         <Popover open={open} onOpenChange={setOpen}>
           <Tooltip>
             <TooltipTrigger
@@ -96,62 +137,62 @@ export function TagPicker({
                   render={
                     <Button
                       variant="outline"
-                      size={compact ? "xs" : "sm"}
-                      className={cn(
-                        "text-muted-foreground rounded-full border-dashed",
-                        compact && "h-6",
-                      )}
+                      size="xs"
+                      className="text-muted-foreground rounded-full border-dashed"
                     />
                   }
                 />
               }
             >
-              {tags.length ? (
-                <Plus data-icon="inline-start" />
-              ) : (
-                <TagIcon data-icon="inline-start" />
-              )}
-              {tags.length ? "Add" : "Add tag"}
+              <TagIcon data-icon="inline-start" aria-hidden /> {t("add")}
             </TooltipTrigger>
-            <TooltipContent>Attach an existing tag or create one</TooltipContent>
+            <TooltipContent>{t("hint")}</TooltipContent>
           </Tooltip>
           <PopoverContent className="w-64 p-0" align="start">
-            <Command shouldFilter>
+            <Command shouldFilter={false}>
               <CommandInput
                 autoFocus
-                placeholder="Find or create a tag…"
+                placeholder={t("search")}
                 value={query}
                 onValueChange={setQuery}
               />
+              {/* Outside the list: a listbox holds options only. */}
+              {!shown.length && (settled || error) ? (
+                <p className="text-muted-foreground px-3 py-4 text-center text-sm">
+                  {error ? apiErrorMessage(error) : q ? t("noMatch") : t("none")}
+                </p>
+              ) : null}
               <CommandList>
-                <CommandEmpty>{q ? "No matching tag." : "No tags yet."}</CommandEmpty>
-                <CommandGroup>
-                  {all.map((t) => (
-                    <CommandItem key={t.id} value={t.name} onSelect={() => void toggle(t.id)}>
-                      <span
-                        className="size-2.5 rounded-full"
-                        style={{ backgroundColor: t.color || "#888888" }}
-                        aria-hidden
-                      />
-                      <span className="truncate">{t.name}</span>
-                      {attached.has(t.id) ? (
-                        <Check className="ml-auto size-4 text-[#0058cc]" />
-                      ) : null}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-                {q && !exact ? (
+                {shown.length ? (
+                  <CommandGroup>
+                    {shown.map((tag) => (
+                      <CommandItem
+                        key={tag.id}
+                        value={String(tag.id)}
+                        onSelect={() => void toggle(tag.id)}
+                      >
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: isValidHex(tag.color) ? tag.color : "#888888" }}
+                          aria-hidden
+                        />
+                        <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+                        {attached.has(tag.id) ? <Check className="size-4" aria-hidden /> : null}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ) : null}
+                {q && settled && !match ? (
                   <>
                     <CommandSeparator />
-                    <CommandGroup forceMount>
+                    <CommandGroup>
                       <CommandItem
-                        value={`create-${q}`}
-                        onSelect={() => void create()}
+                        value="__create"
                         disabled={creating}
-                        forceMount
+                        onSelect={() => void create()}
                       >
-                        <Plus className="size-4" />
-                        Create “{query.trim()}”
+                        <Plus className="size-4" aria-hidden />
+                        {t("create", { name: q })}
                       </CommandItem>
                     </CommandGroup>
                   </>
@@ -160,7 +201,7 @@ export function TagPicker({
             </Command>
           </PopoverContent>
         </Popover>
-      ) : null}
+      )}
     </div>
   );
 }

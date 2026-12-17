@@ -10,42 +10,50 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { ACTIVITY_TONES } from "@/components/crm/badges";
+import { useTranslations } from "next-intl";
 import type { ActivityType } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
-export const ACTIVITY_ICONS: Record<ActivityType, LucideIcon> = {
+const ICONS: Record<ActivityType, LucideIcon> = {
   call: Phone,
   meeting: Users,
   email: Mail,
   note: MessageSquareText,
   task: SquareCheckBig,
-  /** The CRM's `lunch` type is the campus tour / school visit. */
+  // The CRM's `lunch` is recruit's visit.
   lunch: Landmark,
   deadline: CalendarClock,
 };
 
-export function ActivityIcon({
-  type,
-  className,
-  size = "md",
-}: {
-  type: ActivityType;
-  className?: string;
-  size?: "sm" | "md";
-}) {
-  const Icon = ACTIVITY_ICONS[type] ?? MessageSquareText;
-  const tone = ACTIVITY_TONES[type] ?? ACTIVITY_TONES.note;
+/** One grey tile for every type; the icon carries the type. */
+const TONE = "bg-gray-100 text-gray-600";
+
+export function ActivityIcon({ type, className }: { type: ActivityType; className?: string }) {
+  const Icon = ICONS[type] ?? MessageSquareText;
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full",
-        size === "sm" ? "size-6 [&_svg]:size-3" : "size-8 [&_svg]:size-4",
-        tone.className,
+        "flex size-8 shrink-0 items-center justify-center rounded-full [&_svg]:size-4",
+        TONE,
         className,
       )}
+      aria-hidden
     >
-      <Icon />
+      <Icon strokeWidth={1.75} />
+    </span>
+  );
+}
+
+export function ActivityTypeBadge({ type }: { type: ActivityType }) {
+  const t = useTranslations("activities.types");
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+        TONE,
+      )}
+    >
+      {t(type)}
     </span>
   );
 }

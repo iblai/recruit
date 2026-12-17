@@ -1,97 +1,148 @@
 import { describe, expect, it } from "vitest";
 import {
-  institutionBranding,
-  mergeRecruitSettings,
+  brandingProblems,
+  cleanOrigins,
   readRecruitSettings,
-} from "../lib/recruit/org-settings";
-import {
-  applicationTitle,
-  coerceMeta,
-  entryTerms,
-  graduationYears,
-  metaLabel,
-  PROSPECT_FIELDS,
-  withMeta,
-} from "../lib/recruit/fields";
+  readableAccent,
+  recruitWrite,
+  whiteTextContrast,
+} from "@/lib/recruit/org-settings";
 
 describe("org settings namespace", () => {
-  it("reads and merges apps.recruit without touching other keys", () => {
+  it("reads apps.recruit and leaves out the keys that were unset", () => {
     const metadata = {
       help_center_url: "https://h",
-      apps: { other: { x: 1 }, recruit: { agentId: "a" } },
+      apps: { other: { x: 1 }, recruit: { agentId: "a", metaPixelId: null } },
     };
     expect(readRecruitSettings(metadata)).toEqual({ agentId: "a" });
-    const merged = mergeRecruitSettings(metadata, { mcpServerId: 9 }, []);
-    expect(merged.help_center_url).toBe("https://h");
-    expect((merged.apps as Record<string, unknown>).other).toEqual({ x: 1 });
-    expect((merged.apps as Record<string, unknown>).recruit).toEqual({
-      agentId: "a",
-      mcpServerId: 9,
-    });
-    expect(readRecruitSettings(mergeRecruitSettings(merged, {}, ["agentId"]))).toEqual({
-      mcpServerId: 9,
-    });
-    expect(readRecruitSettings(null)).toEqual({});
   });
 
-  it("derives branding with fallbacks", () => {
-    expect(
-      institutionBranding({ platform_name: "Northfield", logo: "https://l" }, "nf"),
-    ).toMatchObject({ name: "Northfield", logoUrl: "https://l", accentColor: "#0058cc" });
-    expect(
-      institutionBranding(
-        {
-          apps: {
-            recruit: { institutionName: "NU", accentColor: "#AbCdEf", contactEmail: "a@b.edu" },
-          },
-        },
-        "nf",
-      ),
-    ).toMatchObject({ name: "NU", accentColor: "#AbCdEf", contactEmail: "a@b.edu" });
-    expect(
-      institutionBranding({ apps: { recruit: { accentColor: "red" } } }, "nf").accentColor,
-    ).toBe("#0058cc");
-    expect(institutionBranding({}, "nf").name).toBe("nf");
+  it("is empty without the namespace", () => {
+    for (const metadata of [
+      null,
+      undefined,
+      "x",
+      {},
+      { apps: null },
+      { apps: "x" },
+      { apps: { recruit: "x" } },
+      { apps: { recruit: null } },
+    ]) {
+      expect(readRecruitSettings(metadata)).toEqual({});
+    }
   });
 });
 
-describe("recruitment fields", () => {
-  const grad = PROSPECT_FIELDS.find((f) => f.key === "graduation_year")!;
-  const sms = PROSPECT_FIELDS.find((f) => f.key === "sms_consent")!;
-  const gpa = PROSPECT_FIELDS.find((f) => f.key === "gpa")!;
-
-  it("coerces by type and clears on empty", () => {
-    expect(coerceMeta(gpa, "3.7")).toBe(3.7);
-    expect(coerceMeta(gpa, "x")).toBeUndefined();
-    expect(coerceMeta(sms, "true")).toBe(true);
-    expect(coerceMeta(sms, "false")).toBe(false);
-    expect(coerceMeta(grad, " 2027 ")).toBe("2027");
-    expect(coerceMeta(grad, "")).toBeUndefined();
-  });
-
-  it("merges into metadata and labels values", () => {
-    const m1 = withMeta({ other: 1 }, grad, "2027");
-    expect(m1).toEqual({ other: 1, graduation_year: "2027" });
-    expect(withMeta(m1, grad, "")).toEqual({ other: 1 });
-    expect(metaLabel(sms, { sms_consent: true })).toBe("Yes");
-    expect(metaLabel(grad, { graduation_year: "2027" })).toBe("2027");
+describe("who may frame the chat", () => {
+  it("keeps real origins and nothing that could ride into a header", () => {
     expect(
-      metaLabel(
-        PROSPECT_FIELDS.find((f) => f.key === "residency")!,
-        { residency: "in_state" },
-      ),
-    ).toBe("In-state");
+      cleanOrigins([
+        "https://www.northfield.edu",
+        "https://www.northfield.edu",
+        "http://localhost:4000",
+        "http://127.0.0.1:4000",
+        "http://insecure.example",
+        "https://a.example/path",
+        "https://a.example/",
+        "https://a.example; script-src *",
+        "*",
+        7,
+      ]),
+    ).toEqual(["https://www.northfield.edu", "http://localhost:4000", "http://127.0.0.1:4000"]);
+    expect(cleanOrigins("https://www.northfield.edu")).toEqual([]);
   });
 
-  it("offers graduation years and entry terms", () => {
-    expect(graduationYears(2026, 3).map((y) => y.value)).toEqual(["2026", "2027", "2028"]);
-    const terms = entryTerms(new Date("2026-10-12")).map((t) => t.value);
-    expect(terms[0]).toBe("Fall 2026");
-    expect(terms[1]).toBe("Spring 2027");
-    expect(terms).toHaveLength(8);
-    expect(applicationTitle("Ada Lovelace", "B.S. CS", "Fall 2027")).toBe(
-      "Ada Lovelace — B.S. CS · Fall 2027",
+  it("keeps 20 at most", () => {
+    const sites = Array.from({ length: 25 }, (_, i) => `https://s${i}.northfield.edu`);
+    expect(cleanOrigins(sites)).toEqual(sites.slice(0, 20));
+  });
+});
+
+describe("Branding as typed (brand-02, brand-03)", () => {
+  const typed = (values: Partial<Record<string, string>> = {}) => ({
+    institutionName: "",
+    logoUrl: "",
+    accentColor: "",
+    contactEmail: "",
+    ...values,
+  });
+
+  it("takes empty fields, which fall back to the platform's", () => {
+    expect(brandingProblems(typed())).toEqual([]);
+    expect(brandingProblems(typed({ logoUrl: "  ", accentColor: " ", contactEmail: " " }))).toEqual(
+      [],
     );
-    expect(applicationTitle("Ada Lovelace")).toBe("Ada Lovelace — Application");
+  });
+
+  it("takes a six-digit hex accent, an https logo and an email address", () => {
+    expect(
+      brandingProblems(
+        typed({
+          institutionName: "Northfield University",
+          logoUrl: " https://www.northfield.edu/logo.svg ",
+          accentColor: "#7C3AED",
+          contactEmail: "admissions@northfield.edu",
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it("names each field that can't be saved", () => {
+    for (const accentColor of ["blue", "#12345", "#1234567", "0058cc", "#00g8cc"])
+      expect(brandingProblems(typed({ accentColor }))).toEqual(["accentColor"]);
+    for (const logoUrl of [
+      "http://x.edu/logo.png",
+      "/logo.png",
+      "data:image/svg+xml,<svg/>",
+      "logo",
+    ])
+      expect(brandingProblems(typed({ logoUrl }))).toEqual(["logoUrl"]);
+    for (const contactEmail of ["nope", "a@b", "a @b.edu", "@b.edu"])
+      expect(brandingProblems(typed({ contactEmail }))).toEqual(["contactEmail"]);
+    expect(
+      brandingProblems(typed({ logoUrl: "x", accentColor: "x", contactEmail: "x" })),
+    ).toHaveLength(3);
+  });
+});
+
+describe("a write to recruit's settings", () => {
+  it("goes under apps.recruit alone, trimmed, an emptied value as null to unset it", () => {
+    expect(
+      recruitWrite({ institutionName: " Northfield ", logoUrl: "", metaPixelId: "  " }),
+    ).toEqual({
+      metadata: {
+        apps: { recruit: { institutionName: "Northfield", logoUrl: null, metaPixelId: null } },
+      },
+    });
+  });
+});
+
+describe("the accent pages paint", () => {
+  it("measures white text on a colour as WCAG 2.1 does", () => {
+    expect(whiteTextContrast("#ffffff")).toBeCloseTo(1);
+    expect(whiteTextContrast("#000000")).toBeCloseTo(21);
+    expect(whiteTextContrast("#0058cc")).toBeCloseTo(6.43, 1);
+  });
+
+  it("keeps an accent white text reads on at 4.5:1 as it is", () => {
+    for (const hex of ["#0058cc", "#7C3AED", "#a51c30", "#000000"])
+      expect(readableAccent(hex)).toBe(hex);
+  });
+
+  it("darkens a lighter accent, keeping its hue, until white text reads on it at 4.5:1", () => {
+    for (const hex of ["#ffd100", "#ffffff", "#00b0ef", "#7cb342"]) {
+      const out = readableAccent(hex);
+      expect(out).toMatch(/^#[0-9a-f]{6}$/);
+      expect(whiteTextContrast(out)).toBeGreaterThanOrEqual(4.5);
+      // No darker than it needs to be.
+      expect(whiteTextContrast(out)).toBeLessThan(4.8);
+      const channels = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      const before = channels(hex);
+      const after = channels(out);
+      // One factor on every channel: the hue stays.
+      const f = Math.max(...after) / Math.max(...before);
+      for (const [i, c] of before.entries())
+        expect(Math.abs(after[i] - c * f)).toBeLessThanOrEqual(1);
+    }
   });
 });

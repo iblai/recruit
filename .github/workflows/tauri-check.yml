@@ -3,8 +3,8 @@ name: Shell check
 # Compiles and tests the Tauri shell wherever it changes: rustfmt and the unit
 # tests, `cargo check` with warnings denied on Linux, macOS and Windows, the iOS
 # arm from the Mac, then the Linux binary headless against a local page — the
-# guard and both sign-in returns (scripts/shell-test.sh --smoke). Bundles come
-# from the tauri-build-* workflows.
+# guard, both sign-in returns and the shell's commands (scripts/shell-test.sh
+# --smoke). Bundles are built by hand with the tauri:build scripts.
 
 on:
   push:
@@ -13,12 +13,14 @@ on:
       - "src-tauri/**"
       - "scripts/shell-test.sh"
       - "scripts/shell-test-server.mjs"
+      - "pnpm-lock.yaml" # the CLI refuses a build when @tauri-apps/* and the crates differ in minor
       - ".github/workflows/tauri-check.yml"
   pull_request:
     paths:
       - "src-tauri/**"
       - "scripts/shell-test.sh"
       - "scripts/shell-test-server.mjs"
+      - "pnpm-lock.yaml"
       - ".github/workflows/tauri-check.yml"
 
 permissions:

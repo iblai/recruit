@@ -1,21 +1,12 @@
 /**
- * Organization (tenant) resolution for ibl.ai/recruit — a MULTI-ORGANIZATION app.
+ * The session the sign-in stored in localStorage, read for the platform in the address
+ * (`/platform/[tenantKey]/…`). The SDK names the keys:
  *
- * The organization the user is working in comes from the URL
- * (`/platform/[tenantKey]/…`). This module only answers "which org should we
- * land on when the URL names none?" and "is the signed-in user an admin of
- * org X?" from what the sign-in stored in localStorage:
- *
- *   - `tenants`         every org the user belongs to (`key`, `is_admin`, …)
- *   - `current_tenant`  the org the session is scoped to (JSON object or key)
- *   - `tenant`          the org key the SDK last authenticated into
+ *   - `tenants`         every platform the user belongs to (`key`, `is_admin`, …)
+ *   - `current_tenant`  the platform the session is scoped to (an object, or a bare key)
+ *   - `tenant`          the platform the SDK last signed in to
  *   - `userData`        the signed-in user (`user_nicename`, `user_email`, …)
- *
- * Relative import (not @/): vitest resolves no alias for lib files.
  */
-import config from "./config";
-
-export const PLATFORM_ROUTE_PREFIX = "/platform";
 
 export type TenantEntry = {
   key: string;
@@ -36,132 +27,84 @@ export type UserData = {
   [k: string]: unknown;
 };
 
-function ls(): Storage | null {
-  if (typeof window === "undefined") return null;
+/** A stored JSON value, or `fallback` when it is missing or unreadable. */
+function readJson(key: string, fallback: unknown): unknown {
+  if (typeof window === "undefined") return fallback;
   try {
-    if (typeof window.localStorage?.getItem !== "function") return null;
-    return window.localStorage;
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
   } catch {
-    return null;
+    return fallback;
   }
 }
 
-/** The orgs the sign-in handed the browser (`tenants`), or [] when signed out. */
+/** The platforms the sign-in handed the browser, or [] when signed out. */
 export function readTenants(): TenantEntry[] {
-  const store = ls();
-  if (!store) return [];
-  try {
-    const parsed = JSON.parse(store.getItem("tenants") ?? "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  const parsed = readJson("tenants", []);
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 /** The signed-in user, or null. */
 export function readUserData(): UserData | null {
-  const store = ls();
-  if (!store) return null;
-  try {
-    const raw = store.getItem("userData");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = readJson("userData", null);
+  return parsed && typeof parsed === "object" ? (parsed as UserData) : null;
 }
 
-export function readUsername(): string {
-  return readUserData()?.user_nicename ?? "";
-}
+export const readUsername = (): string => readUserData()?.user_nicename ?? "";
 
-export function readUserEmail(): string {
-  return readUserData()?.user_email ?? "";
-}
+export const readUserEmail = (): string => readUserData()?.user_email ?? "";
 
 export function readUserId(): number | null {
   const id = readUserData()?.user_id;
   return typeof id === "number" ? id : null;
 }
 
-/**
- * The org key the current session is scoped to. `current_tenant` is written
- * as a JSON object by the SDK (SsoLogin / TenantProvider) but tolerate a bare
- * key as well; fall back to the SDK's `tenant` key.
- */
+/** The platform the session is scoped to: `current_tenant` (an object or a bare key), else `tenant`. */
 export function readCurrentTenantKey(): string {
-  const store = ls();
-  if (!store) return "";
-  const raw = store.getItem("current_tenant");
+  if (typeof window === "undefined") return "";
+  const raw = localStorage.getItem("current_tenant");
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object" && typeof parsed.key === "string") {
-        return parsed.key;
-      }
+      if (typeof parsed?.key === "string") return parsed.key;
       if (typeof parsed === "string") return parsed;
     } catch {
       return raw;
     }
   }
-  return store.getItem("tenant") ?? "";
+  return localStorage.getItem("tenant") ?? "";
 }
 
-/** The org the SDK remembers (`tenant`, then `current_tenant`), "" when none. */
+/** The platform the SDK remembers (`tenant`, then `current_tenant`), "" when none. */
 export function readStoredTenantKey(): string {
-  const store = ls();
-  if (!store) return "";
-  return store.getItem("tenant") || readCurrentTenantKey();
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem("tenant") || readCurrentTenantKey();
 }
 
-/** The `tenants` entry for an org, if the user belongs to it. */
-export function findTenant(tenantKey: string): TenantEntry | undefined {
-  return readTenants().find((t) => t.key === tenantKey);
-}
+/** The `tenants` entry for a platform, if the user belongs to it. */
+export const findTenant = (tenantKey: string): TenantEntry | undefined =>
+  readTenants().find((t) => t.key === tenantKey);
 
-/** Whether the signed-in user is an admin of `tenantKey`. */
-export function isTenantAdmin(tenantKey: string): boolean {
-  return !!findTenant(tenantKey)?.is_admin;
-}
+/** Whether the signed-in user administers `tenantKey`. */
+export const isTenantAdmin = (tenantKey: string): boolean => !!findTenant(tenantKey)?.is_admin;
 
-/** Whether the signed-in user belongs to `tenantKey`. */
-export function isTenantMember(tenantKey: string): boolean {
-  return !!findTenant(tenantKey);
-}
-
-/**
- * Where to land when the URL names no organization: the remembered org unless
- * it is the community one, else the first org the user belongs to that is not
- * the community one, else the community one itself (the trial-gated shell);
- * null only when signed out.
- */
-export function pickLandingTenant(
-  stored: string,
-  tenants: ReadonlyArray<Pick<TenantEntry, "key">>,
-  main: string = config.mainTenantKey(),
-): string | null {
-  if (stored && stored !== main) return stored;
-  return tenants.find((t) => t.key && t.key !== main)?.key ?? (tenants.length ? main : null);
-}
-
-/** Path of a page inside an organization: `/platform/<org>/<path>`. */
+/** A page inside a platform: `/platform/<key>/<path>`. */
 export function tenantHref(tenantKey: string, path = ""): string {
-  const clean = path.startsWith("/") ? path : path ? `/${path}` : "";
-  return `${PLATFORM_ROUTE_PREFIX}/${encodeURIComponent(tenantKey)}${clean}`;
+  const clean = path && !path.startsWith("/") ? `/${path}` : path;
+  return `/platform/${encodeURIComponent(tenantKey)}${clean}`;
 }
 
-/** Extract the org key from a pathname, or null when it is not an org route. */
+/** The platform an address names, or null off the platform routes. */
 export function tenantKeyFromPath(pathname: string): string | null {
   const m = pathname.match(/^\/platform\/([^/]+)/);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return null;
+  }
 }
 
-/**
- * Organizations created programmatically often carry a generated key as their
- * name (`2c0da5f7216d4b639f7a2b200307ebd2`). That is an identifier, not a name
- * — never show it as one.
- */
+/** A generated key (`2c0da5f7…`, a UUID) is an identifier, never a name. */
 export function isHashLike(value?: string | null): boolean {
   if (!value) return false;
   return (
@@ -170,26 +113,17 @@ export function isHashLike(value?: string | null): boolean {
   );
 }
 
-/** A short, readable id for an org key (`2c0da5f7`), for secondary lines. */
+/** A short, readable id for a platform key (`2c0da5f7`), for secondary lines. */
 export function shortTenantKey(key?: string | null): string {
   if (!key) return "";
   return isHashLike(key) ? key.slice(0, 8) : key;
 }
 
-/**
- * Display name for an org: its real name when it has one, otherwise a friendly
- * label ("Organization"). Pair with `shortTenantKey` in lists where several
- * unnamed organizations must stay distinguishable.
- */
+/** A platform's own name, or "" when it has none: callers show the catalog's "Platform <key>". */
 export function tenantDisplayName(t?: TenantEntry | null): string {
   if (!t) return "";
-  const candidates = [t.platform_name, t.name, t.org, t.key] as Array<string | undefined>;
-  const named = candidates.find((c) => c && !isHashLike(c));
-  return named ?? "Organization";
+  return [t.platform_name, t.name, t.org, t.key].find((c) => c && !isHashLike(c)) ?? "";
 }
 
-/** `true` when the org has no human name (its label is the generic fallback). */
-export function isUnnamedTenant(t?: TenantEntry | null): boolean {
-  if (!t) return false;
-  return tenantDisplayName(t) === "Organization";
-}
+/** Whether a platform has no name of its own. */
+export const isUnnamedTenant = (t?: TenantEntry | null): boolean => !!t && !tenantDisplayName(t);

@@ -102,6 +102,8 @@ fn allowed_nav(url: &tauri::Url, app_host: Option<&str>) -> bool {
     };
     let host = host.to_ascii_lowercase();
     app_host.is_some_and(|app| app.eq_ignore_ascii_case(&host))
+        // ibl.ai itself (Support), not its subdomains
+        || host == "ibl.ai"
         || ALLOWED_HOST_SUFFIXES
             .iter()
             .any(|s| host == *s || host.ends_with(&format!(".{s}")))
@@ -574,13 +576,34 @@ fn allow_in_app_purchase() -> bool {
     }
 }
 
-/// The organization key this build is locked to, injected at build time via the
-/// `IBL_TENANT` env var. Returns an empty string when unset (normal
-/// multi-organization behaviour); a non-empty value tells the frontend to force the
-/// user onto that organization and hide organization switching.
+/// The platform key this build is locked to, injected at build time via the
+/// `IBL_TENANT` env var. Returns an empty string when unset (any platform); a
+/// non-empty value tells the frontend to lock the app to that platform.
 #[tauri::command]
 fn get_locked_tenant() -> String {
     option_env!("IBL_TENANT").unwrap_or("").trim().to_string()
+}
+
+/// The SDK's network check (polled every 3 s): whether the app's host takes a connection.
+#[tauri::command]
+async fn check_network_status(app: tauri::AppHandle) -> Result<bool, String> {
+    let url = configured_app_url(app.config()).ok_or("no app URL configured")?;
+    let host = url.host_str().ok_or("the app URL has no host")?.to_owned();
+    let port = url
+        .port_or_known_default()
+        .ok_or("the app URL has no port")?;
+    tauri::async_runtime::spawn_blocking(move || reachable(&host, port))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Whether any address of `host` accepts a TCP connection on `port` within 3 s.
+fn reachable(host: &str, port: u16) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let timeout = std::time::Duration::from_secs(3);
+    (host, port)
+        .to_socket_addrs()
+        .is_ok_and(|mut addrs| addrs.any(|a| TcpStream::connect_timeout(&a, timeout).is_ok()))
 }
 
 // ---------------------------------------------------------------------------
@@ -846,7 +869,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_external_url,
             allow_in_app_purchase,
-            get_locked_tenant
+            get_locked_tenant,
+            check_network_status
         ])
         .setup(|app| {
             // ---- Mobile: deep-link listeners ----
@@ -958,7 +982,7 @@ pub fn run() {
 
 #[cfg(all(test, not(any(target_os = "ios", target_os = "android"))))]
 mod tests {
-    use super::{allowed_nav, sign_in_return};
+    use super::{allowed_nav, reachable, sign_in_return};
 
     fn u(s: &str) -> tauri::Url {
         s.parse().unwrap()
@@ -991,6 +1015,7 @@ mod tests {
             back("https://recruit.iblai.me/sso-login-complete?data=x"),
             None
         );
+        // nat-09: a deep link to anything but the sign-in returns is ignored.
         assert_eq!(back("iblai-recruit:///settings?data=x"), None);
         assert_eq!(back("iblai-recruit://?data=x"), None);
     }
@@ -1006,6 +1031,7 @@ mod tests {
         ));
         assert!(allowed_nav(&u("https://api.iblai.org/dm/api/"), None));
         assert!(allowed_nav(&u("https://js.stripe.com/v3/"), None));
+        assert!(allowed_nav(&u("https://ibl.ai/contact#support"), None));
         assert!(allowed_nav(&u("http://localhost:3000/"), None));
         assert!(allowed_nav(&u("http://tauri.localhost/index.html"), None));
         assert!(allowed_nav(&u("tauri://localhost/index.html"), None));
@@ -1024,7 +1050,20 @@ mod tests {
         ));
         assert!(!allowed_nav(&u("https://notiblai.app/"), None));
         assert!(!allowed_nav(&u("https://evil.example.com/"), None));
+        assert!(!allowed_nav(&u("https://notibl.ai/"), None));
+        assert!(!allowed_nav(&u("https://ibl.ai.evil.net/"), None));
+        assert!(!allowed_nav(&u("https://os.ibl.ai/"), None));
         assert!(!allowed_nav(&u("about:blank"), None));
         assert!(!allowed_nav(&u("data:text/html,hi"), None));
+    }
+
+    #[test]
+    fn the_network_check_needs_the_host_to_answer() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(reachable("127.0.0.1", port));
+        drop(listener);
+        assert!(!reachable("127.0.0.1", port));
+        assert!(!reachable("no-such-host.invalid", 443));
     }
 }

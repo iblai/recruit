@@ -1,117 +1,77 @@
 /**
- * Server-only access to the ibl.ai platform REST API.
- *
- * The server holds no platform key; every call names its credential:
- *  - the signed-in user's session `dm_token` — the browser forwards it as
- *    `Authorization: Token …`, so a route acts as the caller (verifyCaller
- *    learns who that is) and the platform enforces their rights.
- *  - an `Api-Token …` — the key agent setup minted, which the platform
- *    presents to the tool server, or the CLI's own key.
- *
- * Relative imports on purpose: vitest resolves no `@/` alias for lib files.
+ * The platform's routes outside the CRM client (agent setup, the outbox, agent turns), called from
+ * the browser with the signed-in person's session. A refusal throws the platform's status and words
+ * in the CRM client's error shape, so `apiErrorMessage` reads it.
  */
-import { NextResponse } from "next/server";
-import config from "./config";
+import config from "@/lib/iblai/config";
+import { dispatchCreditsExhausted } from "@/lib/iblai/credits";
+import { staleWriteRefusal } from "@/lib/iblai/tenant-follow";
+import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
+import { whileRunning } from "@/lib/iblai/work-in-progress";
+import { detailOf } from "@/lib/crm/detail";
+import type { CrmApiError } from "@/lib/crm/types";
+import messages from "@/messages/en.json";
 
-export class PlatformError extends Error {
-  constructor(
-    public status: number,
-    public body: unknown,
-    message?: string,
-  ) {
-    super(message ?? `Platform request failed (${status})`);
-    this.name = "PlatformError";
-  }
-}
+/** The session's `Authorization`: the DM token the sign-in stored. */
+export const sessionAuthorization = () => `Token ${localStorage.getItem("dm_token") ?? ""}`;
 
-export type PlatformInit = Omit<RequestInit, "body" | "headers"> & {
-  headers?: Record<string, string>;
-  /** JSON-encoded when it is not a string / FormData. */
+export interface PlatformInit {
+  method?: string;
   body?: unknown;
-};
-
-/** `https://api.<domain>` — the consolidated gateway every REST family hangs off. */
-export function platformBase(): string {
-  // dmUrl() is `<base>/dm` on hosted iblai.app; strip the service prefix.
-  return config.dmUrl().replace(/\/(dm|lms|axd)$/, "");
+  /** `Token …` or an agent's `Api-Token …`; the session's by default. */
+  authorization?: string;
 }
 
-/**
- * fetch() the platform with `authorization` (`Token …` or `Api-Token …`).
- * `path` starts with `/dm/…`, `/lms/…`, or `/axd/…`. Non-2xx throws
- * PlatformError with the parsed body.
- */
-export async function platformFetch<T = unknown>(
-  path: string,
-  authorization: string,
-  init: PlatformInit = {},
-): Promise<T> {
-  const { body, headers, ...rest } = init;
-  const isJson = body !== undefined && typeof body !== "string" && !(body instanceof FormData);
-  const res = await fetch(`${platformBase()}${path}`, {
-    ...rest,
-    cache: "no-store",
-    headers: {
-      Authorization: authorization,
-      Accept: "application/json",
-      ...(isJson && { "Content-Type": "application/json" }),
-      ...headers,
-    },
-    body: isJson ? JSON.stringify(body) : (body as BodyInit | undefined),
-  });
-  const text = await res.text();
-  const data = text ? safeJson(text) : null;
-  if (!res.ok) throw new PlatformError(res.status, data ?? text);
+/** A call to `<dm>/<path>` answering its JSON; a failure throws `{ status, detail, data }`. */
+export async function platformFetch<T>(path: string, init: PlatformInit = {}): Promise<T> {
+  // A tab left behind by a switch in another tab writes nothing (FR-S06).
+  const stale = staleWriteRefusal(
+    init.method,
+    typeof window !== "undefined" ? window.location?.pathname : undefined,
+  );
+  if (stale) throw stale;
+  return whileRunning(() => call<T>(path, init));
+}
+
+async function call<T>(path: string, init: PlatformInit): Promise<T> {
+  const send = async () => {
+    const response = await fetch(`${config.dmUrl()}${path}`, {
+      method: init.method ?? "GET",
+      headers: {
+        Authorization: init.authorization ?? sessionAuthorization(),
+        "Content-Type": "application/json",
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+    return { response, data: await response.json().catch(() => undefined) };
+  };
+  let answer: Awaited<ReturnType<typeof send>>;
+  try {
+    answer = await retryThrottled(send, ({ response, data }) =>
+      response.status === 429
+        ? throttleWaitMs(response.headers.get("Retry-After"), detailOf(data))
+        : undefined,
+    );
+  } catch {
+    throw { status: "FETCH_ERROR", detail: messages.crm.network } satisfies CrmApiError;
+  }
+  const { response, data } = answer;
+  // The DM answers an ended session 403 too: asked before the refusal stands (auth-21). Loaded here,
+  // as the check needs the SDK, which the journeys' fixtures can't load with this file in Node.
+  if (response.status === 403 && typeof window !== "undefined")
+    await (await import("@/lib/iblai/session-check")).signInIfSessionEnded();
+  if (response.status === 402) dispatchCreditsExhausted(data);
+  if (!response.ok)
+    throw { status: response.status, detail: detailOf(data), data } satisfies CrmApiError;
   return data as T;
 }
 
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
+/** The status a call failed with, when it was the platform's answer. */
+export const failedWith = (err: unknown): number | undefined => {
+  const status = (err as Partial<CrmApiError> | null)?.status;
+  return typeof status === "number" ? status : undefined;
+};
 
-/** The `Token <dm_token>` the browser forwarded, or "". */
-export function callerToken(req: Request): string {
-  const auth = req.headers.get("authorization") ?? "";
-  const m = /^Token\s+(.+)$/i.exec(auth);
-  return m ? m[1].trim() : "";
-}
-
-export type Caller = { username: string; token: string };
-
-/**
- * Who is calling: verifies the forwarded session token against the platform
- * and returns the username. `null` when there is no token or it is rejected.
- */
-export async function verifyCaller(req: Request): Promise<Caller | null> {
-  const token = callerToken(req);
-  if (!token) return null;
-  const res = await fetch(`${platformBase()}/dm/api/core/token/verify/`, {
-    headers: { Authorization: `Token ${token}`, Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) return null;
-  const data = (await res.json().catch(() => null)) as { username?: string } | null;
-  return data?.username ? { username: data.username, token } : null;
-}
-
-/** Map a PlatformError to the response the browser should see; rethrow anything else. */
-export function platformFailure(e: unknown): NextResponse {
-  if (e instanceof PlatformError) {
-    const passthrough = new Set([400, 401, 403, 404, 409, 422, 429]);
-    const status = passthrough.has(e.status) ? e.status : e.status >= 500 ? 502 : e.status;
-    const body =
-      e.body && typeof e.body === "object" ? e.body : { error: String(e.body ?? e.message) };
-    return NextResponse.json(body, { status: status || 502 });
-  }
-  throw e;
-}
-
-/** Parse a JSON body; garbage is `{}` so field checks 400 instead of crashing. */
-export async function jsonBody(req: Request): Promise<Record<string, unknown>> {
-  const body = await req.json().catch(() => null);
-  return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-}
+/** A page of rows, whether the platform paged it or not. */
+export const rowsOf = <T>(page: { results?: T[] } | T[] | null | undefined): T[] =>
+  Array.isArray(page) ? page : (page?.results ?? []);

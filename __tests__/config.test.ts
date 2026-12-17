@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `lib/iblai/config.ts` captures `process.env.NEXT_PUBLIC_*` at module load
- * (Next.js inlines those), so each case resets the module registry and
- * re-imports after setting the environment it wants to describe.
- */
+// `lib/iblai/config.ts` captures `process.env.NEXT_PUBLIC_*` at load, as Next.js inlines them.
 const PUBLIC_KEYS = [
   "NEXT_PUBLIC_API_BASE_URL",
   "NEXT_PUBLIC_AUTH_URL",
@@ -15,57 +11,48 @@ const PUBLIC_KEYS = [
   "NEXT_PUBLIC_IBL_PLATFORM",
   "NEXT_PUBLIC_TAURI_CUSTOM_SCHEME",
   "NEXT_PUBLIC_APP_NAME",
+  "NEXT_PUBLIC_APP_URL",
   "NEXT_PUBLIC_SUPPORT_EMAIL",
   "NEXT_PUBLIC_HELP_CENTER_URL",
   "NEXT_PUBLIC_DOCUMENTATION_URL",
   "NEXT_PUBLIC_OS_URL",
+  "NEXT_PUBLIC_SIS_URL",
   "NEXT_PUBLIC_ENABLE_RBAC",
   "NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC",
   "NEXT_PUBLIC_DEFAULT_CURRENCY",
-  "NEXT_PUBLIC_APP_URL",
   "NEXT_PUBLIC_DEFAULT_AGENT_ID",
 ];
 
-async function loadConfig() {
+async function loadConfig(values: Record<string, string> = {}) {
+  for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
   vi.resetModules();
-  const mod = await import("../lib/iblai/config");
-  return mod.default;
+  return (await import("@/lib/iblai/config")).default;
 }
 
 beforeEach(() => {
-  for (const key of PUBLIC_KEYS) delete process.env[key];
+  for (const key of PUBLIC_KEYS) vi.stubEnv(key, "");
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  for (const key of PUBLIC_KEYS) delete process.env[key];
+  vi.unstubAllEnvs();
 });
 
 describe("hosted iblai.app defaults", () => {
-  it("routes sign-in through login.iblai.app", async () => {
+  it("signs in through login.iblai.app as the `mentor` app", async () => {
     const config = await loadConfig();
     expect(config.authUrl()).toBe("https://login.iblai.app");
+    expect(config.iblPlatform()).toBe("mentor");
   });
 
   it("routes every service through the consolidated API", async () => {
     const config = await loadConfig();
     expect(config.dmUrl()).toBe("https://api.iblai.app/dm");
     expect(config.lmsUrl()).toBe("https://api.iblai.app/lms");
-    expect(config.axdUrl()).toBe("https://api.iblai.app/axd");
   });
 
-  it("uses `main` as the community organization", async () => {
+  it("fills in the remaining defaults", async () => {
     const config = await loadConfig();
     expect(config.mainTenantKey()).toBe("main");
-  });
-
-  it("signs in as the `mentor` app", async () => {
-    const config = await loadConfig();
-    expect(config.iblPlatform()).toBe("mentor");
-  });
-
-  it("fills in the remaining product defaults", async () => {
-    const config = await loadConfig();
     expect(config.platformBaseDomain()).toBe("iblai.app");
     expect(config.baseWsUrl()).toBe("wss://asgi.data.iblai.app");
     expect(config.legacyLmsUrl()).toBe("https://learn.iblai.app");
@@ -76,131 +63,83 @@ describe("hosted iblai.app defaults", () => {
     expect(config.osUrl()).toBe("https://os.ibl.ai");
     expect(config.tauriCustomScheme()).toBe("iblai-recruit");
     expect(config.defaultCurrency()).toBe("USD");
+    expect(config.defaultAgentId()).toBe("");
     expect(config.enableRBAC()).toBe(false);
     expect(config.enableGravatarOnProfilePic()).toBe(true);
   });
 });
 
-describe("build-time env overrides", () => {
-  it("honors an explicit auth URL", async () => {
-    process.env.NEXT_PUBLIC_AUTH_URL = "https://auth.example.org";
-    const config = await loadConfig();
+describe("build-time overrides", () => {
+  it("honors an explicit sign-in address, community platform and sign-in app", async () => {
+    const config = await loadConfig({
+      NEXT_PUBLIC_AUTH_URL: "https://auth.example.org",
+      NEXT_PUBLIC_MAIN_TENANT_KEY: "community",
+      NEXT_PUBLIC_IBL_PLATFORM: "crm",
+    });
     expect(config.authUrl()).toBe("https://auth.example.org");
-  });
-
-  it("hangs every service off an explicit API base", async () => {
-    process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.org";
-    const config = await loadConfig();
-    expect(config.dmUrl()).toBe("https://api.example.org/dm");
-    expect(config.lmsUrl()).toBe("https://api.example.org/lms");
-    expect(config.axdUrl()).toBe("https://api.example.org/axd");
-  });
-
-  it("honors the community org key and the sign-in app", async () => {
-    process.env.NEXT_PUBLIC_MAIN_TENANT_KEY = "community";
-    process.env.NEXT_PUBLIC_IBL_PLATFORM = "crm";
-    const config = await loadConfig();
     expect(config.mainTenantKey()).toBe("community");
     expect(config.iblPlatform()).toBe("crm");
   });
 
-  it("reads the boolean flags", async () => {
-    process.env.NEXT_PUBLIC_ENABLE_RBAC = "true";
-    process.env.NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC = "false";
-    const config = await loadConfig();
-    expect(config.enableRBAC()).toBe(true);
-    expect(config.enableGravatarOnProfilePic()).toBe(false);
+  it("hangs every service off an explicit API base, on any domain", async () => {
+    const config = await loadConfig({
+      NEXT_PUBLIC_PLATFORM_BASE_DOMAIN: "example.org",
+      NEXT_PUBLIC_API_BASE_URL: "https://api.example.org",
+    });
+    expect(config.dmUrl()).toBe("https://api.example.org/dm");
+    expect(config.lmsUrl()).toBe("https://api.example.org/lms");
   });
 
-  it("treats an empty value as unset", async () => {
-    process.env.NEXT_PUBLIC_AUTH_URL = "";
-    process.env.NEXT_PUBLIC_MAIN_TENANT_KEY = "";
-    const config = await loadConfig();
-    expect(config.authUrl()).toBe("https://login.iblai.app");
-    expect(config.mainTenantKey()).toBe("main");
-  });
-});
-
-describe("distributed (self-hosted) mode", () => {
-  it("uses the per-service subdomains when a custom domain has no API base", async () => {
-    process.env.NEXT_PUBLIC_PLATFORM_BASE_DOMAIN = "example.org";
-    const config = await loadConfig();
+  it("uses each service's own host on a self-hosted domain with no API base", async () => {
+    const config = await loadConfig({ NEXT_PUBLIC_PLATFORM_BASE_DOMAIN: "example.org" });
     expect(config.platformBaseDomain()).toBe("example.org");
     expect(config.dmUrl()).toBe("https://base.manager.example.org");
-    expect(config.axdUrl()).toBe("https://base.manager.example.org");
     expect(config.lmsUrl()).toBe("https://learn.example.org");
     expect(config.authUrl()).toBe("https://login.example.org");
     expect(config.baseWsUrl()).toBe("wss://asgi.data.example.org");
   });
 
-  it("still prefers an explicit API base on a custom domain", async () => {
-    process.env.NEXT_PUBLIC_PLATFORM_BASE_DOMAIN = "example.org";
-    process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.example.org";
-    const config = await loadConfig();
-    expect(config.dmUrl()).toBe("https://api.example.org/dm");
+  it("reads the flags and the pinned agent", async () => {
+    const config = await loadConfig({
+      NEXT_PUBLIC_ENABLE_RBAC: "true",
+      NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC: "false",
+      NEXT_PUBLIC_DEFAULT_AGENT_ID: "agent-1",
+    });
+    expect(config.enableRBAC()).toBe(true);
+    expect(config.enableGravatarOnProfilePic()).toBe(false);
+    expect(config.defaultAgentId()).toBe("agent-1");
   });
 });
 
-describe("runtime window.__ENV__", () => {
-  it("wins over the build-time environment", async () => {
-    process.env.NEXT_PUBLIC_AUTH_URL = "https://build.example.org";
-    process.env.NEXT_PUBLIC_MAIN_TENANT_KEY = "build-org";
-    vi.stubGlobal("window", {
-      __ENV__: {
-        NEXT_PUBLIC_AUTH_URL: "https://runtime.example.org",
-        NEXT_PUBLIC_MAIN_TENANT_KEY: "runtime-org",
-      },
-    });
-    const config = await loadConfig();
-    expect(config.authUrl()).toBe("https://runtime.example.org");
-    expect(config.mainTenantKey()).toBe("runtime-org");
+describe("recruit's one address (FR-017)", () => {
+  it("is NEXT_PUBLIC_APP_URL without trailing slashes", async () => {
+    const config = await loadConfig({ NEXT_PUBLIC_APP_URL: "https://recruit.example.edu///" });
+    expect(config.appUrl()).toBe("https://recruit.example.edu");
   });
 
-  it("redirects the whole API base at runtime", async () => {
-    vi.stubGlobal("window", {
-      __ENV__: { NEXT_PUBLIC_API_BASE_URL: "https://runtime.example.org/api" },
-    });
+  it("fails loudly when it isn't set", async () => {
     const config = await loadConfig();
-    expect(config.dmUrl()).toBe("https://runtime.example.org/api/dm");
+    expect(() => config.appUrl()).toThrow(/NEXT_PUBLIC_APP_URL is not set/);
+  });
+});
+
+describe("the SIS's address (spec 003, R7)", () => {
+  it("is empty when unset, so nothing links into an SIS the school may not run", async () => {
+    const config = await loadConfig();
+    expect(config.sisUrl()).toBe("");
   });
 
-  it("falls through to the build-time value when the runtime value is empty", async () => {
-    process.env.NEXT_PUBLIC_AUTH_URL = "https://build.example.org";
-    vi.stubGlobal("window", { __ENV__: { NEXT_PUBLIC_AUTH_URL: "" } });
-    const config = await loadConfig();
-    expect(config.authUrl()).toBe("https://build.example.org");
-  });
-
-  it("falls through to the defaults with no __ENV__ on the window", async () => {
-    vi.stubGlobal("window", {});
-    const config = await loadConfig();
-    expect(config.authUrl()).toBe("https://login.iblai.app");
+  it("is NEXT_PUBLIC_SIS_URL without trailing slashes", async () => {
+    const config = await loadConfig({ NEXT_PUBLIC_SIS_URL: "https://sis.iblai.me//" });
+    expect(config.sisUrl()).toBe("https://sis.iblai.me");
   });
 });
 
 describe("getEnv", () => {
-  it("returns the fallback for an unset key", async () => {
+  it("treats an empty value as unset", async () => {
     vi.resetModules();
-    const { getEnv } = await import("../lib/iblai/config");
+    const { getEnv } = await import("@/lib/iblai/config");
     expect(getEnv("NEXT_PUBLIC_APP_NAME", "fallback")).toBe("fallback");
     expect(getEnv("NEXT_PUBLIC_APP_NAME")).toBe("");
-  });
-});
-
-describe("recruit additions", () => {
-  it("exposes the public origin and the agent pin (empty by default)", async () => {
-    const config = await loadConfig();
-    expect(config.publicOrigin()).toBe("");
-    expect(config.defaultAgentId()).toBe("");
-  });
-  it("strips trailing slashes from NEXT_PUBLIC_APP_URL", async () => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://recruit.example.edu///";
-    const config = await loadConfig();
-    expect(config.publicOrigin()).toBe("https://recruit.example.edu");
-  });
-  it("returns a checkout to the hosted app unless NEXT_PUBLIC_APP_URL names another", async () => {
-    expect((await loadConfig()).appUrl()).toBe("https://recruit.iblai.me");
-    process.env.NEXT_PUBLIC_APP_URL = "https://recruit.example.edu/";
-    expect((await loadConfig()).appUrl()).toBe("https://recruit.example.edu");
   });
 });

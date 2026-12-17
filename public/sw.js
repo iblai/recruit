@@ -1,198 +1,129 @@
 /**
- * Service Worker for IBL Mentor App
+ * Recruit's service worker (nat-16, nat-18), registered by the SDK's ServiceWorkerProvider.
  *
- * Strategy:
- * - Always cache responses in the background
- * - Only serve from cache when running in Tauri AND offline
- * - Tauri detection via custom header or message from app
+ * - In a browser it stays out of the way.
+ * - In the shell, a page the network can't answer gets "You’re offline" in recruit's words (posted
+ *   by the app) with Try again, and a request 503. The words, and that this is the shell, are kept,
+ *   so a worker started offline (a cold start) still has them.
+ * - A new version waits: the SDK checks hourly and offers Update, whose SKIP_WAITING takes it.
  */
 
-const CACHE_VERSION = 'v13';
-const CACHE_NAME = `mentor-cache-${CACHE_VERSION}`;
+const CACHE_VERSION = "v1";
+const CACHE_NAME = `recruit-cache-${CACHE_VERSION}`;
+// What the app said that must outlive this worker.
+const COPY_URL = "/__recruit-offline-copy";
+const SHELL_URL = "/__recruit-in-shell";
 
-// Track if we're running in Tauri (set via message from app)
 let isTauri = false;
-let isOffline = false;
+let copy = null;
 
-/**
- * Install event
- */
-self.addEventListener('install', () => {
-  console.log('[SW] Installing v13...');
-  self.skipWaiting();
-});
+const kept = (url) =>
+  caches
+    .open(CACHE_NAME)
+    .then((cache) => cache.match(url))
+    .then((found) => (found ? found.json() : null));
+const keep = (url, value) =>
+  caches.open(CACHE_NAME).then((cache) => cache.put(url, new Response(JSON.stringify(value))));
 
-/**
- * Activate event - clean up old caches
- */
-self.addEventListener('activate', (event) => {
-  console.log('[SW] Activating v13...');
+// Whether this is the shell, as last said; a message since then wins.
+let heard = false;
+let starting = true;
+const started = kept(SHELL_URL)
+  .then((shell) => {
+    if (!heard) isTauri = shell === true;
+  })
+  .catch(() => {})
+  .then(() => {
+    starting = false;
+  });
 
+self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((cacheNames) => {
-        return Promise.all(
-          cacheNames
-            .filter((name) => name.startsWith('mentor-') && name !== CACHE_NAME)
-            .map((name) => {
-              console.log('[SW] Deleting old cache:', name);
-              return caches.delete(name);
-            }),
-        );
-      })
+      .then((names) =>
+        Promise.all(
+          names
+            .filter((name) => name.startsWith("recruit-cache-") && name !== CACHE_NAME)
+            .map((name) => caches.delete(name)),
+        ),
+      )
       .then(() => self.clients.claim()),
   );
 });
 
-/**
- * Fetch event
- * - Always cache in background
- * - Only intercept and serve from cache if in Tauri AND offline
- */
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
-
-  if (request.method !== 'GET') return;
-  if (!request.url.startsWith('http')) return;
-
-  // Only intercept if we're in Tauri AND offline
-  if (isTauri && isOffline) {
-    console.log('[SW] Tauri offline mode - intercepting:', request.url);
-
-    event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
-        // Try cache first when offline in Tauri
-        const cachedResponse = await cache.match(request);
-        if (cachedResponse) {
-          console.log('[SW] Serving from cache:', request.url);
-          return cachedResponse;
-        }
-
-        // Try network as fallback (might work for some requests)
-        try {
-          const response = await fetch(request);
-          if (response.ok) {
-            cache.put(request, response.clone());
-          }
-          return response;
-        } catch (error) {
-          console.log('[SW] Network failed, no cache:', request.url);
-          return getOfflineFallback(request);
-        }
-      }),
-    );
-    return;
-  }
-
-  // Not in Tauri offline mode - don't intercept, let the browser handle normally
-});
-
-/**
- * Get offline fallback response
- */
-function getOfflineFallback(request) {
-  const url = request.url;
-
-  // API request
-  if (
-    url.includes('/api/') ||
-    url.includes('api-ai.') ||
-    url.includes('api-core.')
-  ) {
-    return new Response(
-      JSON.stringify({ error: 'Offline - data not cached', offline: true }),
-      {
-        status: 503,
-        headers: { 'Content-Type': 'application/json' },
-      },
-    );
-  }
-
-  // Image
-  if (/\.(png|jpg|jpeg|gif|svg|webp|ico)$/i.test(url)) {
-    return new Response(
-      Uint8Array.from(
-        atob(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-        ),
-        (c) => c.charCodeAt(0),
-      ),
-      { status: 200, headers: { 'Content-Type': 'image/png' } },
-    );
-  }
-
-  // Page/navigation
-  if (
-    request.mode === 'navigate' ||
-    (request.headers.get('accept') || '').includes('text/html')
-  ) {
-    return new Response(
-      `<!DOCTYPE html>
-      <html>
-        <head>
-          <title>Offline - IBL Agent</title>
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <style>
-            body { font-family: system-ui; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
-            .container { text-align: center; padding: 2rem; }
-            h1 { font-size: 2rem; margin-bottom: 1rem; }
-            p { color: #666; margin-bottom: 1.5rem; }
-            button { background: linear-gradient(to right, #2563EB, #93C5FD); color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 0.5rem; cursor: pointer; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h1>You're Offline</h1>
-            <p>Please check your internet connection.</p>
-            <button onclick="window.location.reload()">Try Again</button>
-          </div>
-        </body>
-      </html>`,
-      { status: 503, headers: { 'Content-Type': 'text/html' } },
-    );
-  }
-
-  return new Response('Offline', { status: 503 });
+/** The offline page's words: posted by the app, else the ones it kept. */
+async function offlineCopy() {
+  copy ??= await kept(COPY_URL);
+  return copy;
 }
 
-/**
- * Message handler - receives Tauri status and online/offline state from app
- */
-self.addEventListener('message', (event) => {
-  const { type, data } = event.data || {};
+const escape = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+async function offlinePage() {
+  const words = await offlineCopy();
+  // Before the app ever posted its words there are none to show but the status.
+  if (!words) return new Response("", { status: 503 });
+  return new Response(
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${escape(words.title)}</title>` +
+      `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+      `<style>body{font-family:system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0;background:#fafbfc;color:#111827}` +
+      `main{text-align:center;padding:2rem}h1{font-size:1.25rem;margin:0 0 .5rem}p{color:#4b5563;margin:0 0 1.5rem}` +
+      `button{background:#fff;color:#111827;border:1px solid #d1d5db;padding:.5rem 1rem;border-radius:.5rem;font:inherit;cursor:pointer}</style>` +
+      `</head><body><main><h1>${escape(words.title)}</h1><p>${escape(words.body)}</p>` +
+      `<button type="button" onclick="location.reload()">${escape(words.retry)}</button></main></body></html>`,
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+}
+
+/** In the shell: the network, else the offline page for a page and 503 for a request. */
+async function inShell(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    const page =
+      request.mode === "navigate" || (request.headers.get("accept") || "").includes("text/html");
+    return page ? offlinePage() : new Response("", { status: 503 });
+  }
+}
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET" || !request.url.startsWith("http")) return;
+  // A browser, once known: the network as usual.
+  if (!starting && !isTauri) return;
+  event.respondWith(started.then(() => (isTauri ? inShell(request) : fetch(request))));
+});
+
+self.addEventListener("message", (event) => {
+  const { type, data, copy: words } = event.data || {};
+  // SET_OFFLINE needs no answer: whether the network answers is what counts.
   switch (type) {
-    case 'SET_TAURI':
+    case "SET_TAURI":
+      heard = true;
       isTauri = !!data;
-      console.log('[SW] Tauri mode:', isTauri);
+      event.waitUntil(keep(SHELL_URL, isTauri));
       break;
-
-    case 'SET_OFFLINE':
-      isOffline = !!data;
-      console.log('[SW] Offline status:', isOffline);
+    case "SET_COPY":
+      if (words && words.title && words.body && words.retry) {
+        copy = words;
+        event.waitUntil(keep(COPY_URL, words));
+      }
       break;
-
-    case 'SKIP_WAITING':
+    case "SKIP_WAITING":
       self.skipWaiting();
       break;
-
-    case 'CLEAR_CACHE':
-      caches.keys().then((names) => {
-        names
-          .filter((n) => n.startsWith('mentor-'))
-          .forEach((n) => caches.delete(n));
-      });
-      break;
-
-    case 'GET_CACHE_STATUS':
-      caches.open(CACHE_NAME).then(async (cache) => {
-        const keys = await cache.keys();
-        event.source.postMessage({
-          type: 'CACHE_STATUS',
-          status: { [CACHE_NAME]: keys.length },
-        });
-      });
+    case "CLEAR_CACHE":
+      event.waitUntil(
+        caches
+          .keys()
+          .then((names) =>
+            Promise.all(
+              names.filter((n) => n.startsWith("recruit-cache-")).map((n) => caches.delete(n)),
+            ),
+          ),
+      );
       break;
   }
 });

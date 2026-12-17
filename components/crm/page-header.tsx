@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { formatNumber } from "@/lib/crm/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,7 +42,7 @@ export function PageHeader({
               <span className="truncate">{title}</span>
               {typeof count === "number" ? (
                 <span className="rounded-full bg-gray-100 px-2 py-px text-xs font-medium text-gray-600">
-                  {count}
+                  {formatNumber(count)}
                 </span>
               ) : null}
             </h1>

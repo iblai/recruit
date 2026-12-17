@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate the native mobile project for this machine's OS and leave it ready
 # to commit: macOS → src-tauri/gen/apple (iOS), Linux → src-tauri/gen/android.
-# Prerequisites and the one build that follows: docs/development.md, "Native shell".
+# Prerequisites: /iblai-vibe-ops-build ("iOS Prerequisites", "Android Prerequisites").
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,11 +25,12 @@ case "$(uname -s)" in
     echo "iOS project generated. Next:"
     echo "  xcrun simctl list devices                # pick a simulator name"
     echo "  pnpm tauri:dev:ios \"iPhone 16 Pro\"     # one run writes CFBundleURLTypes into Info.plist"
+    echo "  git diff src-tauri/gen/apple             # keep CFBundleURLTypes in project.yml too"
     echo "  git add src-tauri/gen/apple"
     ;;
   Linux)
     for v in JAVA_HOME ANDROID_HOME NDK_HOME; do
-      [ -n "${!v:-}" ] || { echo "missing: \$$v (docs/development.md, Native shell)" >&2; exit 1; }
+      [ -n "${!v:-}" ] || { echo "missing: \$$v (/iblai-vibe-ops-build, Android Prerequisites)" >&2; exit 1; }
     done
     rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
     pnpm install --frozen-lockfile

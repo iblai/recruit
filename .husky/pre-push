@@ -1,0 +1,8 @@
+# Constitution VI's gates before anything leaves this machine; never bypassed with --no-verify.
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm copy:check
+pnpm test:coverage
+pnpm e2e:coverage
+pnpm build

@@ -1,44 +1,50 @@
 "use client";
 
 /**
- * The Chief of Staff's own permissions. The SDK composer stays disabled until
- * they are in (web-utils ≥ 2.18), and only the SDK's `MentorProvider` loads
- * them — recruit mounts none, so the chat loads them here.
+ * Whether the signed-in member may chat with an agent, asked before the SDK's chat mounts: the
+ * chat signs a member out when the platform refuses their session (FR-156, home-25), and its
+ * composer waits for these permissions, which only the SDK's `MentorProvider` would load.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import type { Dispatch } from "@reduxjs/toolkit";
 import { useGetRbacPermissionsMutation } from "@iblai/iblai-js/data-layer";
 import {
+  checkRbacPermission,
   markMentorPermissionsLoaded,
   updateRbacPermissions,
   useMentorSettings,
 } from "@iblai/iblai-js/web-utils";
 
-/** Stores the platform's answer, then marks it in — granted, denied or failed alike. */
-export async function loadAgentPermissions(dispatch: Dispatch, request: () => Promise<unknown>) {
-  try {
-    const permissions = await request();
-    dispatch(
-      updateRbacPermissions((permissions ?? {}) as Parameters<typeof updateRbacPermissions>[0]),
-    );
-  } catch (error) {
-    console.error("failed to load the Chief of Staff's permissions", error);
-  }
-  dispatch(markMentorPermissionsLoaded());
-}
+export type AgentAccess = "loading" | "allowed" | "refused" | "failed";
 
-export function useAgentPermissions(agentId: string, tenantKey: string) {
+export function useAgentAccess(agentId: string, tenantKey: string): AgentAccess {
   const dispatch = useDispatch();
-  const { mentorDbId } = useMentorSettings({ mentorId: agentId, tenantKey }).data;
+  const settings = useMentorSettings({ mentorId: agentId, tenantKey });
+  const mentorDbId = settings.data.mentorDbId;
   const [getRbacPermissions] = useGetRbacPermissionsMutation();
+  const [access, setAccess] = useState<AgentAccess>("loading");
 
   useEffect(() => {
     if (!mentorDbId) return;
-    void loadAgentPermissions(dispatch, () =>
-      getRbacPermissions({
-        requestBody: { platform_key: tenantKey, resources: [`/mentors/${mentorDbId}/`] },
-      }).unwrap(),
-    );
+    let live = true;
+    const resource = `/mentors/${mentorDbId}/`;
+    getRbacPermissions({ requestBody: { platform_key: tenantKey, resources: [resource] } })
+      .unwrap()
+      .then((permissions) => {
+        const granted = (permissions ?? {}) as Parameters<typeof updateRbacPermissions>[0];
+        dispatch(updateRbacPermissions(granted));
+        // No answer for the agent: the platform applies no role here, as the SDK reads it.
+        const allowed = !(resource in granted) || checkRbacPermission(granted, `${resource}#chat`);
+        if (live) setAccess(allowed ? "allowed" : "refused");
+      })
+      .catch(() => live && setAccess("failed"))
+      .finally(() => dispatch(markMentorPermissionsLoaded()));
+    return () => {
+      live = false;
+    };
   }, [dispatch, getRbacPermissions, mentorDbId, tenantKey]);
+
+  // The agent's settings answered without it: it can't be found on this platform.
+  if (!mentorDbId) return settings.isLoading ? "loading" : "failed";
+  return access;
 }

@@ -1,66 +1,66 @@
 "use client";
 
-import { useMemo } from "react";
-import { SimpleSelect } from "@/components/crm/simple-select";
-import { memberLabel, useMembers } from "@/hooks/use-members";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { SearchSelect, type SearchOption } from "@/components/crm/search-select";
+import { useMembers, type Me } from "@/hooks/use-members";
 import { useSession } from "@/hooks/use-session";
 
-/**
- * Pick the counselor (the platform user who owns a record). Lists the
- * organization's members when the directory is readable; always offers "me"
- * so a member without directory access can still claim a record.
- */
+/** "<name> (me)" for the signed-in counselor. */
+function useMe(): Me {
+  const t = useTranslations("counselor");
+  const { userId, displayName, username } = useSession();
+  return { id: userId, label: t("me", { name: displayName || username }) };
+}
+
+/** A record's counselor, picked from the platform's members by search, or Unassigned. */
 export function OwnerSelect({
+  id,
   value,
   onChange,
-  size = "default",
-  className,
+  noneLabel,
   disabled,
-  emptyLabel = "Unassigned",
 }: {
-  value: number | null | undefined;
+  id?: string;
+  value: number | null;
   onChange: (owner: number | null) => void;
-  size?: "sm" | "default";
-  className?: string;
+  /** The empty choice: "Unassigned" unless a filter or a picker names it otherwise. */
+  noneLabel?: string;
   disabled?: boolean;
-  /** Label for the empty choice — "Unassigned" on a record, "Any counselor" in a filter. */
-  emptyLabel?: string;
 }) {
-  const { tenantKey, userId, displayName } = useSession();
-  const { members } = useMembers(tenantKey);
-
-  const options = useMemo(() => {
-    const opts = members.map((m) => ({ value: String(m.id), label: memberLabel(m) }));
-    if (userId && !members.some((m) => m.id === userId)) {
-      opts.unshift({ value: String(userId), label: `${displayName || "Me"} (me)` });
-    }
-    if (value && !opts.some((o) => o.value === String(value))) {
-      opts.push({ value: String(value), label: `User #${value}` });
-    }
-    return opts;
-  }, [members, userId, displayName, value]);
-
+  const t = useTranslations("counselor");
+  const me = useMe();
+  const [picked, setPicked] = useState<SearchOption>();
+  const label =
+    value === null
+      ? undefined
+      : value === me.id
+        ? me.label
+        : picked?.value === String(value)
+          ? picked.label
+          : t("user", { id: String(value) });
   return (
-    <SimpleSelect
-      value={value ? String(value) : ""}
-      onChange={(v) => onChange(v ? Number(v) : null)}
-      options={options}
-      allowEmpty
-      emptyLabel={emptyLabel}
-      placeholder={emptyLabel}
-      size={size}
-      className={className}
+    <SearchSelect
+      id={id}
+      value={value === null ? null : String(value)}
+      valueLabel={label}
+      noneLabel={noneLabel ?? t("unassigned")}
+      searchPlaceholder={t("search")}
+      useResults={useMembers}
+      params={me}
+      onChange={(next, option) => {
+        setPicked(option);
+        onChange(next === null ? null : Number(next));
+      }}
       disabled={disabled}
-      aria-label="Counselor"
     />
   );
 }
 
-/** Text label for a counselor (owner id), resolved through the member directory. */
-export function OwnerName({ ownerId }: { ownerId?: number | null }) {
-  const { tenantKey, userId, displayName } = useSession();
-  const { byId } = useMembers(tenantKey);
-  if (!ownerId) return <span className="text-muted-foreground">Unassigned</span>;
-  if (ownerId === userId && !byId.get(ownerId)) return <>{displayName || "Me"}</>;
-  return <>{memberLabel(byId.get(ownerId), ownerId)}</>;
+/** A row's counselor: the platform names none on rows yet, so others read "User #N" (spec, Waiting). */
+export function OwnerName({ owner }: { owner?: number | null }) {
+  const t = useTranslations("counselor");
+  const me = useMe();
+  if (owner == null) return <>{t("unassigned")}</>;
+  return <>{owner === me.id ? me.label : t("user", { id: String(owner) })}</>;
 }

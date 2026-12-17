@@ -3,9 +3,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
+import { PAGES } from "@/components/crm/command-palette";
 import { useSession } from "@/hooks/use-session";
-import { isUnnamedTenant, tenantDisplayName } from "@/lib/iblai/tenant";
+import { platformName } from "@/lib/iblai/platform-name";
+import { tenantDisplayName } from "@/lib/iblai/tenant";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
 
 export interface Crumb {
@@ -13,17 +16,17 @@ export interface Crumb {
   href?: string;
 }
 
-const CrumbContext = createContext<{
-  crumbs: Crumb[];
-  setCrumbs: (c: Crumb[]) => void;
-}>({ crumbs: [], setCrumbs: () => {} });
+const CrumbContext = createContext<{ crumbs: Crumb[]; setCrumbs: (c: Crumb[]) => void }>({
+  crumbs: [],
+  setCrumbs: () => {},
+});
 
 export function BreadcrumbProvider({ children }: { children: ReactNode }) {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   return <CrumbContext.Provider value={{ crumbs, setCrumbs }}>{children}</CrumbContext.Provider>;
 }
 
-/** Pages call this to name themselves in the top bar (detail pages add the record). */
+/** A page names itself past the platform, e.g. a record after its list; else the address does. */
 export function useBreadcrumbs(crumbs: Crumb[]) {
   const { setCrumbs } = useContext(CrumbContext);
   const key = JSON.stringify(
@@ -36,55 +39,43 @@ export function useBreadcrumbs(crumbs: Crumb[]) {
   }, [key]);
 }
 
-const SECTION_LABELS: Record<string, string> = {
-  dashboard: "Funnel",
-  prospects: "Prospects",
-  schools: "Schools",
-  applications: "Applications",
-  "landing-pages": "Pages",
-  activities: "Activities",
-  tags: "Tags",
-  settings: "Settings",
-  notifications: "Notifications",
-  admin: "Admin",
-  users: "Users & roles",
-};
+// The sections outside the sidebar's rows; `/admin` itself is no page, so it has no crumb.
+const OTHER_SECTIONS = [
+  { key: "notifications", path: "/notifications" },
+  { key: "usersAndRoles", path: "/admin/users" },
+  { key: "onboarding", path: "/onboarding" },
+] as const;
 
+/** The platform's name, then the page the address names (nav-13). */
 export function Breadcrumbs() {
+  const t = useTranslations("shell");
+  const tn = useTranslations("nav");
   const { crumbs } = useContext(CrumbContext);
   const pathname = usePathname() ?? "/";
-  const { currentTenant, href } = useSession();
-  const { branding } = useRecruitSettings();
-  // Unnamed (hash-keyed) organizations show the institution name from
-  // Settings → Branding instead of an identifier.
-  const orgLabel =
-    isUnnamedTenant(currentTenant) || !currentTenant
-      ? branding.name
-      : tenantDisplayName(currentTenant);
+  const { tenantKey, currentTenant, href } = useSession();
+  // The sample's on the community platform, never main's real settings (smp-15).
+  const institution = useRecruitSettings().settings.institutionName;
+  const root =
+    tenantDisplayName(currentTenant) ||
+    (typeof institution === "string" && institution.trim()) ||
+    platformName(tenantKey, currentTenant);
 
-  // Fallback: derive from the URL when a page has not set crumbs.
-  const derived: Crumb[] =
-    crumbs.length > 0
-      ? crumbs
-      : pathname
-          .replace(href(), "")
-          .split("/")
-          .filter(Boolean)
-          .filter((seg) => SECTION_LABELS[seg])
-          .map((seg, i, arr) => ({
-            label: SECTION_LABELS[seg],
-            href: href(`/${arr.slice(0, i + 1).join("/")}`),
-          }));
-
-  const items: Crumb[] = [{ label: orgLabel, href: href() }, ...derived];
+  const rest = pathname.slice(href().length);
+  const section = [...PAGES.filter((p) => p.path), ...OTHER_SECTIONS].find(
+    (s) => rest === s.path || rest.startsWith(`${s.path}/`),
+  );
+  const derived: Crumb[] = section ? [{ label: tn(section.key), href: href(section.path) }] : [];
+  const items: Crumb[] = [{ label: root, href: href() }, ...(crumbs.length ? crumbs : derived)];
 
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center text-sm">
+    <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center text-sm">
       {items.map((item, i) => {
         const last = i === items.length - 1;
         return (
           <span key={i} className="flex min-w-0 items-center">
-            {i > 0 ? <ChevronRight className="mx-1 size-3.5 shrink-0 text-gray-300" /> : null}
+            {i > 0 ? (
+              <ChevronRight className="mx-1 size-3.5 shrink-0 text-gray-300" aria-hidden />
+            ) : null}
             {item.href && !last ? (
               <Link
                 href={item.href}

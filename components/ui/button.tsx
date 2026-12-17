@@ -1,3 +1,4 @@
+import { isValidElement } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
@@ -52,9 +53,16 @@ function Button({
       // Rendered as a link (`render={<Link/>}` / `<a/>`) the element is not a
       // native <button>; tell Base UI so it neither warns nor forces `type`.
       nativeButton={props.render ? false : undefined}
+      // A link stays a link: Base UI would name it `role="button"`.
+      role={isLink(props.render) ? undefined : props.role}
       {...props}
     />
   );
+}
+
+/** A `render` element carrying an `href`. */
+function isLink(render: unknown) {
+  return isValidElement<{ href?: unknown }>(render) && render.props.href !== undefined;
 }
 
 export { Button, buttonVariants };

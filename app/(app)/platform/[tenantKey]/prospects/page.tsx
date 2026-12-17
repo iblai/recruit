@@ -1,209 +1,253 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus, Search, Users } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { PageHeader } from "@/components/crm/page-header";
-import { InfoTip } from "@/components/crm/info-tip";
 import { EmptyState } from "@/components/crm/empty-state";
-import { PaginationBar } from "@/components/crm/pagination-bar";
-import { SimpleSelect } from "@/components/crm/simple-select";
+import { InfoTip } from "@/components/crm/info-tip";
+import { LoadError } from "@/components/crm/load-error";
 import { OwnerSelect } from "@/components/crm/owner-select";
+import { PageHeader } from "@/components/crm/page-header";
+import { PaginationBar } from "@/components/crm/pagination-bar";
+import { SearchSelect, type SearchResults } from "@/components/crm/search-select";
+import { SimpleSelect } from "@/components/crm/simple-select";
 import { PeopleTable } from "@/components/crm/people/people-table";
 import { PersonDialog } from "@/components/crm/people/person-dialog";
+import { LoadingScreen } from "@/components/loading-screen";
+import { useDebounced } from "@/hooks/use-debounced";
+import { useSession } from "@/hooks/use-session";
 import { useListPersonsQuery, useListTagsQuery } from "@/lib/crm/api";
-import { LIFECYCLE_STAGES, type LifecycleStage } from "@/lib/crm/types";
-import { LIFECYCLE_LABELS, VOCAB } from "@/lib/recruit/vocabulary";
+import type { LifecycleStage } from "@/lib/crm/types";
+import { LIFECYCLE_OPTIONS } from "@/lib/recruit/vocabulary";
 
 const PAGE_SIZE = 50;
 
-/**
- * Prospects — every student, applicant and school contact in the
- * organization (CRM persons). The toolbar filters on the server (stage,
- * counselor, tag), and the search box searches every prospect's name, email
- * and program there too (debounced).
- */
-export default function PeoplePage() {
+interface Filters {
+  stage: string;
+  owner: number | null;
+  tag: { id: string; name: string } | null;
+  origin: string;
+}
+
+const NO_FILTERS: Filters = { stage: "", owner: null, tag: null, origin: "" };
+
+/** One page of the platform's tags whose name holds the text: the filter is never cut at a first page. */
+function useTags(query: string, open: boolean): SearchResults {
+  const { currentData, isFetching, error } = useListTagsQuery(
+    { name: query || undefined, page_size: 20 },
+    { skip: !open },
+  );
+  const options = (currentData?.results ?? []).map((tag) => ({
+    value: String(tag.id),
+    label: tag.name,
+  }));
+  return { options, isFetching, error };
+}
+
+export default function ProspectsPage() {
+  return (
+    <Suspense fallback={<LoadingScreen className="min-h-0 flex-1" />}>
+      <Prospects />
+    </Suspense>
+  );
+}
+
+/** Prospects (US3): the platform's active prospects, searched, filtered and paged by it (FR-030). */
+function Prospects() {
+  const t = useTranslations("prospects");
+  const tn = useTranslations("nav");
   const router = useRouter();
-
-  const [page, setPage] = useState(1);
+  const searchParams = useSearchParams();
+  const { href } = useSession();
   const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [lifecycle, setLifecycle] = useState("");
-  const [owner, setOwner] = useState<number | null>(null);
-  const [tag, setTag] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const q = useDebounced(search.trim());
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [creating, setCreating] = useState(false);
 
-  // `?new=1` (sidebar / command palette / deep link) opens the create dialog.
+  // `?new=1` (⌘K, a link) opens New prospect once.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") !== "1") return;
-    setCreateOpen(true);
-    params.delete("new");
-    const qs = params.toString();
-    router.replace(`${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [router]);
+    if (searchParams.get("new") !== "1") return;
+    setCreating(true);
+    router.replace(href("/prospects"));
+  }, [searchParams, router, href]);
 
-  // 300ms debounce so typing doesn't fire a request per keystroke.
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
+  // A new search or filter starts on its first page.
+  const key = JSON.stringify([q, filters.stage, filters.owner, filters.tag?.id, filters.origin]);
+  const [paging, setPaging] = useState({ key, page: 1 });
+  const page = paging.key === key ? paging.page : 1;
 
-  const hasServerFilter = Boolean(debounced || lifecycle || owner || tag);
-
-  useEffect(() => {
-    setPage(1);
-  }, [debounced, lifecycle, owner, tag]);
-
-  const { data, isLoading, isFetching } = useListPersonsQuery({
+  const { data, isLoading, isFetching, error, refetch } = useListPersonsQuery({
     page,
     page_size: PAGE_SIZE,
-    search: debounced || undefined,
-    lifecycle_stage: (lifecycle || undefined) as LifecycleStage | undefined,
-    owner: owner ?? undefined,
-    tags: tag || undefined,
+    active: true,
+    search: q || undefined,
+    lifecycle_stage: (filters.stage || undefined) as LifecycleStage | undefined,
+    owner: filters.owner ?? undefined,
+    tags: filters.tag?.id,
+    metadata__has_key: filters.origin || undefined,
   });
 
-  const { data: tags } = useListTagsQuery();
-
-  const rows = useMemo(() => data?.results ?? [], [data]);
-
-  const clearFilters = () => {
+  const filtered = !!(
+    search.trim() ||
+    filters.stage ||
+    filters.owner !== null ||
+    filters.tag ||
+    filters.origin
+  );
+  const set = (next: Partial<Filters>) => setFilters((f) => ({ ...f, ...next }));
+  const clear = () => {
     setSearch("");
-    setLifecycle("");
-    setOwner(null);
-    setTag("");
+    setFilters(NO_FILTERS);
   };
-
-  const showEmptyState = !isLoading && rows.length === 0;
+  const newProspect = () => setCreating(true);
 
   return (
     <>
       <PageHeader
         icon={<Users />}
-        title={VOCAB.prospect.many}
+        title={tn("prospects")}
         count={data?.count ?? null}
-        description="The students and families you are recruiting, plus your contacts at partner schools"
+        description={t("description")}
         actions={
           <Tooltip>
             <TooltipTrigger
-              render={<Button className="ibl-button-primary" onClick={() => setCreateOpen(true)} />}
+              render={<Button size="sm" className="ibl-button-primary" onClick={newProspect} />}
             >
-              <Plus data-icon="inline-start" /> New {VOCAB.prospect.lower}
+              <Plus data-icon="inline-start" aria-hidden /> {t("new")}
             </TooltipTrigger>
-            <TooltipContent side="bottom">
-              Add a {VOCAB.prospect.lower} — {VOCAB.application.lowerMany} and activities hang off
-              them
-            </TooltipContent>
+            <TooltipContent side="bottom">{t("newHint")}</TooltipContent>
           </Tooltip>
         }
         toolbar={
           <>
-            <div className="relative min-w-52 flex-1 sm:max-w-xs">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-gray-400" />
+            <div className="relative w-full max-w-xs">
+              <Search
+                className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+                aria-hidden
+              />
               <Input
+                type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, email, program…"
+                placeholder={t("search")}
+                aria-label={t("searchLabel")}
                 className="h-8 pl-8 text-sm"
-                aria-label={`Search ${VOCAB.prospect.lowerMany}`}
               />
             </div>
-            <span className="flex items-center gap-1">
+            <div className="flex items-center gap-1">
               <SimpleSelect
-                value={lifecycle}
-                onChange={setLifecycle}
-                options={LIFECYCLE_STAGES}
-                allowEmpty
-                emptyLabel="All stages"
-                placeholder="All stages"
+                value={filters.stage}
+                onChange={(stage) => set({ stage })}
+                options={LIFECYCLE_OPTIONS}
+                emptyLabel={t("allStages")}
                 size="sm"
-                className="w-40"
-                aria-label="Filter by stage"
+                className="w-36"
+                aria-label={t("stage")}
               />
-              <InfoTip label="About stages">
-                How far along a {VOCAB.prospect.lower} is: {LIFECYCLE_LABELS.lead} →{" "}
-                {LIFECYCLE_LABELS.qualified} → {LIFECYCLE_LABELS.opportunity} →{" "}
-                {LIFECYCLE_LABELS.customer} · {LIFECYCLE_LABELS.churned}
-              </InfoTip>
-            </span>
+              <InfoTip label={t("stagesAbout")}>{t("stageTip")}</InfoTip>
+            </div>
             <div className="w-44">
+              <label htmlFor="prospects-counselor" className="sr-only">
+                {t("counselor")}
+              </label>
               <OwnerSelect
-                value={owner}
-                onChange={setOwner}
-                size="sm"
-                emptyLabel={`Any ${VOCAB.counselor.lower}`}
+                id="prospects-counselor"
+                value={filters.owner}
+                noneLabel={t("anyCounselor")}
+                onChange={(owner) => set({ owner })}
+              />
+            </div>
+            <div className="w-40">
+              <label htmlFor="prospects-tag" className="sr-only">
+                {t("tag")}
+              </label>
+              <SearchSelect
+                id="prospects-tag"
+                value={filters.tag?.id ?? null}
+                valueLabel={filters.tag?.name}
+                noneLabel={t("allTags")}
+                searchPlaceholder={t("searchTags")}
+                useResults={useTags}
+                params={undefined}
+                onChange={(id, option) =>
+                  set({ tag: id ? { id, name: option?.label ?? "" } : null })
+                }
               />
             </div>
             <SimpleSelect
-              value={tag}
-              onChange={setTag}
-              options={(tags?.results ?? []).map((t) => ({ value: String(t.id), label: t.name }))}
-              allowEmpty
-              emptyLabel="All tags"
-              placeholder="All tags"
+              value={filters.origin}
+              onChange={(origin) => set({ origin })}
+              options={[{ value: "found", label: t("foundByAgent") }]}
+              emptyLabel={t("anyOrigin")}
               size="sm"
-              className="w-40"
-              aria-label="Filter by tag"
+              className="w-44"
+              aria-label={t("origin")}
             />
-            {search || hasServerFilter ? (
-              <Button variant="ghost" size="sm" onClick={clearFilters}>
-                Clear
+            {filtered ? (
+              <Button variant="ghost" size="sm" onClick={clear}>
+                {t("clear")}
               </Button>
             ) : null}
           </>
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col p-4 md:p-6">
-        {showEmptyState ? (
-          hasServerFilter ? (
-            <EmptyState
-              icon={<Users />}
-              title={`No ${VOCAB.prospect.lowerMany} match these filters`}
-              description={`Try a different search, stage, ${VOCAB.counselor.lower} or tag.`}
-              action={
-                <Button variant="outline" onClick={clearFilters}>
-                  Clear filters
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState
-              icon={<Users />}
-              title={`No ${VOCAB.prospect.lowerMany} yet`}
-              description={`${VOCAB.prospect.many} are the students and families you are recruiting — ${VOCAB.application.lowerMany} and activities hang off them. Start with the one you are talking to today.`}
-              action={
-                <Button className="ibl-button-primary" onClick={() => setCreateOpen(true)}>
-                  <Plus data-icon="inline-start" /> Add your first {VOCAB.prospect.lower}
-                </Button>
-              }
-            />
-          )
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {isLoading ? (
+          <LoadingScreen label={t("loading")} className="min-h-0 flex-1" />
+        ) : error ? (
+          <div className="flex flex-1 flex-col overflow-auto p-4 md:p-6">
+            <LoadError error={error} onRetry={() => void refetch()} />
+          </div>
+        ) : !data?.results.length ? (
+          <div className="flex flex-1 flex-col overflow-auto p-4 md:p-6">
+            {filtered ? (
+              <EmptyState
+                icon={<Users aria-hidden />}
+                title={t("noMatchTitle")}
+                description={t("noMatchDescription")}
+                action={
+                  <Button variant="outline" onClick={clear}>
+                    {t("clearFilters")}
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<Users aria-hidden />}
+                title={t("emptyTitle")}
+                description={t("emptyDescription")}
+                action={
+                  <Button className="ibl-button-primary" onClick={newProspect}>
+                    <Plus data-icon="inline-start" aria-hidden /> {t("addFirst")}
+                  </Button>
+                }
+              />
+            )}
+          </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <div className="min-h-0 flex-1 overflow-auto">
-              <PeopleTable persons={rows} isLoading={isLoading} skeletonRows={10} />
+          <>
+            <div className="min-h-0 flex-1 overflow-auto bg-white">
+              <PeopleTable persons={data.results} />
             </div>
             <PaginationBar
               data={data}
               page={page}
               pageSize={PAGE_SIZE}
-              onPageChange={setPage}
-              label={VOCAB.prospect.lowerMany}
+              onPageChange={(next) => setPaging({ key, page: next })}
+              range={(from, to, count) => t("pageRange", { from, to, count })}
+              className="border-t border-gray-100 bg-white px-4 py-2 md:px-6"
             />
-            {isFetching && !isLoading ? (
-              <output className="sr-only">Loading {VOCAB.prospect.lowerMany}</output>
-            ) : null}
-          </div>
+          </>
         )}
+        {isFetching && !isLoading ? <output className="sr-only">{t("loading")}</output> : null}
       </div>
 
-      <PersonDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <PersonDialog open={creating} onOpenChange={setCreating} />
     </>
   );
 }

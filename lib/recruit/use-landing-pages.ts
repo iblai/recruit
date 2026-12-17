@@ -1,68 +1,50 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import {
-  useCreateWebFormMutation,
-  useDeleteWebFormMutation,
-  useGetWebFormQuery,
-  useListWebFormsQuery,
-  useUpdateWebFormMutation,
-} from "@/lib/crm/api";
-import { fromWebForm, toWebForm, type LandingPage } from "./landing-pages";
-
 /**
- * The organization's landing pages — its CRM web forms, as the editor shows
- * them, newest change first. A save is one PATCH of the whole document.
+ * Every landing page of the platform, walked page by page to the end: the platform has no
+ * published filter (spec Waiting), and FR-002 lets the browser count or filter only a whole list.
+ * Admins only; the platform refuses anyone else.
  */
-export function useLandingPages() {
-  const { data, isLoading, error } = useListWebFormsQuery();
-  const [createForm, created] = useCreateWebFormMutation();
-  const [updateForm, updated] = useUpdateWebFormMutation();
-  const [deleteForm, deleted] = useDeleteWebFormMutation();
+import { useEffect, useState } from "react";
+import { useDispatch } from "react-redux";
+import type { ThunkDispatch, UnknownAction } from "@reduxjs/toolkit";
+import { crmApi } from "@/lib/crm/api";
+import type { WebForm } from "@/lib/crm/types";
 
-  const pages = useMemo(
-    () =>
-      (data?.results ?? []).map(fromWebForm).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [data],
-  );
+const EVERY_MINUTE = 60_000;
 
-  const create = useCallback(
-    (page: LandingPage) => createForm(toWebForm(page)).unwrap().then(fromWebForm),
-    [createForm],
-  );
-  const save = useCallback(
-    (slug: string, page: LandingPage) =>
-      updateForm({ slug, body: toWebForm(page) })
-        .unwrap()
-        .then(fromWebForm),
-    [updateForm],
-  );
-  const setPublished = useCallback(
-    (slug: string, on: boolean) =>
-      updateForm({ slug, body: { is_published: on } })
-        .unwrap()
-        .then(fromWebForm),
-    [updateForm],
-  );
-  const remove = useCallback((slug: string) => deleteForm(slug).unwrap(), [deleteForm]);
+export function useEveryLandingPage({ skip = false, poll = false } = {}) {
+  const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>();
+  const [state, setState] = useState<{ pages?: WebForm[]; error?: unknown }>({});
+  const [tick, setTick] = useState(0);
 
-  return {
-    pages,
-    /** The list arrived — slug checks are meaningful only after this. */
-    loaded: !!data,
-    isLoading,
-    error,
-    create,
-    save,
-    setPublished,
-    remove,
-    isSaving: created.isLoading || updated.isLoading || deleted.isLoading,
-  };
-}
+  useEffect(() => {
+    if (!poll) return;
+    const timer = setInterval(() => setTick((n) => n + 1), EVERY_MINUTE);
+    return () => clearInterval(timer);
+  }, [poll]);
 
-/** One landing page by slug, for the editor. */
-export function useLandingPage(slug: string) {
-  const { data, isLoading, error } = useGetWebFormQuery(slug, { skip: !slug });
-  const page = useMemo(() => (data ? fromWebForm(data) : null), [data]);
-  return { page, isLoading, error };
+  useEffect(() => {
+    if (skip) return;
+    let live = true;
+    void (async () => {
+      const pages: WebForm[] = [];
+      for (let page = 1; ; page++) {
+        const request = dispatch(
+          crmApi.endpoints.listWebForms.initiate({ page, page_size: 100 }, { forceRefetch: true }),
+        );
+        const { data, error } = await request;
+        request.unsubscribe();
+        if (!data) return live && setState((s) => ({ ...s, error }));
+        pages.push(...data.results);
+        if (!data.next_page) break;
+      }
+      if (live) setState({ pages });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [skip, dispatch, tick]);
+
+  return { ...state, isLoading: !skip && !state.pages && !state.error };
 }

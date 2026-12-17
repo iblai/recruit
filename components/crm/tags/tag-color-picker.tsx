@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { cn } from "@/lib/utils";
 
-/** The brand-adjacent palette new tags cycle through. */
+/** The twelve colors a tag can take beside a hex of its own. */
 export const TAG_PALETTE = [
   "#0058cc",
   "#00b0ef",
@@ -24,109 +26,107 @@ export const TAG_PALETTE = [
   "#64748b",
 ];
 
-export const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+/** A six-digit hex, as the platform stores a tag's color. */
+export const isValidHex = (value?: string | null): value is string =>
+  /^#[0-9a-f]{6}$/i.test(value ?? "");
 
-export function isValidHex(value: string): boolean {
-  return HEX_RE.test(value);
-}
+/** The palette color the `index`-th tag gets. */
+export const nextTagColor = (index: number) => TAG_PALETTE[index % TAG_PALETTE.length];
 
-/** The palette colour a newly created tag gets, cycling by position. */
-export function nextTagColor(index: number): string {
-  return TAG_PALETTE[index % TAG_PALETTE.length];
-}
-
-/** A grid of palette swatches plus a free-form hex field. */
+/** The palette's swatches and a field for any six-digit hex. */
 export function TagColorSwatches({
   color,
   onChange,
-  className,
 }: {
   color: string;
   onChange: (color: string) => void;
-  className?: string;
 }) {
+  const t = useTranslations("tags.colors");
+  const id = useId();
   const [hex, setHex] = useState(color);
-
   useEffect(() => setHex(color), [color]);
-
-  const hexValid = isValidHex(hex);
+  const valid = isValidHex(hex);
+  // A valid hex goes to onChange as it is typed: only a partial one is a draft here.
+  useHoldsEdits(!valid);
 
   return (
-    <div className={cn("flex flex-col gap-2.5", className)}>
+    <div className="flex flex-col gap-2.5">
       <div className="grid grid-cols-6 gap-1.5">
-        {TAG_PALETTE.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => onChange(c)}
-            aria-label={`Use color ${c}`}
-            className={cn(
-              "flex size-7 items-center justify-center rounded-lg ring-1 ring-black/10 transition-transform hover:scale-105",
-              c.toLowerCase() === color.toLowerCase() && "ring-2 ring-gray-900 ring-offset-1",
-            )}
-            style={{ backgroundColor: c }}
-          >
-            {c.toLowerCase() === color.toLowerCase() ? (
-              <Check className="size-3.5 text-white" strokeWidth={2.5} />
-            ) : null}
-          </button>
-        ))}
+        {TAG_PALETTE.map((c) => {
+          const picked = c.toLowerCase() === color.toLowerCase();
+          return (
+            <button
+              key={c}
+              type="button"
+              onClick={() => {
+                // The field follows a swatch even when the color doesn't change.
+                setHex(c);
+                onChange(c);
+              }}
+              aria-label={t("use", { color: c })}
+              aria-pressed={picked}
+              className={cn(
+                "flex size-7 items-center justify-center rounded-lg ring-1 ring-black/10",
+                picked && "ring-2 ring-gray-900 ring-offset-1",
+              )}
+              style={{ backgroundColor: c }}
+            >
+              {picked ? <Check className="size-3.5 text-white" strokeWidth={2.5} /> : null}
+            </button>
+          );
+        })}
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="tag-hex">Custom hex</Label>
+        <Label htmlFor={`${id}-hex`}>{t("customHex")}</Label>
         <Input
-          id="tag-hex"
+          id={`${id}-hex`}
           value={hex}
           onChange={(e) => {
-            const v = e.target.value;
-            setHex(v);
-            if (isValidHex(v)) onChange(v);
+            setHex(e.target.value);
+            if (isValidHex(e.target.value)) onChange(e.target.value);
           }}
-          placeholder="#0058cc"
+          placeholder={TAG_PALETTE[0]}
           spellCheck={false}
-          aria-invalid={!hexValid}
+          maxLength={7}
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : `${id}-hint`}
           className="h-8 font-mono text-sm"
         />
-        {!hexValid ? (
-          <p className="text-[11px] text-rose-600">Use a 6-digit hex like #0058cc.</p>
-        ) : null}
+        {valid ? null : (
+          <p id={`${id}-hint`} className="text-destructive text-xs">
+            {t("invalidHex")}
+          </p>
+        )}
       </div>
     </div>
   );
 }
 
-/** Swatch button that opens the palette in a popover. */
+/** A tag's color: its swatch opens the palette. */
 export function TagColorPicker({
   color,
   onChange,
-  disabled,
-  size = "md",
-  label = "Change color",
+  label,
 }: {
   color: string;
   onChange: (color: string) => void;
-  disabled?: boolean;
-  size?: "sm" | "md";
-  label?: string;
+  /** The swatch's accessible name. */
+  label: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const t = useTranslations("tags.colors");
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover>
       <Tooltip>
         <TooltipTrigger
           render={
             <PopoverTrigger
-              disabled={disabled}
               aria-label={label}
-              className={cn(
-                "shrink-0 rounded-lg ring-1 ring-black/10 transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#0058cc] disabled:cursor-not-allowed disabled:opacity-60",
-                size === "sm" ? "size-5" : "size-7",
-              )}
+              className="size-7 shrink-0 rounded-lg ring-1 ring-black/10 focus-visible:ring-2 focus-visible:ring-gray-900"
               style={{ backgroundColor: isValidHex(color) ? color : "#888888" }}
             />
           }
         />
-        <TooltipContent>Change color</TooltipContent>
+        <TooltipContent>{t("change")}</TooltipContent>
       </Tooltip>
       <PopoverContent className="w-60" align="start">
         <TagColorSwatches color={color} onChange={onChange} />

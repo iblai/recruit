@@ -2,20 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Radio, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -25,193 +15,228 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { EmptyState } from "@/components/crm/empty-state";
 import { InfoTip } from "@/components/crm/info-tip";
-import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { InlineText } from "@/components/crm/inline-field";
-import { slugify, toastSettingsError } from "@/components/crm/settings/utils";
+import { LoadError } from "@/components/crm/load-error";
+import { PaginationBar } from "@/components/crm/pagination-bar";
+import { NO_NAME, NameCodeFields, type NameCode } from "@/components/crm/settings/name-code-fields";
+import { slugify } from "@/components/crm/settings/utils";
+import { LoadingScreen } from "@/components/loading-screen";
 import {
   useCreateLeadSourceMutation,
   useDeleteLeadSourceMutation,
   useListLeadSourcesQuery,
   useUpdateLeadSourceMutation,
 } from "@/lib/crm/api";
+import { isTaken, toastApiError } from "@/lib/crm/errors";
 import { formatDate } from "@/lib/crm/format";
 import type { LeadSource } from "@/lib/crm/types";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 
+// The page size `listLeadSources` asks for.
+const PAGE_SIZE = 100;
+const th =
+  "text-muted-foreground h-9 border-b border-gray-100 px-4 text-left text-xs font-medium whitespace-nowrap";
+const td = "border-b border-gray-100 px-4 py-1.5 align-middle";
+
+/** Sources (FR-057): the platform's sources, paged by it; each renamed in place or deleted. */
 export function LeadSourcesTab() {
-  const { data, isLoading } = useListLeadSourcesQuery({ page_size: 100 });
+  const t = useTranslations("settings.sources");
+  const tc = useTranslations("common");
+  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
-  const sources = data?.results ?? [];
+  const { data, isLoading, error, refetch } = useListLeadSourcesQuery({ page });
+
+  const newButton = (
+    <Button size="sm" className="ibl-button-primary" onClick={() => setCreating(true)}>
+      <Plus data-icon="inline-start" aria-hidden /> {t("new")}
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground flex items-center gap-1 text-sm">
-          How prospects find you — college fairs, school visits, landing pages, referrals.
-          <InfoTip label="About sources">
-            Set on each application, then filtered on the board and the table
-          </InfoTip>
+          {t("description")}
+          <InfoTip label={t("tipLabel")}>{t("tip")}</InfoTip>
         </p>
         <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button size="sm" className="ibl-button-primary" onClick={() => setCreating(true)} />
-            }
-          >
-            <Plus data-icon="inline-start" /> New source
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            Add a channel you can then pick on any application
-          </TooltipContent>
+          <TooltipTrigger render={newButton} />
+          <TooltipContent side="bottom">{t("newHint")}</TooltipContent>
         </Tooltip>
       </div>
 
       {isLoading ? (
-        <div className="space-y-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-11 w-full rounded-lg" />
-          ))}
-        </div>
-      ) : sources.length === 0 ? (
+        <LoadingScreen className="h-64 min-h-0 bg-transparent" />
+      ) : error ? (
+        <LoadError error={error} onRetry={() => void refetch()} />
+      ) : !data?.count ? (
         <EmptyState
-          icon={<Radio />}
-          title="No sources yet"
-          description="Add the channels your inquiries arrive through — fairs, visits, landing pages, referrals — so you can see which ones turn into enrollments."
-          action={
-            <Button className="ibl-button-primary" onClick={() => setCreating(true)}>
-              <Plus data-icon="inline-start" /> New source
-            </Button>
-          }
+          icon={<Radio aria-hidden />}
+          title={t("emptyTitle")}
+          description={t("emptyDescription")}
+          action={newButton}
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-[#fafbfc]">
-                <TableHead>Name</TableHead>
-                <TableHead>Code</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sources.map((source) => (
-                <LeadSourceRow key={source.id} source={source} />
-              ))}
-            </TableBody>
-          </Table>
+        <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-sm">
+              <thead>
+                <tr>
+                  <th scope="col" className={th}>
+                    {t("columns.name")}
+                  </th>
+                  <th scope="col" className={th}>
+                    {t("columns.code")}
+                  </th>
+                  <th scope="col" className={th}>
+                    {t("columns.created")}
+                  </th>
+                  <th scope="col" className={`${th} w-12`}>
+                    <span className="sr-only">{tc("delete")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.results.map((source) => (
+                  <SourceRow key={source.id} source={source} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data.count > PAGE_SIZE ? (
+            <PaginationBar
+              data={data}
+              page={page}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              range={(from, to, count) => t("range", { from, to, count })}
+              className="border-t border-gray-100 px-4 py-2"
+            />
+          ) : null}
         </div>
       )}
 
-      <LeadSourceDialog open={creating} onOpenChange={setCreating} />
+      <SourceDialog open={creating} onOpenChange={setCreating} />
     </div>
   );
 }
 
-function LeadSourceRow({ source }: { source: LeadSource }) {
+function SourceRow({ source }: { source: LeadSource }) {
+  const t = useTranslations("settings.sources");
+  const tc = useTranslations("common");
   const [update] = useUpdateLeadSourceMutation();
   const [remove, { isLoading: removing }] = useDeleteLeadSourceMutation();
-  const [confirm, setConfirm] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const rename = async (value: string) => {
+    // An empty name is not saved.
+    if (!value.trim()) return;
+    try {
+      await update({ id: source.id, body: { name: value.trim() } }).unwrap();
+    } catch (err) {
+      toastApiError(err);
+      throw err;
+    }
+  };
 
   return (
-    <TableRow>
-      <TableCell className="min-w-48 py-1.5 text-sm font-medium text-gray-900">
+    <tr>
+      <td className={`${td} min-w-48`}>
         <InlineText
           value={source.name}
-          placeholder="Source"
-          onSave={async (v) => {
-            if (!v.trim()) return;
-            try {
-              await update({ id: source.id, body: { name: v.trim() } }).unwrap();
-            } catch (err) {
-              toastSettingsError(err);
-            }
-          }}
+          label={t("nameLabel")}
+          placeholder={t("nameLabel")}
+          maxLength={128}
+          onSave={rename}
+          className="text-sm font-medium text-gray-900"
         />
-      </TableCell>
-      <TableCell className="py-1.5">
-        <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-600">
+      </td>
+      <td className={td}>
+        <code className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-600">
           {source.code}
-        </span>
-      </TableCell>
-      <TableCell className="text-muted-foreground py-1.5 text-xs">
+        </code>
+      </td>
+      <td className={`${td} text-muted-foreground text-xs whitespace-nowrap`}>
         {formatDate(source.created_at)}
-      </TableCell>
-      <TableCell className="py-1.5 text-right">
+      </td>
+      <td className={`${td} text-right`}>
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-gray-400 hover:text-rose-600"
-                onClick={() => setConfirm(true)}
-                aria-label={`Delete source ${source.name}`}
+                className="text-gray-600 hover:text-gray-900"
+                onClick={() => setConfirming(true)}
+                aria-label={t("deleteLabel", { name: source.name })}
               />
             }
           >
-            <Trash2 />
+            <Trash2 aria-hidden />
           </TooltipTrigger>
-          <TooltipContent side="left">
-            Applications keep their data but lose this source
-          </TooltipContent>
+          <TooltipContent side="left">{t("deleteHint")}</TooltipContent>
         </Tooltip>
         <ConfirmDialog
-          open={confirm}
-          onOpenChange={setConfirm}
-          title={`Delete “${source.name}”?`}
-          description="Applications that point at this source lose it. The applications themselves are kept."
-          confirmLabel="Delete"
+          open={confirming}
+          onOpenChange={setConfirming}
+          title={t("deleteTitle", { name: source.name })}
+          description={t("deleteDescription")}
+          confirmLabel={tc("delete")}
           destructive
           loading={removing}
           onConfirm={async () => {
             try {
               await remove(source.id).unwrap();
-              setConfirm(false);
-              toast.success("Source deleted");
+              setConfirming(false);
+              toast.success(t("deleted"));
             } catch (err) {
-              toastSettingsError(err);
+              toastApiError(err);
             }
           }}
         />
-      </TableCell>
-    </TableRow>
+      </td>
+    </tr>
   );
 }
 
-function LeadSourceDialog({
+/** New source (set-20): a name and its code, written from the name until typed. */
+function SourceDialog({
   open,
   onOpenChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useTranslations("settings.sources");
+  const tc = useTranslations("common");
   const [create, { isLoading }] = useCreateLeadSourceMutation();
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [codeTouched, setCodeTouched] = useState(false);
+  const [fields, setFields] = useState<NameCode>(NO_NAME);
   const [touched, setTouched] = useState(false);
+  const [taken, setTaken] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    setName("");
-    setCode("");
-    setCodeTouched(false);
+    setFields(NO_NAME);
     setTouched(false);
+    setTaken(false);
   }, [open]);
-
-  const invalid = !name.trim() || !code.trim();
+  useHoldsEdits(open && changedFrom(NO_NAME, fields));
 
   const submit = async () => {
     setTouched(true);
-    if (invalid) return;
+    const name = fields.name.trim();
+    const code = slugify(fields.code);
+    if (!name || !code || isLoading) return;
     try {
-      const created = await create({ name: name.trim(), code: code.trim() }).unwrap();
-      toast.success(`Source “${created.name}” created`);
+      const source = await create({ name, code }).unwrap();
+      toast.success(t("created", { name: source.name }));
       onOpenChange(false);
     } catch (err) {
-      toastSettingsError(err);
+      if (isTaken(err, "code")) setTaken(true);
+      else toastApiError(err);
     }
   };
 
@@ -219,56 +244,31 @@ function LeadSourceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 p-0 sm:max-w-md">
         <DialogHeader className="p-4 pb-3">
-          <DialogTitle>New source</DialogTitle>
-          <DialogDescription>
-            A channel prospects and applications come in through.
-          </DialogDescription>
+          <DialogTitle>{t("new")}</DialogTitle>
+          <DialogDescription>{t("dialogDescription")}</DialogDescription>
         </DialogHeader>
-
         <div className="grid gap-3.5 px-4 pb-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="source-name">Name</Label>
-            <Input
-              id="source-name"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (!codeTouched) setCode(slugify(e.target.value));
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void submit();
-                }
-              }}
-              placeholder="College fair"
-              className="h-8 text-sm"
-              aria-invalid={touched && !name.trim()}
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="source-code">Code</Label>
-            <Input
-              id="source-code"
-              value={code}
-              onChange={(e) => {
-                setCodeTouched(true);
-                setCode(slugify(e.target.value));
-              }}
-              placeholder="college-fair"
-              className="h-8 font-mono text-sm"
-              aria-invalid={touched && !code.trim()}
-            />
-          </div>
+          <NameCodeFields
+            id="source"
+            value={fields}
+            onChange={(next) => {
+              setFields(next);
+              setTaken(false);
+            }}
+            touched={touched}
+            taken={taken}
+            nameMax={128}
+            placeholders={{ name: t("namePlaceholder"), code: t("codePlaceholder") }}
+            onSubmit={() => void submit()}
+          />
         </div>
-
         <DialogFooter className="mx-0 mb-0 rounded-b-xl">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
-            Cancel
+            {tc("cancel")}
           </Button>
           <Button className="ibl-button-primary" onClick={() => void submit()} disabled={isLoading}>
-            {isLoading ? <Spinner data-icon="inline-start" /> : null}
-            Create
+            {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+            {t("create")}
           </Button>
         </DialogFooter>
       </DialogContent>

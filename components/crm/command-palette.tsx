@@ -1,18 +1,33 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  Bot,
   CalendarCheck2,
   ChartColumn,
   ClipboardList,
-  Home,
-  LayoutTemplate,
+  Gauge,
+  Globe,
+  Inbox,
+  MessagesSquare,
   Plus,
   School,
   Settings,
+  Sparkles,
   Tag,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Command,
@@ -24,33 +39,78 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { EntityAvatar } from "@/components/crm/entity-avatar";
+import { useAdminMode } from "@/components/crm/admin-mode";
 import { useSession } from "@/hooks/use-session";
 import { useSearchQuery } from "@/lib/crm/api";
+import { apiErrorMessage } from "@/lib/crm/errors";
 import { dealValue, formatCurrency } from "@/lib/crm/format";
 
-const PaletteContext = createContext<{ open: () => void; close: () => void }>({
-  open: () => {},
-  close: () => {},
-});
+export type PageKey =
+  | "home"
+  | "funnel"
+  | "prospects"
+  | "schools"
+  | "applications"
+  | "activities"
+  | "pages"
+  | "tags"
+  | "needsYou"
+  | "conversations"
+  | "scoreboard"
+  | "recruit"
+  | "settings";
 
-export function useCommandPalette() {
-  return useContext(PaletteContext);
+/** Recruit's pages as the sidebar, the palette and the breadcrumbs name them (FR-014). */
+export const PAGES: { key: PageKey; path: string; icon: LucideIcon; adminOnly?: boolean }[] = [
+  { key: "home", path: "", icon: Sparkles },
+  { key: "funnel", path: "/dashboard", icon: ChartColumn },
+  { key: "prospects", path: "/prospects", icon: Users },
+  { key: "schools", path: "/schools", icon: School },
+  { key: "applications", path: "/applications", icon: ClipboardList },
+  { key: "activities", path: "/activities", icon: CalendarCheck2 },
+  { key: "pages", path: "/landing-pages", icon: Globe },
+  { key: "tags", path: "/tags", icon: Tag },
+  { key: "needsYou", path: "/needs-you", icon: Inbox },
+  { key: "conversations", path: "/conversations", icon: MessagesSquare, adminOnly: true },
+  { key: "scoreboard", path: "/scoreboard", icon: Gauge, adminOnly: true },
+  { key: "recruit", path: "/recruit", icon: Bot, adminOnly: true },
+  { key: "settings", path: "/settings", icon: Settings, adminOnly: true },
+];
+
+const CREATE = [
+  { key: "newProspect", path: "/prospects?new=1" },
+  { key: "newSchool", path: "/schools?new=1" },
+  { key: "newApplication", path: "/applications?new=1" },
+  { key: "newActivity", path: "/activities?new=1" },
+  { key: "newLandingPage", path: "/landing-pages?new=1", adminOnly: true },
+] as const;
+
+const PaletteContext = createContext<{ open: () => void }>({ open: () => {} });
+
+export const useCommandPalette = () => useContext(PaletteContext);
+
+/** Keeps what has the focus, so closing hands it back; never the page or a dialog. */
+function rememberFocus(ref: { current: HTMLElement | null }) {
+  const el = document.activeElement;
+  if (el instanceof HTMLElement && el !== document.body && !el.closest('[role="dialog"]'))
+    ref.current = el;
 }
 
-/**
- * ⌘K search across prospects, schools and applications (the CRM's `/search/`)
- * plus quick navigation and "New …" actions.
- */
+/** ⌘K / Ctrl+K anywhere on a platform page opens the palette, and closes it again (pal-01). */
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
-  const close = useCallback(() => setIsOpen(false), []);
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback(() => {
+    rememberFocus(opener);
+    setIsOpen(true);
+  }, []);
+  const value = useMemo(() => ({ open }), [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        rememberFocus(opener);
         setIsOpen((v) => !v);
       }
     };
@@ -59,9 +119,13 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <PaletteContext.Provider value={{ open, close }}>
+    <PaletteContext.Provider value={value}>
       {children}
-      <CommandPalette open={isOpen} onOpenChange={setIsOpen} />
+      <CommandPalette
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        finalFocus={() => (opener.current?.isConnected ? opener.current : null)}
+      />
     </PaletteContext.Provider>
   );
 }
@@ -69,28 +133,30 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
 function CommandPalette({
   open,
   onOpenChange,
+  finalFocus,
 }: {
   open: boolean;
-  onOpenChange: (o: boolean) => void;
+  onOpenChange: (open: boolean) => void;
+  finalFocus: () => HTMLElement | null;
 }) {
+  const t = useTranslations("palette");
+  const tn = useTranslations("nav");
   const router = useRouter();
   const { href } = useSession();
+  const { adminMode } = useAdminMode();
   const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const [q, setQ] = useState("");
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setQ(query.trim()), 200);
+    return () => clearTimeout(timer);
   }, [query]);
 
-  // `currentData`: never the previous query's matches while this one loads.
-  const { currentData: found } = useSearchQuery(
-    { q: debounced, limit: 6 },
-    { skip: !open || !debounced },
-  );
-  const matchedPeople = found?.persons ?? [];
-  const matchedOrgs = found?.organizations ?? [];
-  const matchedDeals = found?.deals ?? [];
+  // `currentData`, and nothing until the pause is over: never another query's matches (pal-08).
+  const typed = query.trim();
+  const settled = typed === q;
+  const { currentData, error, isFetching } = useSearchQuery({ q, limit: 6 }, { skip: !open || !q });
+  const found = settled && q ? currentData : undefined;
 
   const go = (path: string) => {
     onOpenChange(false);
@@ -98,32 +164,47 @@ function CommandPalette({
     router.push(href(path));
   };
 
+  // The commands narrow to what is typed, so ↵ opens the page named.
+  const shows = (label: string) => label.toLowerCase().includes(typed.toLowerCase());
+  const pageLabel = (key: PageKey) => (key === "pages" ? t("landingPages") : tn(key));
+  const creates = CREATE.filter((c) => (!("adminOnly" in c) || adminMode) && shows(t(c.key)));
+  const pages = PAGES.filter((p) => (!p.adminOnly || adminMode) && shows(pageLabel(p.key)));
+
   return (
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Search"
-      description="Search prospects, schools and applications, or jump to a page."
-      className="max-w-xl"
+      title={t("title")}
+      description={t("description")}
+      finalFocus={finalFocus}
+      className="max-w-xl sm:max-w-xl"
     >
-      <Command shouldFilter={false} className="rounded-xl">
+      <Command shouldFilter={false} label={t("title")} className="rounded-xl">
         <CommandInput
           autoFocus
-          placeholder="Search prospects, schools, applications…"
+          placeholder={t("placeholder")}
           value={query}
           onValueChange={setQuery}
         />
-        <CommandList className="max-h-[60vh]">
-          <CommandEmpty>No results.</CommandEmpty>
-          {matchedPeople.length ? (
-            <CommandGroup heading="Prospects">
-              {matchedPeople.map((p) => (
+        {/* Outside the list: a listbox holds options only. */}
+        {settled && q && error ? (
+          <p role="alert" className="text-destructive px-3 py-2 text-xs">
+            {apiErrorMessage(error)}
+          </p>
+        ) : null}
+        <CommandList label={t("suggestions")} className="max-h-[60vh]">
+          {settled && !isFetching && !(q && error) ? (
+            <CommandEmpty>{t("noResults")}</CommandEmpty>
+          ) : null}
+          {found?.persons?.length ? (
+            <CommandGroup heading={tn("prospects")}>
+              {found.persons.map((p) => (
                 <CommandItem
                   key={p.id}
-                  value={`person-${p.id}-${p.name}`}
+                  value={`person-${p.id}`}
                   onSelect={() => go(`/prospects/${p.id}`)}
                 >
-                  <EntityAvatar name={p.name} seed={p.id} size="sm" />
+                  <Users aria-hidden />
                   <span className="truncate">{p.name}</span>
                   {p.primary_email ? (
                     <span className="text-muted-foreground ml-auto truncate text-xs">
@@ -134,29 +215,29 @@ function CommandPalette({
               ))}
             </CommandGroup>
           ) : null}
-          {matchedOrgs.length ? (
-            <CommandGroup heading="Schools">
-              {matchedOrgs.map((o) => (
+          {found?.organizations?.length ? (
+            <CommandGroup heading={tn("schools")}>
+              {found.organizations.map((o) => (
                 <CommandItem
                   key={o.id}
-                  value={`org-${o.id}-${o.name}`}
+                  value={`school-${o.id}`}
                   onSelect={() => go(`/schools/${o.id}`)}
                 >
-                  <EntityAvatar name={o.name} seed={o.id} kind="organization" size="sm" />
+                  <School aria-hidden />
                   <span className="truncate">{o.name}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
           ) : null}
-          {matchedDeals.length ? (
-            <CommandGroup heading="Applications">
-              {matchedDeals.map((d) => (
+          {found?.deals?.length ? (
+            <CommandGroup heading={tn("applications")}>
+              {found.deals.map((d) => (
                 <CommandItem
                   key={d.id}
-                  value={`deal-${d.id}-${d.title}`}
+                  value={`application-${d.id}`}
                   onSelect={() => go(`/applications/${d.id}`)}
                 >
-                  <ClipboardList className="size-4 text-[#0058cc]" />
+                  <ClipboardList aria-hidden />
                   <span className="truncate">{d.title}</span>
                   {dealValue(d) > 0 ? (
                     <span className="text-muted-foreground ml-auto text-xs">
@@ -167,68 +248,46 @@ function CommandPalette({
               ))}
             </CommandGroup>
           ) : null}
-          <CommandSeparator />
-          <CommandGroup heading="Create">
-            <CommandItem value="new prospect" onSelect={() => go("/prospects?new=1")}>
-              <Plus className="size-4" /> New prospect
-            </CommandItem>
-            <CommandItem value="new school" onSelect={() => go("/schools?new=1")}>
-              <Plus className="size-4" /> New school
-            </CommandItem>
-            <CommandItem value="new application" onSelect={() => go("/applications?new=1")}>
-              <Plus className="size-4" /> New application
-            </CommandItem>
-            <CommandItem value="new activity" onSelect={() => go("/activities?new=1")}>
-              <Plus className="size-4" /> New activity
-            </CommandItem>
-            <CommandItem value="new landing page" onSelect={() => go("/landing-pages?new=1")}>
-              <Plus className="size-4" /> New landing page
-            </CommandItem>
-          </CommandGroup>
-          <CommandGroup heading="Go to">
-            <CommandItem value="go home" onSelect={() => go("")}>
-              <Home className="size-4" /> Home
-            </CommandItem>
-            <CommandItem value="go funnel dashboard" onSelect={() => go("/dashboard")}>
-              <ChartColumn className="size-4" /> Funnel
-            </CommandItem>
-            <CommandItem value="go prospects" onSelect={() => go("/prospects")}>
-              <Users className="size-4" /> Prospects
-            </CommandItem>
-            <CommandItem value="go schools" onSelect={() => go("/schools")}>
-              <School className="size-4" /> Schools
-            </CommandItem>
-            <CommandItem value="go applications" onSelect={() => go("/applications")}>
-              <ClipboardList className="size-4" /> Applications
-            </CommandItem>
-            <CommandItem value="go activities" onSelect={() => go("/activities")}>
-              <CalendarCheck2 className="size-4" /> Activities
-            </CommandItem>
-            <CommandItem value="go landing pages" onSelect={() => go("/landing-pages")}>
-              <LayoutTemplate className="size-4" /> Landing pages
-            </CommandItem>
-            <CommandItem value="go tags" onSelect={() => go("/tags")}>
-              <Tag className="size-4" /> Tags
-            </CommandItem>
-            <CommandItem value="go settings" onSelect={() => go("/settings")}>
-              <Settings className="size-4" /> Settings
-            </CommandItem>
-          </CommandGroup>
+          {found ? <CommandSeparator /> : null}
+          {creates.length ? (
+            <CommandGroup heading={t("create")}>
+              {creates.map((c) => (
+                <CommandItem key={c.key} value={c.key} onSelect={() => go(c.path)}>
+                  <Plus aria-hidden /> {t(c.key)}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
+          {pages.length ? (
+            <CommandGroup heading={t("goTo")}>
+              {pages.map((p) => (
+                <CommandItem key={p.key} value={`go-${p.key}`} onSelect={() => go(p.path)}>
+                  <p.icon aria-hidden /> {pageLabel(p.key)}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
         </CommandList>
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 px-3 py-2 text-[11px]">
+        <div
+          aria-hidden
+          className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-gray-100 px-3 py-2 text-[11px]"
+        >
           <span>
             <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">↑</kbd>
             <kbd className="ml-0.5 rounded border border-gray-200 bg-white px-1 font-sans">
               ↓
             </kbd>{" "}
-            to navigate
+            {t("toMove")}
           </span>
           <span>
-            <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">↵</kbd> to open
+            <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">↵</kbd>{" "}
+            {t("toOpen")}
           </span>
           <span>
-            <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">esc</kbd> to
-            close
+            <kbd className="rounded border border-gray-200 bg-white px-1 font-sans">
+              {t("escKey")}
+            </kbd>{" "}
+            {t("toClose")}
           </span>
         </div>
       </Command>

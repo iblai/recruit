@@ -8,14 +8,18 @@ export function EmptyState({
   title,
   description,
   action,
+  level = 2,
   className,
 }: {
   icon?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  /** 1 when the state stands in for the whole page, so its title is the page's. */
+  level?: 1 | 2;
   className?: string;
 }) {
+  const Heading = level === 1 ? "h1" : "h2";
   return (
     <div
       className={cn(
@@ -28,7 +32,7 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+      <Heading className="text-base font-semibold text-gray-900">{title}</Heading>
       {description ? (
         <p className="text-muted-foreground mt-1 max-w-sm text-sm">{description}</p>
       ) : null}

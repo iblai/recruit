@@ -59,6 +59,10 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.1.0
         CFBundleVersion: "0.1.0"
+        # The sign-in return's scheme; kept here so xcodegen does not drop it from Info.plist.
+        CFBundleURLTypes:
+          - CFBundleURLName: iblai-recruit
+            CFBundleURLSchemes: [iblai-recruit]
     entitlements:
       path: ibl-recruit_iOS/ibl-recruit_iOS.entitlements
     scheme:

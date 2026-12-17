@@ -20,9 +20,9 @@ console.log(`DEV_URL=${c.build.devUrl} SCHEME=${c.plugins["deep-link"].mobile[0]
 ')"
 PLIST=$(ls src-tauri/gen/apple/*_iOS/Info.plist 2>/dev/null | head -1 || true)
 [[ -n $PLIST ]] || { echo "missing: src-tauri/gen/apple (scripts/mobile-init.sh on a Mac generates it)" >&2; exit 1; }
-grep -q "<string>$SCHEME</string>" "$PLIST" || echo "note: $PLIST has no $SCHEME URL type yet — the first tauri ios dev|build writes it; commit that change"
+grep -q "<string>$SCHEME</string>" "$PLIST" || { echo "missing: the $SCHEME URL type in $PLIST (src-tauri/gen/apple/project.yml carries it; nat-20)" >&2; exit 1; }
 HOST=$DEV_URL
-echo "scheme=$SCHEME id=$IDENT plist=$PLIST loads=$HOST"
+echo "scheme=$SCHEME id=$IDENT plist=$PLIST (has $SCHEME: nat-20) loads=$HOST"
 
 DEVICE=
 case "${1:-}" in
@@ -67,11 +67,12 @@ cat <<EOF
 
 Phone checklist — $OUT/launch.png and deep-link.png should show the app. Console: Safari → Develop → Simulator → the page.
   1. password sign-in → signed in
-  2. Log Out → Google sign-in in the ASWebAuthenticationSession sheet → back in the app, signed in (the $SCHEME:// return)
-  3. safe areas: nothing under the notch or the home indicator; no overscroll bounce
+  2. Log Out → Google sign-in in the ASWebAuthenticationSession sheet → back in the app, signed in through $SCHEME:// (nat-06, nat-12)
+  3. safe areas: the page fills the screen, nothing under the notch or the home indicator; no overscroll bounce (nat-12)
   4. the keyboard does not cover the focused input
   5. links that open a new tab (help, the learning platform, downloads): note where they open
-  6. on a device: start a Google sign-in, swipe the app away, finish in Safari → the app opens signed in
+  6. on a device: start a Google sign-in, swipe the app away, finish in Safari → the app opens signed in (nat-08)
+  7. profile menu → Organizations: the chooser opens in the app, not Safari; pick your platform → back in Recruit on its home (sw-08)
 EOF
 read -rp "Enter when done… "
 chk "no panic or failed auth session" "! grep -Eq 'panicked at|Failed to open auth session|ASWebAuthenticationSession error' '$LOG'"

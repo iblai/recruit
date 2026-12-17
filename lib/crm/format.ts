@@ -1,11 +1,28 @@
-import { format, formatDistanceToNowStrict, isPast, isToday, isTomorrow, parseISO } from "date-fns";
-import type { Deal, PipelineStage, TagChip } from "./types";
+/**
+ * Dates, numbers and amounts in English whatever the browser's language (FR-242): `Intl` is
+ * always told `"en"`, and date-fns formats with its own English.
+ */
+import {
+  format,
+  formatDistanceToNowStrict,
+  isPast,
+  isToday,
+  isTomorrow,
+  parseISO,
+  startOfDay,
+} from "date-fns";
+import type { Deal, PipelineStage, TagChip } from "@/lib/crm/types";
+
+/** A count the English way: 1,234. */
+export function formatNumber(value: number) {
+  return new Intl.NumberFormat("en").format(value);
+}
 
 export function formatCurrency(value: string | number | null | undefined, currency = "USD") {
   const n = typeof value === "string" ? parseFloat(value) : (value ?? 0);
   if (!Number.isFinite(n)) return "—";
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en", {
       style: "currency",
       currency: currency || "USD",
       maximumFractionDigits: n % 1 === 0 ? 0 : 2,
@@ -17,10 +34,11 @@ export function formatCurrency(value: string | number | null | undefined, curren
 
 export function formatCompactCurrency(value: number, currency = "USD") {
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat("en", {
       style: "currency",
       currency: currency || "USD",
       notation: "compact",
+      minimumFractionDigits: 0,
       maximumFractionDigits: 1,
     }).format(value);
   } catch {
@@ -29,13 +47,8 @@ export function formatCompactCurrency(value: number, currency = "USD") {
 }
 
 export function toDate(value?: string | null): Date | null {
-  if (!value) return null;
-  try {
-    const d = parseISO(value);
-    return Number.isNaN(d.getTime()) ? null : d;
-  } catch {
-    return null;
-  }
+  const d = value ? parseISO(value) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
 }
 
 export function formatDate(value?: string | null, pattern = "MMM d, yyyy") {
@@ -44,26 +57,23 @@ export function formatDate(value?: string | null, pattern = "MMM d, yyyy") {
 }
 
 export function formatDateTime(value?: string | null) {
-  const d = toDate(value);
-  return d ? format(d, "MMM d, yyyy · h:mm a") : "—";
+  return formatDate(value, "MMM d, yyyy · h:mm a");
 }
 
 export function formatRelative(value?: string | null) {
   const d = toDate(value);
-  if (!d) return "—";
-  const rel = formatDistanceToNowStrict(d, { addSuffix: true });
-  return rel;
+  return d ? formatDistanceToNowStrict(d, { addSuffix: true }) : "—";
 }
 
-/** "Today", "Tomorrow", "Overdue · Sep 3" style label for scheduled work. */
-export function scheduleLabel(value?: string | null, done = false) {
+export type ScheduleState = "unscheduled" | "today" | "tomorrow" | "overdue" | "date";
+
+/** Where scheduled work stands; the caller words it from the catalog. */
+export function scheduleState(value?: string | null, done = false): ScheduleState {
   const d = toDate(value);
-  if (!d) return { label: "Unscheduled", tone: "muted" as const };
-  if (isToday(d)) return { label: `Today · ${format(d, "h:mm a")}`, tone: "today" as const };
-  if (isTomorrow(d)) return { label: `Tomorrow · ${format(d, "h:mm a")}`, tone: "soon" as const };
-  if (!done && isPast(d))
-    return { label: `Overdue · ${format(d, "MMM d")}`, tone: "overdue" as const };
-  return { label: format(d, "MMM d, yyyy"), tone: "muted" as const };
+  if (!d) return "unscheduled";
+  if (isToday(d)) return "today";
+  if (isTomorrow(d)) return "tomorrow";
+  return !done && isPast(d) ? "overdue" : "date";
 }
 
 export function initials(name?: string | null) {
@@ -93,16 +103,6 @@ export function avatarColor(seed?: string | number | null) {
   return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
 }
 
-/** Readable text color (black/white) for a hex background. */
-export function contrastText(hex?: string) {
-  if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return "#111827";
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.6 ? "#111827" : "#ffffff";
-}
-
 /** Soft chip styling for a tag: tinted background + strong text. */
 export function tagStyle(tag: Pick<TagChip, "color">) {
   const color = tag.color && /^#[0-9a-f]{6}$/i.test(tag.color) ? tag.color : "#888888";
@@ -114,20 +114,15 @@ export function dealValue(deal: Pick<Deal, "lead_value">) {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function weightedValue(
-  deal: Pick<Deal, "lead_value">,
-  stage?: Pick<PipelineStage, "probability">,
-) {
-  const p = (stage?.probability ?? 0) / 100;
-  return dealValue(deal) * p;
-}
-
 export function sortStages<T extends Pick<PipelineStage, "sort_order" | "id">>(stages: T[]) {
   return [...stages].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
 }
 
-export function pluralize(n: number, one: string, many = `${one}s`) {
-  return `${n} ${n === 1 ? one : many}`;
+/** A record's tags by name: the platform returns them in no set order. */
+export function sortTags<T extends Pick<TagChip, "id" | "name">>(tags: T[]) {
+  return [...tags].sort(
+    (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id - b.id,
+  );
 }
 
 export function truncate(s: string | undefined | null, max = 60) {
@@ -135,7 +130,7 @@ export function truncate(s: string | undefined | null, max = 60) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
-/** An open deal whose expected close date has passed. */
+/** An open deal whose decision date is a day before today: the deadline day itself isn't overdue. */
 export function isOverdue(
   expectedCloseDate?: string | null,
   status?: string,
@@ -143,5 +138,5 @@ export function isOverdue(
 ) {
   if (status && status !== "open") return false;
   const d = toDate(expectedCloseDate);
-  return !!d && d.getTime() < now.getTime();
+  return !!d && d.getTime() < startOfDay(now).getTime();
 }

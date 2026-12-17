@@ -1,12 +1,12 @@
 /**
- * The demo recruitment workspace: the inputs `pnpm seed:demo` writes into an
- * organization, and the sample recruit shows on the community organization
- * (`lib/recruit/sample/`). Relative imports only (CLI scripts use it).
+ * The demo recruitment workspace: what `pnpm seed:demo` writes into a platform, and the sample
+ * recruit shows on the community platform (`lib/recruit/sample/`), so the two change together.
+ * Its funnel and sources are the admissions template (`lib/recruit/admissions.ts`).
  */
-import type { LifecycleStage } from "../crm/types";
+import type { LifecycleStage } from "@/lib/crm/types";
+import { ADMISSIONS_FUNNEL, applicationTitle } from "@/lib/recruit/admissions";
 
 export const DEMO_TERM = "Fall 2027";
-export const DEMO_INSTITUTION = "Northfield University";
 
 export interface DemoProspect {
   name: string;
@@ -170,6 +170,13 @@ export function lifecycleFor(stage: string): LifecycleStage {
   return stage === "engaged" ? "qualified" : "lead";
 }
 
+/** A demo application's title, the default one: "<Name> — <Program> · <Term>". */
+export const demoApplicationTitle = (p: DemoProspect, term: string) =>
+  applicationTitle(p.name, p.program, term);
+
+/** The institution the demo workspace belongs to. */
+export const DEMO_INSTITUTION = "Northfield University";
+
 /** The published "Request information" landing page, for `newLandingPage`. */
 export function demoLandingPage(term: string) {
   return {
@@ -177,10 +184,9 @@ export function demoLandingPage(term: string) {
     slug: "request-information",
     headline: "Find your place here.",
     subheadline: `Tell us a little about yourself and an admissions counselor will reach out about ${term}.`,
-    pipelineCode: "admissions",
+    pipelineCode: ADMISSIONS_FUNNEL.code,
     stageCode: "inquiry",
     term,
-    tags: ["Web inquiry"],
     published: true,
   };
 }

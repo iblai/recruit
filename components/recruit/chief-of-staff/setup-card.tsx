@@ -1,165 +1,121 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useDispatch } from "react-redux";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, CheckCircle2, Sparkles, Wand2 } from "lucide-react";
+import { CircleAlert, CircleCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
+import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { useAdminMode } from "@/components/crm/admin-mode";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
-import { adminFetch } from "@/lib/recruit/admin-client";
+import { apiErrorMessage } from "@/lib/crm/errors";
+import { useAgentSetup, useToolEndpointCheck } from "@/lib/recruit/use-agent-setup";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
-import { VOCAB } from "@/lib/recruit/vocabulary";
-
-type Status = {
-  agentId: string;
-  pinnedByEnv: boolean;
-  mcpServerId: number | null;
-  setupCompletedAt: string | null;
-  appUrl: string;
-  username: string;
-};
+import { cn } from "@/lib/utils";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 /**
- * Shown where the Chief of Staff would be when the organization has no agent
- * yet. Admins run the one-click setup from here (the server creates the
- * agent, registers this app's tool server and saves the id); members are
- * told to ask an admin; on the sample it offers a platform of one's own.
+ * Where the Chief of Staff would be on a platform without one (home-12 to home-18, home-23): an
+ * admin in Admin mode sets it up here, a member is told who can, the community platform offers a
+ * platform of one's own.
  */
 export function ChiefOfStaffSetupCard({ compact = false }: { compact?: boolean }) {
-  const { isAdmin, tenantKey, href } = useSession();
+  const t = useTranslations("chiefOfStaff.setup");
+  const { tenantKey, href } = useSession();
+  const { isAdmin, adminMode } = useAdminMode();
   const sample = useSampleMode();
-  const t = useTranslations("houseJourneys.sample");
   const dispatch = useDispatch();
-  const { branding, refetch } = useRecruitSettings();
-  const [status, setStatus] = useState<Status | null>(null);
-  const [statusError, setStatusError] = useState("");
-  const [institution, setInstitution] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
+  const { settings, branding, isLoading, error, refetch } = useRecruitSettings();
+  const check = useToolEndpointCheck(tenantKey);
+  const { run, busy, lines, failure } = useAgentSetup();
+  const [institution, setInstitution] = useState<string | null>(null);
+  const named = settings.institutionName ?? (branding.name !== tenantKey ? branding.name : "");
+  const name = institution ?? named;
+  useHoldsEdits(institution !== null && institution.trim() !== named);
 
-  useEffect(() => {
-    if (!isAdmin || !tenantKey || sample) return;
-    adminFetch<Status>(`/api/admin/agent?org=${encodeURIComponent(tenantKey)}`)
-      .then((s) => {
-        setStatus(s);
-        setInstitution((v) => v || (branding.name !== tenantKey ? branding.name : ""));
-      })
-      .catch((e: Error) => setStatusError(e.message));
-  }, [isAdmin, tenantKey, sample, branding.name]);
-
-  const run = async () => {
-    setBusy(true);
-    setLog([]);
-    try {
-      const result = await adminFetch<{ agentId: string; log: string[] }>("/api/admin/agent", {
-        method: "POST",
-        json: { org: tenantKey, institutionName: institution.trim() || undefined },
-      });
-      setLog(result.log ?? []);
-      toast.success(`${VOCAB.chiefOfStaff} is ready`);
+  const setUp = async () => {
+    if (await run("chief", { institutionName: name })) {
+      toast.success(t("ready"));
       await refetch();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Setup failed");
-    } finally {
-      setBusy(false);
     }
   };
 
-  // Setup runs as the signed-in admin; the platform refuses anyone else.
-  const ready = !!status;
-
   return (
     <div className={compact ? "p-4" : "mx-auto w-full max-w-2xl p-4 md:p-8"}>
-      <section className="overflow-hidden rounded-2xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="bg-gradient-to-br from-[#eef6fc] to-white px-6 py-7">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-[#0058cc] shadow-sm">
-            <Sparkles className="size-5" />
+      <section
+        aria-labelledby="cos-setup-title"
+        className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white"
+      >
+        <div className="px-5 pt-5">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-[#eef6fc] text-[#0058cc]">
+            <Sparkles className="size-4" aria-hidden />
           </span>
-          <h2 className="mt-4 text-xl font-semibold tracking-tight text-gray-900">
-            Meet your {VOCAB.chiefOfStaff}
+          <h2 id="cos-setup-title" className="mt-3 text-base font-semibold text-gray-900">
+            {t("title")}
           </h2>
-          <p className="text-muted-foreground mt-1.5 max-w-lg text-sm">
-            One agent the whole recruitment team talks to. It reads and updates prospects, schools,
-            applications and activities through this app, briefs you every morning, and drafts
-            outreach in your institution&apos;s voice.
-          </p>
+          <p className="text-muted-foreground mt-1 text-sm">{t("body")}</p>
         </div>
 
         {sample ? (
-          <div className="px-6 py-5">
-            <Button
-              className="ibl-button-primary"
-              onClick={() => dispatch(setOpenPricingModal(true))}
-            >
-              {t("create")}
+          <div className="px-5 py-4">
+            <Button className="ibl-button-primary" onClick={() => openHouseUpgrade(dispatch)}>
+              {t("createPlatform")}
             </Button>
           </div>
-        ) : !isAdmin ? (
-          <p className="text-muted-foreground px-6 py-5 text-sm">
-            An organization admin has not set up the {VOCAB.chiefOfStaff} yet. Ask them to open{" "}
-            <span className="font-medium text-gray-900">Settings → {VOCAB.chiefOfStaff}</span>.
-          </p>
+        ) : !(isAdmin && adminMode) ? (
+          <p className="text-muted-foreground px-5 py-4 text-sm">{t("askAdmin")}</p>
         ) : (
-          <div className="grid gap-4 px-6 py-5">
-            {statusError ? (
-              <p className="flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {statusError}
+          <div className="grid gap-3 px-5 py-4">
+            {error ? (
+              <p role="alert" className="text-destructive flex items-start gap-2 text-sm">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {apiErrorMessage(error)}
               </p>
-            ) : null}
-            {status ? (
-              <ul className="grid gap-1.5 text-sm">
-                <Check
-                  ok={status.appUrl.startsWith("https://") || status.appUrl.includes("localhost")}
-                >
-                  Public URL the platform will call back on:{" "}
-                  <code className="font-mono text-xs">{status.appUrl}/api/mcp/…</code>
-                  {status.appUrl.includes("localhost") ? (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      — set NEXT_PUBLIC_APP_URL to a public https origin so the agent can reach the
-                      tools.
-                    </span>
-                  ) : null}
-                </Check>
-              </ul>
-            ) : null}
+            ) : isLoading || check === "checking" ? (
+              <p className="text-muted-foreground text-sm">{t("checking")}</p>
+            ) : (
+              <p className="flex items-start gap-2 text-sm text-gray-700">
+                {check === "reachable" ? (
+                  <CircleCheck className="mt-0.5 size-4 shrink-0 text-gray-500" aria-hidden />
+                ) : (
+                  <CircleAlert className="mt-0.5 size-4 shrink-0 text-gray-500" aria-hidden />
+                )}
+                {check === "reachable" ? t("reachable") : t("unreachable")}
+              </p>
+            )}
             <div className="grid gap-1.5">
-              <Label htmlFor="institution">Institution name (how the agent refers to you)</Label>
+              <Label htmlFor="cos-institution">{t("institution")}</Label>
               <Input
-                id="institution"
-                value={institution}
+                id="cos-institution"
+                value={name}
                 onChange={(e) => setInstitution(e.target.value)}
-                placeholder="Northfield University"
                 className="h-9"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 className="ibl-button-primary"
-                disabled={busy || !ready}
-                onClick={() => void run()}
+                disabled={busy || isLoading || !!error}
+                onClick={() => void setUp()}
               >
-                {busy ? <Spinner data-icon="inline-start" /> : <Wand2 data-icon="inline-start" />}
-                Set up the {VOCAB.chiefOfStaff}
+                {busy ? (
+                  <Spinner size="sm" className="size-4 text-current" />
+                ) : (
+                  <Wand2 aria-hidden />
+                )}
+                {t("setUp")}
               </Button>
               <Button variant="outline" render={<Link href={href("/settings?tab=agent")} />}>
-                Settings
+                {t("settings")}
               </Button>
             </div>
-            {log.length ? (
-              <ol className="text-muted-foreground rounded-lg bg-gray-50 px-3 py-2 text-xs leading-5">
-                {log.map((l, i) => (
-                  <li key={i}>{l}</li>
-                ))}
-              </ol>
-            ) : null}
+            <SetupLog lines={lines} failure={failure} />
           </div>
         )}
       </section>
@@ -167,15 +123,22 @@ export function ChiefOfStaffSetupCard({ compact = false }: { compact?: boolean }
   );
 }
 
-function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+/** Each step as it finishes, and the step that failed with the platform's words (home-14, home-15). */
+export function SetupLog({ lines, failure }: { lines: string[]; failure: string }) {
+  const t = useTranslations("agentSetup");
+  if (!lines.length && !failure) return null;
   return (
-    <li className="flex items-start gap-2">
-      {ok ? (
-        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-      ) : (
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-      )}
-      <span className={ok ? "text-gray-700" : "text-gray-900"}>{children}</span>
-    </li>
+    <div className="rounded-lg bg-gray-50 px-3 py-2 text-xs leading-5">
+      <ol aria-label={t("logLabel")} className={cn("text-muted-foreground", failure && "mb-1")}>
+        {lines.map((line, i) => (
+          <li key={i}>{line}</li>
+        ))}
+      </ol>
+      {failure ? (
+        <p role="alert" className="text-destructive">
+          {failure}
+        </p>
+      ) : null}
+    </div>
   );
 }

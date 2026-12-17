@@ -14,34 +14,32 @@ export interface SelectOption {
   label: string;
 }
 
-/**
- * A small wrapper over the shadcn (Base UI) Select for the common
- * "pick one of these strings" case. Use `""` as the value for "none".
- */
+/** One of a few fixed choices; `""` is the empty one, offered as `emptyLabel`. */
 export function SimpleSelect({
   value,
   onChange,
   options,
-  placeholder = "Select…",
+  placeholder,
   className,
   size = "default",
   disabled,
-  allowEmpty,
-  emptyLabel = "None",
+  emptyLabel,
+  id,
   "aria-label": ariaLabel,
 }: {
   value: string | null | undefined;
   onChange: (value: string) => void;
-  options: SelectOption[];
+  options: readonly SelectOption[];
   placeholder?: string;
   className?: string;
   size?: "sm" | "default";
   disabled?: boolean;
-  allowEmpty?: boolean;
+  /** Offers the empty choice under this name. */
   emptyLabel?: string;
+  id?: string;
   "aria-label"?: string;
 }) {
-  const items = [...(allowEmpty ? [{ value: "", label: emptyLabel }] : []), ...options];
+  const items = [...(emptyLabel ? [{ value: "", label: emptyLabel }] : []), ...options];
   return (
     <Select
       value={value ?? ""}
@@ -49,7 +47,7 @@ export function SimpleSelect({
       items={items}
       disabled={disabled}
     >
-      <SelectTrigger size={size} className={cn("w-full", className)} aria-label={ariaLabel}>
+      <SelectTrigger id={id} size={size} className={cn("w-full", className)} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

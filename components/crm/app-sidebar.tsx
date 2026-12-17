@@ -5,93 +5,89 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
-import {
-  CalendarCheck2,
-  ChartColumn,
-  ClipboardList,
-  Globe,
-  School,
-  Search,
-  Settings,
-  Sparkles,
-  Tag,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { LOGO_ENDPOINTS } from "@iblai/iblai-js/data-layer";
-import { InviteUserDialog } from "@iblai/iblai-js/web-containers";
+import { useTranslations } from "next-intl";
+import { Search } from "lucide-react";
+import { skipToken } from "@reduxjs/toolkit/query/react";
 import {
   PLATFORM_SIDEBAR_NAV_MUTED,
-  PlatformAccountSheet,
   PlatformSidebar,
   PlatformSidebarCollapsedLabelFlyout,
-  type PlatformAccountTab,
+  useSidebar,
   type PlatformSidebarFooterActionId,
   type PlatformSidebarSectionConfig,
   type PlatformSidebarSectionContext,
 } from "@iblai/iblai-js/web-containers/next";
-import { selectRbacPermissions, setOpenPricingModal, type Tenant } from "@iblai/iblai-js/web-utils";
+import { selectRbacPermissions, type Tenant } from "@iblai/iblai-js/web-utils";
+import { useOpenAccount, useOpenInvite } from "@/components/crm/account-sheet";
 import { useAdminMode } from "@/components/crm/admin-mode";
-import { useCommandPalette } from "@/components/crm/command-palette";
+import { PAGES, useCommandPalette, type PageKey } from "@/components/crm/command-palette";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
+import { useListActivitiesQuery } from "@/lib/crm/api";
+import { formatNumber } from "@/lib/crm/format";
 import config from "@/lib/iblai/config";
 import { isTrialUser } from "@/lib/iblai/house-journeys";
-import { tenantDisplayName } from "@/lib/iblai/tenant";
-import type { IblaiRootState } from "@/store/iblai-store";
+import { platformName } from "@/lib/iblai/platform-name";
+import { canCountNeedsYou, needsYouQueries } from "@/lib/recruit/needs-you-query";
 import { cn } from "@/lib/utils";
+import type { IblaiRootState } from "@/store/iblai-store";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
-type NavItem = {
-  label: string;
-  path: string;
-  icon: LucideIcon;
-  exact?: boolean;
-  adminOnly?: boolean;
-};
+const EVERY_MINUTE = { pollingInterval: 60_000 } as const;
 
-const WORKSPACE: NavItem[] = [
-  { label: "Home", path: "", icon: Sparkles, exact: true },
-  { label: "Funnel", path: "/dashboard", icon: ChartColumn },
-  { label: "Prospects", path: "/prospects", icon: Users },
-  { label: "Schools", path: "/schools", icon: School },
-  { label: "Applications", path: "/applications", icon: ClipboardList },
-  { label: "Activities", path: "/activities", icon: CalendarCheck2 },
-  { label: "Pages", path: "/landing-pages", icon: Globe },
-  { label: "Tags", path: "/tags", icon: Tag },
-  { label: "Settings", path: "/settings", icon: Settings, adminOnly: true },
-];
+/** Needs you's count from the platform's filters (nav-03); nothing until every count is in. */
+function useNeedsYouCount(): number | undefined {
+  const { userId, tenantKey, isAdmin } = useSession();
+  const { adminMode } = useAdminMode();
+  const permissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s));
+  const queries = canCountNeedsYou(permissions, tenantKey, isAdmin)
+    ? needsYouQueries({ adminMode, userId })
+    : [];
+  const counts = [
+    useListActivitiesQuery(queries[0] ?? skipToken, EVERY_MINUTE),
+    useListActivitiesQuery(queries[1] ?? skipToken, EVERY_MINUTE),
+    useListActivitiesQuery(queries[2] ?? skipToken, EVERY_MINUTE),
+  ].filter((_, i) => queries[i]);
+  if (counts.some((c) => c.currentData === undefined)) return undefined;
+  return counts.reduce((sum, c) => sum + (c.currentData?.count ?? 0), 0);
+}
 
 /**
- * The sidebar is the SDK's cross-SPA `PlatformSidebar` — the same shell as
- * os.ibl.ai: the organization's logo in the header, a primary action, the
- * app's own navigation in the middle, and the invariant footer cluster
- * (Notifications, Invites, Management, Integrations, Monetization,
- * Advanced, Support) with the platform's admin / RBAC visibility rules.
- * Footer actions open the SDK's organization sheets in place, exactly like
- * the OS.
+ * The SDK's `PlatformSidebar`, the OS's shell: the platform's logo, New conversation, recruit's
+ * rows (FR-014) and the SDK footer as shipped, its rows opening the SDK's dialogs in place.
  */
 export function AppSidebar() {
+  const t = useTranslations("nav");
   const pathname = usePathname() ?? "/";
   const router = useRouter();
-  const { href, tenantKey, username, email, isAdmin, currentTenant, tenants } = useSession();
-  const { adminMode } = useAdminMode();
   const dispatch = useDispatch();
-  // On the community organization the admin cluster is shown and every click upgrades.
-  const trial = isTrialUser(tenantKey, tenants);
-  const sample = useSampleMode();
+  const { href, tenantKey, isAdmin, currentTenant, tenants } = useSession();
+  const { adminMode } = useAdminMode();
+  const { isMobile, setOpenMobile } = useSidebar();
   const { open: openPalette } = useCommandPalette();
-  const rbacPermissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s));
-  const [sheet, setSheet] = useState<PlatformAccountTab | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  // On a phone the sheet closes first, so the palette isn't opened behind it (mob-07).
+  const search = useCallback(() => {
+    if (isMobile) setOpenMobile(false);
+    openPalette();
+  }, [isMobile, setOpenMobile, openPalette]);
+  const sample = useSampleMode();
+  const trial = isTrialUser(tenantKey, tenants);
+  const rbacPermissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s)) ?? {};
+  const needsYou = useNeedsYouCount();
+  const openAccount = useOpenAccount();
+  const openInvite = useOpenInvite();
+  const name = platformName(tenantKey, currentTenant);
 
+  // The SDK closes the phone's sheet only for its own links: a dialog opened here closes it first.
   const onFooterAction = useCallback(
     (id: PlatformSidebarFooterActionId) => {
-      if (trial) dispatch(setOpenPricingModal(true));
+      if (isMobile) setOpenMobile(false);
+      if (trial) openHouseUpgrade(dispatch);
       else if (id === "notifications") router.push(href("/notifications"));
-      else if (id === "invites") setInviteOpen(true);
-      else setSheet(id);
+      else if (id === "invites") openInvite();
+      else openAccount(id);
     },
-    [trial, dispatch, router, href],
+    [isMobile, setOpenMobile, trial, dispatch, router, href, openInvite, openAccount],
   );
 
   const sections = useMemo<PlatformSidebarSectionConfig[]>(
@@ -105,103 +101,65 @@ export function AppSidebar() {
             pathname={pathname}
             href={href}
             adminMode={adminMode}
-            onSearch={openPalette}
+            needsYou={needsYou}
+            onSearch={search}
           />
         ),
       },
     ],
-    [pathname, href, adminMode, openPalette],
+    [pathname, href, adminMode, needsYou, search],
   );
 
   return (
-    <>
-      <PlatformSidebar
-        logo={
-          <TenantLogo
-            tenantKey={tenantKey}
-            name={tenantDisplayName(currentTenant)}
-            homeHref={href()}
-          />
-        }
-        primaryAction={{
-          label: "New conversation",
-          icon: Sparkles,
-          // The sample has no Chief of Staff of its own: a new conversation upgrades.
-          onClick: () =>
-            sample
-              ? dispatch(setOpenPricingModal(true))
-              : router.push(`${href()}?new=${Date.now().toString(36)}`),
-        }}
-        sections={sections}
-        footer={{
-          isAdmin,
-          isLiveAdmin: isAdmin && adminMode,
-          showTrialGatedAdminMenu: trial,
-          enableRbac: config.enableRBAC(),
-          rbacPermissions: rbacPermissions ?? {},
-          tenantKey,
-          currentTenant: (currentTenant as unknown as Tenant | undefined) ?? null,
-          notificationsAllowed: true,
-          invitesUserTypeAllowed: true,
-          supportUrl: config.helpCenterUrl(),
-          onAction: onFooterAction,
-        }}
-      />
-      <PlatformAccountSheet
-        tab={sheet}
-        onClose={() => setSheet(null)}
-        tenantKey={tenantKey}
-        username={username}
-        email={email}
-        onInviteClick={() => setInviteOpen(true)}
-        mainPlatformKey={config.mainTenantKey()}
-        authUrl={config.authUrl()}
-        currentSpa="recruit"
-        platformBaseDomain={config.platformBaseDomain()}
-        onboardingBasePath={`${window.location.origin}${href()}`}
-        rbacPermissions={rbacPermissions ?? {}}
-      />
-      <InviteUserDialog
-        isOpen={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        tenant={tenantKey}
-      />
-    </>
+    <PlatformSidebar
+      logo={<PlatformLogo tenantKey={tenantKey} name={name} home={href()} />}
+      primaryAction={{
+        label: t("newConversation"),
+        // The sample has no Chief of Staff of its own.
+        onClick: () => {
+          if (isMobile) setOpenMobile(false);
+          if (sample) openHouseUpgrade(dispatch);
+          else router.push(`${href()}?new=${Date.now().toString(36)}`);
+        },
+      }}
+      sections={sections}
+      footer={{
+        isAdmin,
+        isLiveAdmin: isAdmin && adminMode,
+        showTrialGatedAdminMenu: trial,
+        enableRbac: config.enableRBAC(),
+        rbacPermissions,
+        tenantKey,
+        currentTenant: (currentTenant as unknown as Tenant | undefined) ?? null,
+        notificationsAllowed: true,
+        invitesUserTypeAllowed: true,
+        supportUrl: config.helpCenterUrl(),
+        onAction: onFooterAction,
+      }}
+    />
   );
 }
 
-/**
- * The organization's own logo, served by the platform for every tenant
- * (`/api/core/orgs/<org>/logo`, the same source os.ibl.ai uses). Falls back
- * to the organization's name while it loads or when none was uploaded.
- */
-function TenantLogo({
+/** The logo the platform serves; the ibl.ai mark and the name when none loads (nav-05). */
+function PlatformLogo({
   tenantKey,
   name,
-  homeHref,
+  home,
 }: {
   tenantKey: string;
   name: string;
-  homeHref: string;
+  home: string;
 }) {
+  const t = useTranslations("nav");
   const [failed, setFailed] = useState(false);
-  const src = tenantKey ? LOGO_ENDPOINTS.light_logo(tenantKey) : "";
   return (
     <Link
-      href={homeHref}
+      href={home}
+      aria-label={t("logoLink", { name })}
       className="flex min-w-0 items-center justify-center"
-      aria-label={`${name || "Home"} — home`}
     >
-      {src && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt={name || tenantKey}
-          className="h-8 w-auto max-w-[9.5rem] object-contain"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span className="flex items-center gap-1.5">
+      {failed ? (
+        <span className="flex min-w-0 items-center gap-1.5">
           <Image
             src="/images/iblai-logo.png"
             alt=""
@@ -209,64 +167,85 @@ function TenantLogo({
             height={20}
             className="h-4 w-auto"
           />
-          <span className="truncate text-[13px] font-semibold text-gray-900">
-            {name || "ibl.ai"}
-          </span>
+          <span className="truncate text-[13px] font-semibold text-gray-900">{name}</span>
         </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`${config.dmUrl()}/api/core/orgs/${encodeURIComponent(tenantKey)}/logo/`}
+          alt=""
+          className="h-8 w-auto max-w-[9.5rem] object-contain"
+          onError={() => setFailed(true)}
+        />
       )}
     </Link>
   );
 }
 
-/** The app's navigation, rendered inside the SDK shell with its palette. */
+/** Search… and recruit's rows inside the SDK shell; icons with flyout names when collapsed. */
 function RecruitNav({
   ctx,
   pathname,
   href,
   adminMode,
+  needsYou,
   onSearch,
 }: {
   ctx: PlatformSidebarSectionContext;
   pathname: string;
   href: (path?: string) => string;
   adminMode: boolean;
+  needsYou: number | undefined;
   onSearch: () => void;
 }) {
-  const isActive = (item: NavItem) => {
-    const target = href(item.path);
-    if (item.exact) return pathname === target || pathname === `${target}/`;
+  const t = useTranslations("nav");
+  const rows = PAGES.filter((p) => !p.adminOnly || adminMode);
+  const isActive = (path: string) => {
+    const target = href(path);
+    if (!path) return pathname === target || pathname === `${target}/`;
     return pathname === target || pathname.startsWith(`${target}/`);
   };
-  const items = WORKSPACE.filter((i) => !i.adminOnly || adminMode);
+  const count = (key: PageKey) => (key === "needsYou" && needsYou ? needsYou : 0);
+  const label = (key: PageKey) =>
+    count(key) ? t("needsYouCount", { count: count(key) }) : undefined;
 
   if (ctx.collapsed) {
     return (
       <>
-        <PlatformSidebarCollapsedLabelFlyout label="Search ⌘K">
+        <PlatformSidebarCollapsedLabelFlyout label={t("search")}>
           <button
             type="button"
             onClick={onSearch}
-            aria-label="Search"
+            aria-label={t("search")}
             className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg text-[#5f5f61] transition-colors hover:bg-[#f0f0f0]"
           >
-            <Search className="size-4" strokeWidth={1.5} />
+            <Search className="size-4" strokeWidth={1.5} aria-hidden />
           </button>
         </PlatformSidebarCollapsedLabelFlyout>
-        {items.map((item) => {
-          const active = isActive(item);
+        {rows.map((row) => {
+          const active = isActive(row.path);
           return (
-            <PlatformSidebarCollapsedLabelFlyout key={item.path} label={item.label}>
+            <PlatformSidebarCollapsedLabelFlyout key={row.key} label={t(row.key)}>
               <Link
-                href={href(item.path)}
+                href={href(row.path)}
                 onClick={ctx.onAfterNav}
                 aria-current={active ? "page" : undefined}
-                aria-label={item.label}
+                aria-label={label(row.key) ?? t(row.key)}
                 className={cn(
-                  "inline-flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-[#f0f0f0]",
+                  "relative inline-flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-[#f0f0f0]",
                   active ? "bg-[#cfe8fa]/40 text-[#0058cc]" : "text-[#5f5f61]",
                 )}
               >
-                <item.icon className="size-4" strokeWidth={1.5} />
+                <row.icon className="size-4" strokeWidth={1.5} aria-hidden />
+                {count(row.key) ? (
+                  <span
+                    aria-hidden
+                    data-testid="needs-you-count"
+                    className="absolute right-0.5 bottom-0.5 text-[10px] leading-none text-[#5f5f61] tabular-nums"
+                  >
+                    {formatNumber(count(row.key))}
+                  </span>
+                ) : null}
               </Link>
             </PlatformSidebarCollapsedLabelFlyout>
           );
@@ -286,21 +265,26 @@ function RecruitNav({
           className="size-4 shrink-0"
           strokeWidth={1.5}
           style={{ color: PLATFORM_SIDEBAR_NAV_MUTED }}
+          aria-hidden
         />
-        <span className="min-w-0 flex-1 truncate">Search…</span>
-        <kbd className="rounded border border-[#e0e0e2] bg-[#fafafa] px-1 font-sans text-[10px] text-[#7d7e82]">
-          ⌘K
+        <span className="min-w-0 flex-1 truncate">{t("search")}</span>
+        <kbd
+          aria-hidden
+          className="rounded border border-[#e0e0e2] bg-[#fafafa] px-1 font-sans text-[10px] text-[#5f5f61]"
+        >
+          {t("searchKey")}
         </kbd>
       </button>
       <ul className="flex flex-col gap-0.5 pt-1">
-        {items.map((item) => {
-          const active = isActive(item);
+        {rows.map((row) => {
+          const active = isActive(row.path);
           return (
-            <li key={item.path}>
+            <li key={row.key}>
               <Link
-                href={href(item.path)}
+                href={href(row.path)}
                 onClick={ctx.onAfterNav}
                 aria-current={active ? "page" : undefined}
+                aria-label={label(row.key)}
                 className={cn(
                   "flex h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 text-[14px] font-normal transition-colors",
                   active
@@ -308,12 +292,24 @@ function RecruitNav({
                     : "text-[#5f5f61] hover:bg-[#f4f4f4]",
                 )}
               >
-                <item.icon
+                <row.icon
                   className="size-4 shrink-0"
                   strokeWidth={1.5}
                   style={{ color: active ? "#0058cc" : PLATFORM_SIDEBAR_NAV_MUTED }}
+                  aria-hidden
                 />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate">{t(row.key)}</span>
+                {/* Keeps the visible text "Needs you 3", part of its name (axe label-content-name-mismatch). */}
+                {count(row.key) ? " " : null}
+                {count(row.key) ? (
+                  <span
+                    aria-hidden
+                    data-testid="needs-you-count"
+                    className="text-xs text-[#5f5f61] tabular-nums"
+                  >
+                    {formatNumber(count(row.key))}
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

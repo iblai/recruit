@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { Spinner } from "@iblai/iblai-js/web-containers";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -9,78 +12,94 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Spinner } from "@/components/ui/spinner";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 
-const SUGGESTIONS = [
-  "Enrolled elsewhere",
-  "Cost / financial aid",
-  "Denied admission",
-  "Incomplete application",
-  "Changed plans",
-  "Deferred a year",
-];
+const REASONS = ["elsewhere", "cost", "denied", "incomplete", "plans", "deferred"] as const;
 
-/** Withdrawing an application always asks why — the API requires a reason. */
+/** Withdrawing asks why: the platform requires a reason, 255 characters at most (app-35). */
 export function LostDialog({
   open,
   onOpenChange,
   onConfirm,
   loading,
-  title = "Mark this application withdrawn?",
-  description = "The application closes and moves to the withdrawn stage. The reason stays on the record so the team can learn from it.",
+  confirmDisabled = false,
+  note,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (reason: string) => void | Promise<void>;
   loading?: boolean;
-  title?: string;
-  description?: string;
+  /** Disables Confirm alone; `loading` disables Cancel too. */
+  confirmDisabled?: boolean;
+  /** Under the description. */
+  note?: ReactNode;
 }) {
+  const t = useTranslations("applications.lost");
+  const tc = useTranslations("common");
   const [reason, setReason] = useState("");
   useEffect(() => {
     if (open) setReason("");
   }, [open]);
+  useHoldsEdits(open && reason !== "");
+  const given = reason.trim();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>{t("title")}</DialogTitle>
+          <DialogDescription>{t("description")}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-2">
-          <Label htmlFor="lost-reason">Reason</Label>
-          <Textarea
-            id="lost-reason"
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Why did they withdraw or get denied?"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {SUGGESTIONS.map((s) => (
-              <Button key={s} variant="outline" size="xs" onClick={() => setReason(s)}>
-                {s}
-              </Button>
-            ))}
+        {note}
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (given && !loading && !confirmDisabled) void onConfirm(given);
+          }}
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="lost-reason">{t("reason")}</Label>
+            <Textarea
+              id="lost-reason"
+              rows={3}
+              maxLength={255}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder={t("placeholder")}
+            />
+            <fieldset className="flex flex-wrap gap-1.5">
+              <legend className="sr-only">{t("suggestions")}</legend>
+              {REASONS.map((key) => (
+                <Button
+                  key={key}
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => setReason(t(`reasons.${key}`))}
+                >
+                  {t(`reasons.${key}`)}
+                </Button>
+              ))}
+            </fieldset>
           </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={!reason.trim() || loading}
-            onClick={() => void onConfirm(reason.trim())}
-          >
-            {loading ? <Spinner data-icon="inline-start" /> : null}
-            Mark withdrawn
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={loading}
+            >
+              {tc("cancel")}
+            </Button>
+            <Button type="submit" disabled={!given || loading || confirmDisabled}>
+              {loading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+              {t("confirm")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

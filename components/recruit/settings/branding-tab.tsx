@@ -1,164 +1,283 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Palette, Save } from "lucide-react";
+import { useState } from "react";
+import { CircleAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/crm/empty-state";
+import { BrandBand } from "@/components/landing/landing-page-view";
+import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
+import { useSession } from "@/hooks/use-session";
+import { apiErrorMessage } from "@/lib/crm/errors";
+import { isAdsLabel, isGoogleTagId, isMetaPixelId } from "@/lib/recruit/ad-tags";
+import {
+  DEFAULT_ACCENT,
+  brandingProblems,
+  isHexColor,
+  type BrandingField,
+  type RecruitSettings,
+} from "@/lib/recruit/org-settings";
+import { pageBranding } from "@/lib/recruit/public-page";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import type { PublicSettings } from "@/lib/security/policy";
 
-const CARD =
-  "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
+const problem = "text-destructive text-xs";
 
-/** How prospects see the institution on every landing page. */
-export function BrandingTab() {
-  const { settings, branding, update, isSaving, isLoading } = useRecruitSettings();
-  const [name, setName] = useState("");
-  const [logo, setLogo] = useState("");
-  const [accent, setAccent] = useState("#0058cc");
-  const [email, setEmail] = useState("");
+type Update = ReturnType<typeof useRecruitSettings>["update"];
 
-  useEffect(() => {
-    if (isLoading) return;
-    setName(settings.institutionName ?? "");
-    setLogo(settings.logoUrl ?? "");
-    setAccent(settings.accentColor ?? "#0058cc");
-    setEmail(settings.contactEmail ?? "");
-  }, [
-    isLoading,
-    settings.institutionName,
-    settings.logoUrl,
-    settings.accentColor,
-    settings.contactEmail,
-  ]);
+const text = (value: unknown) => (typeof value === "string" ? value : "");
 
-  const save = async () => {
-    if (!/^#[0-9a-f]{6}$/i.test(accent)) {
-      toast.error("Accent color must be a 6-digit hex value like #0058cc");
-      return;
-    }
-    if (logo && !logo.startsWith("https://")) {
-      toast.error("Logo must be an https URL");
-      return;
-    }
+/** A save that says how it went where the admin pressed; a failure keeps what they typed. */
+function useSave(update: Update, saved: string) {
+  const t = useTranslations("branding");
+  const [busy, setBusy] = useState(false);
+  const save = async (patch: Record<string, string>) => {
+    setBusy(true);
     try {
-      await update({
-        institutionName: name.trim(),
-        logoUrl: logo.trim(),
-        accentColor: accent.toLowerCase(),
-        contactEmail: email.trim(),
-      });
-      toast.success("Branding saved");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save");
+      if (await update(patch)) toast.success(saved);
+    } catch (err) {
+      const reason = apiErrorMessage(err, "");
+      toast.error(t("failed"), reason ? { description: reason } : undefined);
+    } finally {
+      setBusy(false);
     }
+  };
+  return { busy, save };
+}
+
+/** Branding (FR-120, FR-121): how every public page shows the school, and the ad tags it may load. */
+export function BrandingTab() {
+  const t = useTranslations("branding");
+  const tc = useTranslations("common");
+  const { settings, publicSettings, isLoading, error, refetch, update } = useRecruitSettings();
+
+  if (isLoading) return <LoadingScreen className="h-96 min-h-0 bg-transparent" />;
+  if (error)
+    return (
+      <EmptyState
+        icon={<CircleAlert aria-hidden />}
+        title={t("loadFailed")}
+        description={apiErrorMessage(error)}
+        action={
+          <Button variant="outline" onClick={() => void refetch()}>
+            {tc("tryAgain")}
+          </Button>
+        }
+      />
+    );
+  return (
+    <>
+      <BrandingCard settings={settings} publicSettings={publicSettings} update={update} />
+      <AdTagsCard settings={settings} update={update} />
+    </>
+  );
+}
+
+/** Institution name, logo, accent and admissions email, with the band and button as pages show them (brand-01 to brand-03). */
+function BrandingCard({
+  settings,
+  publicSettings,
+  update,
+}: {
+  settings: RecruitSettings;
+  publicSettings?: PublicSettings;
+  update: Update;
+}) {
+  const t = useTranslations("branding");
+  const tl = useTranslations("landing");
+  const { tenantKey } = useSession();
+  const [values, setValues] = useState<Record<BrandingField, string>>(() => ({
+    institutionName: text(settings.institutionName),
+    logoUrl: text(settings.logoUrl),
+    accentColor: text(settings.accentColor),
+    contactEmail: text(settings.contactEmail),
+  }));
+  const [tried, setTried] = useState(false);
+  const { busy, save } = useSave(update, t("saved"));
+  // Compared as a save stores them: trimmed.
+  useHoldsEdits(
+    (Object.keys(values) as BrandingField[]).some(
+      (k) => values[k].trim() !== text(settings[k]).trim(),
+    ),
+  );
+  const bad = new Set(tried ? brandingProblems(values) : []);
+  // What a page shows with these values, its fallbacks and readable accent included.
+  const brand = (recruit: Partial<Record<BrandingField, string>>) =>
+    pageBranding(
+      { ...publicSettings, metadata: { ...publicSettings?.metadata, apps: { recruit } } },
+      tenantKey,
+    );
+  const preview = brand(values);
+  const fallback = brand({});
+  const accent = values.accentColor.trim();
+
+  const input = (field: BrandingField) => ({
+    id: `brand-${field}`,
+    value: values[field],
+    onChange: (e: { target: { value: string } }) =>
+      setValues((v) => ({ ...v, [field]: e.target.value })),
+    "aria-invalid": bad.has(field),
+    "aria-describedby": bad.has(field) ? `brand-${field}-problem` : undefined,
+  });
+  const note = (field: BrandingField) =>
+    bad.has(field) ? (
+      <p id={`brand-${field}-problem`} className={problem}>
+        {t(`problems.${field}`)}
+      </p>
+    ) : null;
+
+  const submit = () => {
+    setTried(true);
+    if (!brandingProblems(values).length) void save(values);
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-      <section className={CARD}>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <Palette className="size-4 text-[#0058cc]" /> Landing-page branding
-        </h3>
-        <p className="text-muted-foreground mt-1 text-xs">
-          Shown on every public page under <code className="font-mono">/p/…</code>. Falls back to
-          the organization&apos;s platform name and logo.
-        </p>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <section aria-labelledby="branding-title" className={`${card} p-4`}>
+        <h2 id="branding-title" className="text-sm font-semibold text-gray-900">
+          {t("title")}
+        </h2>
+        <p className="text-muted-foreground mt-1 text-xs">{t("body")}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="brand-name">Institution name</Label>
+            <Label htmlFor="brand-institutionName">{t("name")}</Label>
             <Input
-              id="brand-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={branding.name}
-              className="h-9"
+              {...input("institutionName")}
+              placeholder={fallback.name}
+              className="h-8 text-sm"
             />
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
-            <Label htmlFor="brand-logo">Logo URL (https)</Label>
+            <Label htmlFor="brand-logoUrl">{t("logo")}</Label>
             <Input
-              id="brand-logo"
-              value={logo}
-              onChange={(e) => setLogo(e.target.value)}
-              placeholder="https://www.example.edu/logo.svg"
-              className="h-9"
+              {...input("logoUrl")}
+              type="url"
+              placeholder={fallback.logoUrl || t("logoPlaceholder")}
+              className="h-8 text-sm"
             />
+            {note("logoUrl")}
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="brand-accent">Accent color</Label>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="brand-accentColor">{t("accent")}</Label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
-                aria-label="Pick accent color"
-                value={/^#[0-9a-f]{6}$/i.test(accent) ? accent : "#0058cc"}
-                onChange={(e) => setAccent(e.target.value)}
-                className="size-9 cursor-pointer rounded-md border border-[var(--border-color,#e5e7eb)] bg-white p-1"
+                aria-label={t("pickAccent")}
+                value={isHexColor(accent) ? accent.toLowerCase() : DEFAULT_ACCENT}
+                onChange={(e) => setValues((v) => ({ ...v, accentColor: e.target.value }))}
+                className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-[var(--border-color,#e5e7eb)] bg-white p-0.5"
               />
               <Input
-                id="brand-accent"
-                value={accent}
-                onChange={(e) => setAccent(e.target.value)}
-                className="h-9 font-mono text-sm"
+                {...input("accentColor")}
+                placeholder={DEFAULT_ACCENT}
+                className="h-8 font-mono text-sm"
               />
             </div>
+            {note("accentColor")}
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="brand-email">Admissions contact email</Label>
+          <div className="grid content-start gap-1.5">
+            <Label htmlFor="brand-contactEmail">{t("email")}</Label>
             <Input
-              id="brand-email"
+              {...input("contactEmail")}
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="admissions@example.edu"
-              className="h-9"
+              placeholder={fallback.contactEmail || t("emailPlaceholder")}
+              className="h-8 text-sm"
             />
+            {note("contactEmail")}
           </div>
         </div>
         <div className="mt-4">
-          <Button
-            className="ibl-button-primary"
-            size="sm"
-            disabled={isSaving}
-            onClick={() => void save()}
-          >
-            {isSaving ? <Spinner data-icon="inline-start" /> : <Save data-icon="inline-start" />}{" "}
-            Save branding
+          <Button className="ibl-button-primary" size="sm" disabled={busy} onClick={submit}>
+            {busy ? <Spinner size="sm" className="size-4 text-current" /> : null}
+            {t("save")}
           </Button>
         </div>
       </section>
-      <section className={`${CARD} overflow-hidden p-0`}>
-        <div
-          className="px-4 py-3 text-white"
-          style={{
-            background: `linear-gradient(135deg, ${/^#[0-9a-f]{6}$/i.test(accent) ? accent : "#0058cc"}, #0b1f3a)`,
-          }}
-        >
-          <div className="flex items-center gap-2">
-            {logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo} alt="" className="h-6 w-auto rounded bg-white/90 p-0.5" />
-            ) : null}
-            <span className="text-xs font-semibold tracking-wide uppercase">
-              {name || branding.name}
-            </span>
-          </div>
-          <p className="mt-6 text-lg font-bold">Find your place here.</p>
-        </div>
+
+      <section aria-label={t("preview")} className={`${card} overflow-hidden`}>
+        <BrandBand branding={preview} />
         <div className="p-4">
-          <div className="h-2 w-3/4 rounded bg-gray-200" />
-          <div className="mt-2 h-2 w-1/2 rounded bg-gray-100" />
-          <div
-            className="mt-4 h-8 rounded-lg"
-            style={{ backgroundColor: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#0058cc" }}
-          />
-          <p className="text-muted-foreground mt-3 text-[11px]">
-            Preview of the hero and button on a landing page.
-          </p>
+          <span
+            className="flex w-full items-center justify-center rounded-xl px-5 py-3 text-base font-semibold text-white"
+            style={{ backgroundColor: preview.accentColor }}
+          >
+            {tl("submit")}
+          </span>
+          {isHexColor(accent) && preview.accentColor.toLowerCase() !== accent.toLowerCase() ? (
+            <p className="text-muted-foreground mt-3 text-xs">
+              {t("darkened", { color: preview.accentColor })}
+            </p>
+          ) : null}
         </div>
       </section>
     </div>
+  );
+}
+
+const AD_FIELDS = [
+  { key: "googleTagId", valid: isGoogleTagId },
+  { key: "googleAdsLabel", valid: isAdsLabel },
+  { key: "metaPixelId", valid: isMetaPixelId },
+] as const;
+
+type AdField = (typeof AD_FIELDS)[number];
+
+/** The Google tag, the Ads conversion label and the Meta Pixel landing pages may load (brand-04 to brand-07). */
+function AdTagsCard({ settings, update }: { settings: RecruitSettings; update: Update }) {
+  const t = useTranslations("branding.ads");
+  const [values, setValues] = useState<Record<AdField["key"], string>>(() => ({
+    googleTagId: text(settings.googleTagId),
+    googleAdsLabel: text(settings.googleAdsLabel),
+    metaPixelId: text(settings.metaPixelId),
+  }));
+  const { busy, save } = useSave(update, t("saved"));
+  useHoldsEdits(AD_FIELDS.some((f) => values[f.key].trim() !== text(settings[f.key]).trim()));
+  const bad = (f: AdField) => values[f.key].trim() !== "" && !f.valid(values[f.key].trim());
+
+  return (
+    <section aria-labelledby="ads-title" className={`${card} mt-4 p-4`}>
+      <h2 id="ads-title" className="text-sm font-semibold text-gray-900">
+        {t("title")}
+      </h2>
+      <p className="text-muted-foreground mt-1 text-xs">{t("body")}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {AD_FIELDS.map((f) => (
+          <div key={f.key} className="grid content-start gap-1.5">
+            <Label htmlFor={`ads-${f.key}`}>{t(`${f.key}.label`)}</Label>
+            <Input
+              id={`ads-${f.key}`}
+              value={values[f.key]}
+              onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+              aria-invalid={bad(f)}
+              aria-describedby={`ads-${f.key}-note`}
+              className="h-8 font-mono text-sm"
+            />
+            <p
+              id={`ads-${f.key}-note`}
+              className={bad(f) ? problem : "text-muted-foreground text-xs"}
+            >
+              {bad(f) ? t("invalid") : t(`${f.key}.hint`)}
+            </p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-4">
+        <Button
+          className="ibl-button-primary"
+          size="sm"
+          disabled={busy || AD_FIELDS.some(bad)}
+          onClick={() => void save(values)}
+        >
+          {busy ? <Spinner size="sm" className="size-4 text-current" /> : null}
+          {t("save")}
+        </Button>
+      </div>
+    </section>
   );
 }

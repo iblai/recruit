@@ -2,228 +2,204 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { Spinner } from "@iblai/iblai-js/web-containers";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
 import { InfoTip } from "@/components/crm/info-tip";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { SimpleSelect } from "@/components/crm/simple-select";
-import { SCHOOL_TYPE_FIELD } from "@/components/crm/organizations/school-type";
-import { toastApiError } from "@/components/crm/people/crm-error";
+import {
+  ADDRESS_KEYS,
+  SCHOOL_TYPES,
+  withAddressLine,
+  type AddressKey,
+} from "@/components/crm/organizations/school-type";
+import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { useCreateOrganizationMutation } from "@/lib/crm/api";
-import type { Address, Organization } from "@/lib/crm/types";
-import { withMeta } from "@/lib/recruit/fields";
-import { VOCAB } from "@/lib/recruit/vocabulary";
+import { isTaken, toastApiError } from "@/lib/crm/errors";
+import type { Address } from "@/lib/crm/types";
 
-const EMPTY = { street: "", city: "", state: "", postal_code: "", country: "" };
+const NO_ADDRESS: Record<AddressKey, string> = {
+  street: "",
+  city: "",
+  state: "",
+  postal_code: "",
+  country: "",
+};
 
-const labelClass = "flex items-center gap-1";
-
-/**
- * Create a school or partner (a CRM organization) — the high school, college,
- * CBO, agency or employer a prospect comes from. The type is kept in
- * `metadata.school_type`.
- */
+/** New school (sch-07 to sch-09): a name no other school holds, its type, address and counselor. */
 export function OrganizationDialog({
   open,
   onOpenChange,
-  navigateOnCreate = true,
-  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  navigateOnCreate?: boolean;
-  onCreated?: (organization: Organization) => void;
 }) {
+  const t = useTranslations("schools");
+  const tc = useTranslations("common");
+  const tm = useTranslations("crm");
   const router = useRouter();
-  const nameRef = useRef<HTMLInputElement>(null);
   const { href, userId } = useSession();
-  const [createOrganization, { isLoading }] = useCreateOrganizationMutation();
-
+  const [create, { isLoading }] = useCreateOrganizationMutation();
+  const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const [schoolType, setSchoolType] = useState("");
-  const [address, setAddress] = useState({ ...EMPTY });
-  const [owner, setOwner] = useState<number | null>(userId ?? null);
+  const [type, setType] = useState("");
+  const [address, setAddress] = useState(NO_ADDRESS);
+  const [owner, setOwner] = useState<number | null>(userId);
+  const [taken, setTaken] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setName("");
-    setSchoolType("");
-    setAddress({ ...EMPTY });
-    setOwner(userId ?? null);
+    setType("");
+    setAddress(NO_ADDRESS);
+    setOwner(userId);
+    setTaken(false);
   }, [open, userId]);
-
-  const set = (key: keyof typeof EMPTY, value: string) =>
-    setAddress((prev) => ({ ...prev, [key]: value }));
+  useHoldsEdits(
+    open &&
+      changedFrom(
+        { name: "", type: "", address: NO_ADDRESS, owner: userId },
+        { name, type, address, owner },
+      ),
+  );
 
   const submit = async () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const cleaned: Address = {};
-    for (const [key, value] of Object.entries(address)) {
-      if (value.trim()) cleaned[key] = value.trim();
-    }
-    const metadata = withMeta({}, SCHOOL_TYPE_FIELD, schoolType);
+    if (!name.trim() || isLoading) return;
+    const lines = ADDRESS_KEYS.reduce<Address>(
+      (next, key) => withAddressLine(next, key, address[key]),
+      {},
+    );
     try {
-      const organization = await createOrganization({
-        name: trimmed,
-        address: Object.keys(cleaned).length ? cleaned : undefined,
-        owner: owner ?? null,
-        metadata: Object.keys(metadata).length ? metadata : undefined,
+      const school = await create({
+        name: name.trim(),
+        address: lines,
+        owner,
+        metadata: type ? { school_type: type } : {},
       }).unwrap();
-      toast.success(`${organization.name} added`);
+      toast.success(t("added", { name: school.name }));
       onOpenChange(false);
-      onCreated?.(organization);
-      if (navigateOnCreate) router.push(href(`/schools/${organization.id}`));
+      router.push(href(`/schools/${school.id}`));
     } catch (err) {
-      toastApiError(err, `Could not create this ${VOCAB.school.lower}`);
+      if (isTaken(err)) setTaken(true);
+      else toastApiError(err, t("createFailed"));
     }
   };
 
+  const line = (key: AddressKey) => (
+    <div className="grid gap-1.5">
+      <Label htmlFor={`school-${key}`}>{t(`address.${key}`)}</Label>
+      <Input
+        id={`school-${key}`}
+        value={address[key]}
+        onChange={(e) => setAddress((a) => ({ ...a, [key]: e.target.value }))}
+        placeholder={t(`examples.${key}`)}
+        className="h-8 text-sm"
+      />
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" initialFocus={nameRef}>
-        <DialogHeader>
-          <DialogTitle>New {VOCAB.school.lower}</DialogTitle>
-          <DialogDescription>
-            A high school, community college, community organization, agency or employer. Schools
-            group the {VOCAB.prospect.lowerMany} who come from them and the counselors you work with
-            there.
-          </DialogDescription>
+      <DialogContent className="gap-0 p-0 sm:max-w-md" initialFocus={nameRef}>
+        <DialogHeader className="p-4 pb-3">
+          <DialogTitle>{t("new")}</DialogTitle>
+          <DialogDescription>{t("dialog.description")}</DialogDescription>
         </DialogHeader>
-
         <form
-          className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
-            <div className="grid gap-1.5">
-              <Label htmlFor="org-name" className={labelClass}>
-                Name <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="org-name"
-                ref={nameRef}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Lincoln High School"
-                required
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label className={labelClass}>
-                {SCHOOL_TYPE_FIELD.label}
-                {SCHOOL_TYPE_FIELD.hint ? (
-                  <InfoTip label={`About ${SCHOOL_TYPE_FIELD.label.toLowerCase()}`}>
-                    {SCHOOL_TYPE_FIELD.hint}
-                  </InfoTip>
+          <div className="grid gap-3 px-4 pb-4">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,11rem)]">
+              <div className="grid gap-1.5">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="school-name">{t("dialog.name")}</Label>
+                  <span className="text-destructive text-sm" aria-hidden>
+                    *
+                  </span>
+                </div>
+                <Input
+                  id="school-name"
+                  ref={nameRef}
+                  value={name}
+                  maxLength={255}
+                  required
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setTaken(false);
+                  }}
+                  placeholder={t("examples.name")}
+                  className="h-8 text-sm"
+                  aria-invalid={taken}
+                  aria-describedby={taken ? "school-name-taken" : undefined}
+                />
+                {taken ? (
+                  <p id="school-name-taken" className="text-destructive text-xs">
+                    {tm("taken")}
+                  </p>
                 ) : null}
-              </Label>
-              <SimpleSelect
-                value={schoolType}
-                onChange={setSchoolType}
-                options={SCHOOL_TYPE_FIELD.options ?? []}
-                allowEmpty
-                emptyLabel="Not set"
-                placeholder="Not set"
-                aria-label={`${VOCAB.school.one} type`}
-              />
+              </div>
+              <div className="grid content-start gap-1.5">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="school-type">{t("type")}</Label>
+                  <InfoTip label={t("typeAbout")}>{t("typeHint")}</InfoTip>
+                </div>
+                <SimpleSelect
+                  id="school-type"
+                  value={type}
+                  onChange={setType}
+                  options={SCHOOL_TYPES.map((value) => ({ value, label: t(`types.${value}`) }))}
+                  emptyLabel={t("notSet")}
+                  size="sm"
+                />
+              </div>
             </div>
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="org-street" className={labelClass}>
-              Street
-            </Label>
-            <Input
-              id="org-street"
-              value={address.street}
-              onChange={(e) => set("street", e.target.value)}
-              placeholder="1200 Lincoln Ave"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="org-city" className={labelClass}>
-                City
-              </Label>
-              <Input
-                id="org-city"
-                value={address.city}
-                onChange={(e) => set("city", e.target.value)}
-                placeholder="Austin"
-              />
+            {line("street")}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {line("city")}
+              {line("state")}
+              {line("postal_code")}
+              {line("country")}
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="org-state" className={labelClass}>
-                State / region
-              </Label>
-              <Input
-                id="org-state"
-                value={address.state}
-                onChange={(e) => set("state", e.target.value)}
-                placeholder="TX"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="org-postal" className={labelClass}>
-                Postal code
-              </Label>
-              <Input
-                id="org-postal"
-                value={address.postal_code}
-                onChange={(e) => set("postal_code", e.target.value)}
-                placeholder="78701"
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="org-country" className={labelClass}>
-                Country
-              </Label>
-              <Input
-                id="org-country"
-                value={address.country}
-                onChange={(e) => set("country", e.target.value)}
-                placeholder="United States"
-              />
+              <div className="flex items-center gap-1">
+                <Label htmlFor="school-owner">{t("counselor")}</Label>
+                <InfoTip label={t("counselorAbout")}>{t("counselorHint")}</InfoTip>
+              </div>
+              <OwnerSelect id="school-owner" value={owner} onChange={setOwner} />
             </div>
           </div>
-
-          <div className="grid gap-1.5">
-            <Label className={labelClass}>
-              {VOCAB.counselor.one}
-              <InfoTip label={`About ${VOCAB.counselor.lower}`}>
-                The admissions counselor who covers this {VOCAB.school.lower}.
-              </InfoTip>
-            </Label>
-            <OwnerSelect value={owner} onChange={setOwner} />
-          </div>
-
-          <DialogFooter className="mt-1">
-            <DialogClose render={<Button variant="outline" type="button" />}>Cancel</DialogClose>
+          <DialogFooter className="mx-0 mb-0 rounded-b-xl">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={isLoading}
+            >
+              {tc("cancel")}
+            </Button>
             <Button
               type="submit"
               className="ibl-button-primary"
               disabled={!name.trim() || isLoading}
             >
-              {isLoading ? <Spinner data-icon="inline-start" /> : null}
-              Create {VOCAB.school.lower}
+              {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+              {t("dialog.create")}
             </Button>
           </DialogFooter>
         </form>

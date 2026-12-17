@@ -1,32 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { EntityAvatar } from "@/components/crm/entity-avatar";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
-import { toastApiError } from "@/components/crm/people/crm-error";
+import { LoadError } from "@/components/crm/load-error";
+import { PersonAvatar } from "@/components/crm/people/person-avatar";
+import { LoadingScreen } from "@/components/loading-screen";
+import { useDebounced } from "@/hooks/use-debounced";
 import { useListPersonsQuery, useMergePersonsMutation } from "@/lib/crm/api";
-import { pluralize } from "@/lib/crm/format";
+import { toastApiError } from "@/lib/crm/errors";
 import type { Person } from "@/lib/crm/types";
 
+const PAGE_SIZE = 20;
+
 /**
- * Fold duplicate records into this prospect: their applications, activities
- * and tags move over and the duplicates are removed. Irreversible, so the final step
- * is a confirmation.
+ * Merge duplicates (pro-38 to pro-40): active prospects searched on the platform; the ones ticked
+ * hand their applications, activities and tags to this prospect and stay as inactive records.
  */
 export function PersonMergeDialog({
   open,
@@ -37,40 +39,39 @@ export function PersonMergeDialog({
   onOpenChange: (open: boolean) => void;
   person: Person;
 }) {
-  const { data, isLoading } = useListPersonsQuery({ page_size: 100 }, { skip: !open });
+  const t = useTranslations("prospects.merge");
+  const tc = useTranslations("common");
   const [merge, { isLoading: merging }] = useMergePersonsMutation();
   const [query, setQuery] = useState("");
+  const q = useDebounced(query.trim());
+  const { data, error, isLoading, refetch } = useListPersonsQuery(
+    { active: true, search: q || undefined, page_size: PAGE_SIZE },
+    { skip: !open },
+  );
   const [selected, setSelected] = useState<string[]>([]);
-  const [confirm, setConfirm] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
     setSelected([]);
-    setConfirm(false);
+    setConfirming(false);
   }, [open]);
 
-  const candidates = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (data?.results ?? [])
-      .filter((p) => p.id !== person.id)
-      .filter((p) =>
-        q ? [p.name, p.primary_email, p.job_title].some((v) => v?.toLowerCase().includes(q)) : true,
-      );
-  }, [data, person.id, query]);
-
+  // The prospect itself is never its own duplicate.
+  const candidates = (data?.results ?? []).filter((p) => p.id !== person.id);
   const toggle = (id: string) =>
-    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSelected((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
-  const runMerge = async () => {
+  const run = async () => {
     try {
       await merge({ primary_id: person.id, duplicate_ids: selected }).unwrap();
-      setConfirm(false);
+      setConfirming(false);
       onOpenChange(false);
-      toast.success(`Merged ${pluralize(selected.length, "record")} into ${person.name}`);
+      toast.success(t("merged", { count: selected.length, name: person.name }));
     } catch (err) {
-      setConfirm(false);
-      toastApiError(err, "Could not merge these prospects");
+      setConfirming(false);
+      toastApiError(err, t("failed"));
     }
   };
 
@@ -79,35 +80,31 @@ export function PersonMergeDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Merge duplicates into {person.name}</DialogTitle>
-            <DialogDescription>
-              Pick the duplicate records — the same student inquiring twice, say. Their
-              applications, activities and tags move onto {person.name}, and the duplicates are
-              deleted.
-            </DialogDescription>
+            <DialogTitle>{t("title", { name: person.name })}</DialogTitle>
+            <DialogDescription>{t("description", { name: person.name })}</DialogDescription>
           </DialogHeader>
-
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-gray-400" />
+            <Search
+              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+              aria-hidden
+            />
             <Input
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search prospects…"
-              className="pl-8"
-              aria-label="Search prospects to merge"
+              placeholder={t("search")}
+              aria-label={t("searchLabel")}
+              className="h-8 pl-8 text-sm"
             />
           </div>
-
           <div className="max-h-72 min-h-40 overflow-auto rounded-lg border border-[var(--border-color,#e5e7eb)]">
             {isLoading ? (
-              <div className="space-y-2 p-3">
-                {[0, 1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-9 w-full rounded-md" />
-                ))}
-              </div>
+              <LoadingScreen className="h-40 min-h-0" />
+            ) : error ? (
+              <LoadError error={error} onRetry={() => void refetch()} className="border-0" />
             ) : candidates.length === 0 ? (
               <p className="text-muted-foreground p-6 text-center text-sm">
-                {query.trim() ? "No matching prospects." : "There is no one else to merge yet."}
+                {q ? t("noMatch") : t("noOne")}
               </p>
             ) : (
               <ul className="divide-y divide-gray-100">
@@ -117,9 +114,9 @@ export function PersonMergeDialog({
                       <Checkbox
                         checked={selected.includes(p.id)}
                         onCheckedChange={() => toggle(p.id)}
-                        aria-label={`Merge ${p.name}`}
+                        aria-label={t("select", { name: p.name })}
                       />
-                      <EntityAvatar name={p.name} seed={p.id} kind="person" size="sm" />
+                      <PersonAvatar name={p.name} className="size-6 text-[10px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-gray-900">
                           {p.name}
@@ -136,29 +133,30 @@ export function PersonMergeDialog({
               </ul>
             )}
           </div>
-
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" type="button" />}>Cancel</DialogClose>
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              {tc("cancel")}
+            </Button>
             <Button
               variant="destructive"
-              disabled={selected.length === 0 || merging}
-              onClick={() => setConfirm(true)}
+              disabled={!selected.length || merging}
+              onClick={() => setConfirming(true)}
             >
-              Merge {selected.length ? pluralize(selected.length, "record") : "records"}
+              {t("submit", { count: selected.length })}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <ConfirmDialog
-        open={confirm}
-        onOpenChange={setConfirm}
-        title="Merge these records?"
-        description={`${pluralize(selected.length, "duplicate")} will be folded into ${person.name} and then deleted. This cannot be undone.`}
-        confirmLabel="Merge and delete duplicates"
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("confirmTitle")}
+        description={t("confirmBody", { count: selected.length, name: person.name })}
+        confirmLabel={t("confirm")}
         destructive
         loading={merging}
-        onConfirm={runMerge}
+        onConfirm={run}
       />
     </>
   );

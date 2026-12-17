@@ -2,14 +2,12 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  // tsconfig's `@/*`, for modules that import through it (the store).
   resolve: {
     alias: [{ find: /^@\//, replacement: fileURLToPath(new URL("./", import.meta.url)) }],
   },
   test: {
-    include: ["__tests__/**/*.test.ts"],
-    // The store test loads the SDK, whose ESM imports `next/navigation` without
-    // an extension (Node can't resolve it); bundled, it also loads in ~1 s.
+    include: ["__tests__/**/*.test.{ts,tsx}"],
+    // The SDK's ESM imports `next/navigation` without an extension; bundled, it loads.
     deps: {
       optimizer: {
         ssr: {
@@ -21,6 +19,13 @@ export default defineConfig({
           ],
         },
       },
+    },
+    // Constitution VI: every pure module at 95 % of lines; hooks and pages are journey-proven.
+    coverage: {
+      provider: "v8",
+      include: ["lib/**/*.ts"],
+      exclude: ["lib/**/use-*.ts", "**/*.d.ts"],
+      thresholds: { lines: 95, perFile: true },
     },
   },
 });

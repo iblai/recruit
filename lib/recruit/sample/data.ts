@@ -1,11 +1,11 @@
 /**
- * Recruit's sample on the community organization: the demo workspace
- * (`../demo-data.ts`, what `pnpm seed:demo` writes) as the platform returns
- * it — ids, timestamps, names and `app: "recruit"` on every record — with the
- * visitor and three counselors as owners. Deterministic; dates sit relative to
- * `now`. Relative imports only, like the demo data.
+ * Recruit's sample on the community platform: the demo workspace (`lib/recruit/demo-data.ts`,
+ * what `pnpm seed:demo` writes) as the platform returns it — ids, timestamps, names and
+ * `app: "recruit"` on every record — with the visitor and three counselors as owners, and
+ * enrolled students in each SIS status, which only the sample has. Deterministic; dates sit
+ * relative to `now`.
  */
-import { CRM_APP } from "../../crm/app";
+import { CRM_APP } from "@/lib/crm/app";
 import type {
   Activity,
   ActivityType,
@@ -20,18 +20,24 @@ import type {
   TagChip,
   WebForm,
   WebFormSubmission,
-} from "../../crm/types";
-import { ADMISSIONS_FUNNEL, ADMISSIONS_SOURCES, ADMISSIONS_STAGES } from "../admissions";
+} from "@/lib/crm/types";
+import config from "@/lib/iblai/config";
+import {
+  ADMISSIONS_FUNNEL,
+  ADMISSIONS_SOURCES,
+  ADMISSIONS_STAGES,
+  applicationTitle,
+} from "@/lib/recruit/admissions";
 import {
   DEMO_PROSPECTS,
   DEMO_SCHOOLS,
   DEMO_TAGS,
   DEMO_TERM,
+  demoApplicationTitle,
   demoLandingPage,
   lifecycleFor,
-} from "../demo-data";
-import { applicationTitle } from "../fields";
-import { newLandingPage, toWebForm } from "../landing-pages";
+} from "@/lib/recruit/demo-data";
+import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
 
 /** A record as the platform tags it with the app it belongs to. */
 export type Scoped<T> = T & { app: string };
@@ -84,9 +90,89 @@ const COUNSELORS: CrmMember[] = [
   },
 ];
 
+/**
+ * Enrolled students in each SIS status (spec 003, R15), after the seed's: a seed links no account
+ * and sends no invitation, so only the sample has them. `owner` indexes the sample's owners, one
+ * each among the active, so the visitor still owns a quarter of the active prospects.
+ */
+const SIS_STUDENTS: readonly {
+  name: string;
+  email: string;
+  program: string;
+  school: number;
+  owner: number;
+  /** Linked to an account: joining retires the prospect. */
+  joined?: boolean;
+  /** The invitation on the application: to `email` unless another is named; undated when it was waiting. */
+  invited?: { email?: string; waiting?: boolean };
+}[] = [
+  {
+    name: "Grace Mbeki",
+    email: "grace.mbeki@example.edu",
+    program: "B.S. Chemistry",
+    school: 2,
+    owner: 0,
+  },
+  {
+    name: "Tomás Herrera",
+    email: "tomas.herrera@example.edu",
+    program: "B.A. History",
+    school: 2,
+    owner: 2,
+    invited: {},
+  },
+  {
+    name: "Leila Karimi",
+    email: "leila.karimi@example.edu",
+    program: "B.S. Mathematics",
+    school: 1,
+    owner: 3,
+    invited: { waiting: true },
+  },
+  {
+    name: "Owen Fitzgerald",
+    email: "owen.fitzgerald@example.edu",
+    program: "B.A. English",
+    school: 1,
+    owner: 1,
+    invited: { email: "owen.fitz@example.com" },
+  },
+  {
+    name: "Zara Ahmed",
+    email: "zara.ahmed@example.edu",
+    program: "B.S. Physics",
+    school: 2,
+    owner: 1,
+    joined: true,
+  },
+];
+
 const pad = (n: number, width: number) => String(n).padStart(width, "0");
 /** A stable UUID: `kind` 1 prospects, 2 schools, 3 submissions. */
 const uuid = (kind: number, n: number) => `7ec0${pad(kind, 4)}-0000-4000-8000-${pad(n, 12)}`;
+
+/** The sample's one landing page, published "Request information", as the seed makes it. */
+export function sampleForm(now: Date): Scoped<WebForm> {
+  const page = toWebForm(newLandingPage(demoLandingPage(DEMO_TERM), now));
+  const made = new Date(now);
+  made.setUTCHours(9, 0, 0, 0);
+  made.setUTCDate(made.getUTCDate() - 30);
+  return {
+    id: 1,
+    platform: PLATFORM,
+    slug: page.slug!,
+    name: page.name!,
+    is_published: !!page.is_published,
+    fields: page.fields!,
+    routing: page.routing!,
+    metadata: page.metadata!,
+    success_title: page.success_title!,
+    success_message: page.success_message!,
+    app,
+    created_at: made.toISOString(),
+    updated_at: made.toISOString(),
+  };
+}
 
 /** The sample's owners: the visitor first, then three counselors. */
 export function sampleMembers(visitor: SampleVisitor): CrmMember[] {
@@ -203,13 +289,18 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
     const won = p.stage === "enrolled";
     const lost = p.stage === "withdrawn";
     const person = prospects[i];
+    const updated = at(-2 - (i % 6), 13);
+    // As the platform counts it: open and unchanged for the funnel's whole stale days.
+    const idle = Math.floor((now.getTime() - Date.parse(updated)) / DAY);
+    const rotten = pipeline.rotten_days ?? 0;
     return {
       id: 301 + i,
       platform: PLATFORM,
-      title: applicationTitle(p.name, p.program, DEMO_TERM),
+      title: demoApplicationTitle(p, DEMO_TERM),
       lead_value: (18000 + (i % 5) * 2500).toFixed(2),
       currency: "USD",
       status: won ? "won" : lost ? "lost" : "open",
+      is_stale: !won && !lost && rotten > 0 && idle >= rotten,
       ...(lost ? { lost_reason: "Chose another institution" } : {}),
       expected_close_date: day(20 + i * 5),
       closed_at: won || lost ? at(-3 - i, 16) : null,
@@ -230,9 +321,89 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
       },
       app,
       created_at: person.created_at,
-      updated_at: at(-2 - (i % 6), 13),
+      updated_at: updated,
     };
   });
+
+  // `SIS_KEY` (lib/recruit/sis.ts), spelled out: that file imports the CRM api, which imports this.
+  const sisRecord = (email: string, sent?: { at: string; by: CrmMember }) => ({
+    sis_invitation: {
+      email,
+      sent_at: sent?.at ?? null,
+      sent_by: sent?.by.id ?? null,
+      sent_by_name: sent?.by.name ?? null,
+    },
+  });
+  for (const [k, st] of SIS_STUDENTS.entries()) {
+    const i = DEMO_PROSPECTS.length + k;
+    const school = schools[st.school];
+    const owned = members[st.owner];
+    const invited =
+      st.invited &&
+      sisRecord(
+        st.invited.email ?? st.email,
+        st.invited.waiting ? undefined : { at: at(-30 + k, 14), by: owned },
+      );
+    const person: Scoped<Person> = {
+      id: uuid(1, i + 1),
+      platform: PLATFORM,
+      name: st.name,
+      primary_email: st.email,
+      emails: [st.email],
+      contact_numbers: [`+1 512 555 01${pad(i, 2)}`],
+      job_title: st.program,
+      organization: school.id,
+      organization_name: school.name,
+      owner: owned.id,
+      // Joining links the account and retires the prospect.
+      platform_user: st.joined ? 9201 : null,
+      lifecycle_stage: lifecycleFor("enrolled"),
+      active: !st.joined,
+      tags: [],
+      metadata: {
+        graduation_year: "2027",
+        entry_term: DEMO_TERM,
+        entry_type: "first_year",
+        residency: "in_state",
+        gpa: Number((3.2 + (i % 8) / 10).toFixed(1)),
+      },
+      app,
+      created_at: at(-100 + 7 * k, 11),
+      updated_at: at(-25 + k, 15),
+    };
+    prospects.push(person);
+    applications.push({
+      id: 301 + i,
+      platform: PLATFORM,
+      title: applicationTitle(st.name, st.program, DEMO_TERM),
+      lead_value: (18000 + (i % 5) * 2500).toFixed(2),
+      currency: "USD",
+      status: "won",
+      is_stale: false,
+      expected_close_date: day(-40 + k),
+      // Over a month back, so this month’s figures stay the seed’s.
+      closed_at: at(-40 + k, 16),
+      person: person.id,
+      person_name: person.name,
+      organization: school.id,
+      organization_name: school.name,
+      pipeline: pipeline.id,
+      stage: stageOf("enrolled").id,
+      source: sources[(i + 1) % sources.length].id,
+      owner: owned.id,
+      tags: [],
+      metadata: {
+        program: st.program,
+        term: DEMO_TERM,
+        entry_type: "first_year",
+        financial_aid: i % 2 === 0,
+        ...invited,
+      },
+      app,
+      created_at: person.created_at,
+      updated_at: at(-24 + k, 13),
+    });
+  }
 
   const activity = (
     id: number,
@@ -288,22 +459,8 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
     ),
   ];
 
-  const input = toWebForm(newLandingPage(demoLandingPage(DEMO_TERM)));
-  const form: Scoped<WebForm> = {
-    id: 1,
-    platform: PLATFORM,
-    slug: input.slug ?? "request-information",
-    name: input.name ?? "Request information",
-    is_published: input.is_published ?? true,
-    fields: input.fields ?? [],
-    routing: input.routing!,
-    metadata: input.metadata ?? {},
-    success_title: input.success_title ?? "",
-    success_message: input.success_message ?? "",
-    app,
-    created_at: at(-30, 9),
-    updated_at: at(-30, 9),
-  };
+  // The page's sign-ups: the prospects who came in through it, newest first.
+  const form = sampleForm(now);
   const submissions: WebFormSubmission[] = DEMO_PROSPECTS.flatMap((p, i) =>
     p.tags.includes("Web inquiry")
       ? [
@@ -311,14 +468,14 @@ export function buildSample(now: Date, visitor: SampleVisitor): Sample {
             id: uuid(3, i + 1),
             person: prospects[i].id,
             deal: applications[i].id,
-            answers: { name: p.name, email: p.email, program: p.program },
+            answers: { first_name: p.name.split(" ")[0], email: p.email, program: p.program },
             utm: { utm_source: "search", utm_campaign: "fall-open-house" },
-            page_url: `/p/main/${form.slug}`,
+            page_url: `/p/${config.mainTenantKey()}/${form.slug}`,
             created_at: prospects[i].created_at,
           },
         ]
       : [],
-  );
+  ).reverse();
 
   return {
     members,

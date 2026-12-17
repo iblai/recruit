@@ -1,107 +1,128 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { CircleAlert } from "lucide-react";
 import { Chat, type ChatConfig } from "@iblai/iblai-js/web-containers/next";
 import {
+  RemoteEvents,
+  eventBus,
+  sessionCacheKey,
   useAxdToken,
   useCachedSessionId,
   useUserTenants,
   useUsername,
+  useSubscriptionConfig,
   useVisitingTenant,
 } from "@iblai/iblai-js/web-utils";
 import { useAdminMode } from "@/components/crm/admin-mode";
+import { EmptyState } from "@/components/crm/empty-state";
+import { useOpenBilling } from "@/components/house/credit-exhaustion";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
 import { redirectToAuthSpa } from "@/lib/iblai/auth-utils";
 import config from "@/lib/iblai/config";
-import { useAgentPermissions } from "@/lib/recruit/use-agent-permissions";
+import { dispatchCreditsExhausted } from "@/lib/iblai/credits";
+import { useAgentAccess } from "@/lib/recruit/use-agent-permissions";
+
+/** A fresh thread in the chat on screen, through the SDK's own New chat (home-03, home-20). */
+export const startNewConversation = () => eventBus.emit(RemoteEvents.newChat);
 
 /**
- * The conversation with the Chief of Staff — the SDK's in-process `Chat`
- * surface (message stream, attachments, voice, prompt gallery), for the
- * organization in the URL. Nothing is styled or overridden on the SDK
- * component itself.
- *
- * Session handling follows /iblai-vibe-agent-chat: the SDK reads its cached
- * session map once at mount, so `?session=<id>` (resume) and `?new=<nonce>`
- * (fresh chat) are seeded before mounting, and the component is keyed on them
- * — that key is the only legitimate remount.
+ * The conversation with the Chief of Staff: the SDK's `Chat` as shipped, mounted once the member's
+ * permission to chat is in. On Home, `?session=<id>` resumes a thread (home-04) and `?new=<nonce>`
+ * starts one (home-24).
  */
-export function ChiefOfStaffChat({ agentId }: { agentId: string }) {
+export function ChiefOfStaffChat({
+  agentId,
+  onHome = false,
+}: {
+  agentId: string;
+  onHome?: boolean;
+}) {
   return (
-    <Suspense fallback={null}>
-      <ChatInner agentId={agentId} />
+    <Suspense fallback={<LoadingScreen className="min-h-0 flex-1" />}>
+      <ChatInner agentId={agentId} onHome={onHome} />
     </Suspense>
   );
 }
 
-function ChatInner({ agentId }: { agentId: string }) {
+function ChatInner({ agentId, onHome }: { agentId: string; onHome: boolean }) {
+  const t = useTranslations("chiefOfStaff");
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { tenantKey, href } = useSession();
   const { adminMode } = useAdminMode();
-  useAgentPermissions(agentId, tenantKey);
-
-  const restoreSessionId = searchParams.get("session") ?? undefined;
-  const newParam = searchParams.get("new") ?? undefined;
-  const [cachedSessionId, saveCachedSessionId] = useCachedSessionId();
-  const [seededFor, setSeededFor] = useState<string | undefined>(
-    restoreSessionId || newParam ? undefined : "none",
-  );
-  useEffect(() => {
-    if (!agentId) {
-      setSeededFor("none");
-      return;
-    }
-    const map = { ...((cachedSessionId ?? {}) as Record<string, string>) };
-    if (restoreSessionId) {
-      if (map[agentId] !== restoreSessionId) {
-        saveCachedSessionId({ ...map, [agentId]: restoreSessionId });
-      }
-      setSeededFor(restoreSessionId);
-    } else if (newParam) {
-      if (map[agentId]) {
-        delete map[agentId];
-        saveCachedSessionId(map);
-      }
-      setSeededFor(`new:${newParam}`);
-    } else {
-      setSeededFor("none");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restoreSessionId, newParam, agentId]);
-  const sessionReady = restoreSessionId
-    ? seededFor === restoreSessionId
-    : newParam
-      ? seededFor === `new:${newParam}`
-      : true;
-
+  const { mainTenantKey } = useSubscriptionConfig();
+  const openBilling = useOpenBilling();
+  const access = useAgentAccess(agentId, tenantKey);
   const username = useUsername();
   const axdToken = useAxdToken();
   const { userTenants } = useUserTenants();
   const { visitingTenant } = useVisitingTenant();
+  const [cachedSessionId, saveCachedSessionId] = useCachedSessionId();
+
+  // The SDK reads its session map (`<platform>:<agent>`) once, at mount: a linked thread goes first.
+  const resume = onHome ? searchParams.get("session") : null;
+  const [seeded, setSeeded] = useState(!resume);
+  useEffect(() => {
+    if (!resume) return;
+    const map = { ...((cachedSessionId ?? {}) as Record<string, string>) };
+    const key = sessionCacheKey(tenantKey, agentId);
+    if (map[key] !== resume) saveCachedSessionId({ ...map, [key]: resume });
+    setSeeded(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per link
+  }, [resume, agentId, tenantKey]);
+
+  // `?new`: a fresh thread once the chat holds a session; the address loses the marker once it's in.
+  const fresh = onHome ? searchParams.get("new") : null;
+  // The session the fresh thread replaces; the SDK calls back on every render, not only on a change.
+  const pending = useRef<{ from?: string } | null>(null);
+  useEffect(() => {
+    pending.current = fresh ? {} : null;
+  }, [fresh]);
+  const onSessionChange = (sessionId: string) => {
+    const wait = pending.current;
+    if (!wait) return;
+    if (wait.from === undefined) {
+      wait.from = sessionId;
+      startNewConversation();
+    } else if (sessionId !== wait.from) {
+      pending.current = null;
+      router.replace(pathname);
+    }
+  };
+
+  if (access === "loading" || !seeded) return <LoadingScreen className="min-h-0 flex-1" />;
+  if (access !== "allowed")
+    return (
+      <EmptyState
+        className="m-4"
+        icon={<CircleAlert aria-hidden />}
+        title={access === "refused" ? t("refusedTitle") : t("failedTitle")}
+        description={access === "refused" ? t("refusedBody") : t("failedBody")}
+      />
+    );
 
   const chatConfig: ChatConfig = {
     baseWsUrl: () => config.baseWsUrl(),
     supportEmail: () => config.supportEmail(),
     authUrl: () => config.authUrl(),
-    mainTenantKey: config.mainTenantKey(),
-    navigateToAdminBilling: () =>
-      window.open(
-        `${config.osUrl()}/platform/${encodeURIComponent(tenantKey)}`,
-        "_blank",
-        "noopener",
-      ),
+    dmUrl: () => config.dmUrl(),
+    mainTenantKey,
+    // Through the page's handler, whose repeat gate also sees the data layer's copy of a refusal.
+    on402Error: (data: unknown) => dispatchCreditsExhausted(data),
+    navigateToAdminBilling: openBilling,
     navigateToExplore: () => router.push(href()),
     navigateToMentor: () => router.push(href()),
+    onSessionChange,
   };
-
-  if (!tenantKey || !agentId || !sessionReady) return null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <Chat
-        key={`${agentId}:${restoreSessionId ?? ""}:${newParam ?? ""}`}
         isPreviewMode={false}
         mentorId={agentId}
         tenantKey={tenantKey}
@@ -112,6 +133,7 @@ function ChatInner({ agentId }: { agentId: string }) {
         visitingTenant={visitingTenant}
         axdToken={axdToken ?? ""}
         userIsStudent={!adminMode}
+        showConversationStarters
         showExploreMentors={false}
       />
     </div>

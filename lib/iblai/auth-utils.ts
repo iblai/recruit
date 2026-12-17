@@ -1,7 +1,7 @@
 /**
- * ibl.ai auth helpers — thin wrappers over the SDK's auth utilities so every
- * redirect, logout and organization switch goes through the same hosted
- * round trip the OS uses (login.<domain>/login?app=…&redirect-to=…&tenant=…).
+ * Sign-in, sign-out and platform switches, through the SDK's helpers and the same hosted
+ * round trip the OS uses (`login.<domain>/login?app=…&redirect-to=…&tenant=…`). The browser
+ * goes to the sign-in app directly: recruit's server holds no sign-in hop (constitution II).
  */
 import {
   redirectToAuthSpa as sdkRedirectToAuthSpa,
@@ -9,8 +9,8 @@ import {
   handleTenantSwitch as sdkHandleTenantSwitch,
   clearCurrentTenantCookie,
 } from "@iblai/iblai-js/web-utils";
-
-import config from "./config";
+import config from "@/lib/iblai/config";
+import { isTauri, readShell } from "@/lib/iblai/native";
 
 export const LOCAL_STORAGE_KEYS = {
   CURRENT_TENANT: "current_tenant",
@@ -21,52 +21,21 @@ export const LOCAL_STORAGE_KEYS = {
   AXD_TOKEN_EXPIRES: "axd_token_expires",
   DM_TOKEN: "dm_token",
   DM_TOKEN_EXPIRES: "dm_token_expires",
-  EDX_TOKEN_KEY: "edx_jwt_token",
   REDIRECT_TO: "redirect-to",
   VISITING_TENANT: "visiting_tenant",
 } as const;
 
-export const QUERY_PARAMS = {
-  APP: "app",
-  REDIRECT_TO: "redirect-to",
-  TENANT: "tenant",
-} as const;
+const QUERY_PARAMS = { app: "app", redirectTo: "redirect-to", tenant: "tenant" } as const;
 
-/** Check if running inside a Tauri app. */
-export function isTauri(): boolean {
-  if (typeof window === "undefined") return false;
-  return "__TAURI_INTERNALS__" in window || "__TAURI__" in window;
-}
-
-/** Check if running inside a Tauri mobile app (iOS/Android). */
-export function isTauriMobile(): boolean {
-  if (!isTauri()) return false;
-  return /android|iphone|ipad|ipod/i.test(navigator.userAgent);
-}
-
-/** Non-expired session token present? */
+/** A session token that has not expired. */
 export function hasNonExpiredAuthToken(): boolean {
   if (typeof window === "undefined") return false;
-  try {
-    const token = localStorage.getItem(LOCAL_STORAGE_KEYS.AXD_TOKEN);
-    if (!token) return false;
-    const expiry = localStorage.getItem(LOCAL_STORAGE_KEYS.AXD_TOKEN_EXPIRES);
-    if (!expiry) return true;
-    return new Date(expiry) > new Date();
-  } catch {
-    return false;
-  }
+  if (!localStorage.getItem(LOCAL_STORAGE_KEYS.AXD_TOKEN)) return false;
+  const expiry = localStorage.getItem(LOCAL_STORAGE_KEYS.AXD_TOKEN_EXPIRES);
+  return !expiry || new Date(expiry) > new Date();
 }
 
-/** Whether a user is signed in (has a session token). */
-export function isLoggedIn(): boolean {
-  return hasNonExpiredAuthToken();
-}
-
-/**
- * Redirect the browser to the ibl.ai Auth SPA for login (or logout + login).
- * Signature matches what the SDK's AuthProvider / TenantProvider expect.
- */
+/** To the sign-in app (or out, then in again); the signature the SDK's providers expect. */
 export async function redirectToAuthSpa(
   redirectTo?: string,
   platformKey?: string,
@@ -74,49 +43,41 @@ export async function redirectToAuthSpa(
   saveRedirect = true,
   explicitUserAction = false,
 ) {
+  // A locked build signs in to its own platform only (nat-21).
+  const { locked } = await readShell();
   return sdkRedirectToAuthSpa({
     redirectTo,
-    platformKey,
+    platformKey: locked || platformKey,
     logout,
     saveRedirect,
     forceRedirect: explicitUserAction,
     authUrl: config.authUrl(),
     appName: config.iblPlatform(),
-    queryParams: {
-      app: QUERY_PARAMS.APP,
-      redirectTo: QUERY_PARAMS.REDIRECT_TO,
-      tenant: QUERY_PARAMS.TENANT,
-    },
+    queryParams: QUERY_PARAMS,
     redirectPathStorageKey: LOCAL_STORAGE_KEYS.REDIRECT_TO,
     hasNonExpiredAuthToken,
-    preserveTokenKey: LOCAL_STORAGE_KEYS.EDX_TOKEN_KEY,
-    authRedirectProxy: "/api/auth-redirect",
-    isNativeApp: () => isTauri(),
+    isNativeApp: isTauri,
     scheme: config.tauriCustomScheme(),
   });
 }
 
-/** Log out: clear the session and go through the Auth SPA's logout. */
+/** Sign out through the sign-in app, back to recruit's address. */
 export function handleLogout() {
   sdkHandleLogout({
     authUrl: config.authUrl(),
-    redirectUrl: typeof window !== "undefined" ? window.location.origin : undefined,
+    redirectUrl: config.appUrl(),
     tenantStorageKey: LOCAL_STORAGE_KEYS.TENANT,
   });
 }
 
-/**
- * Switch the active organization: clears storage, re-enters the Auth SPA with
- * `tenant=<new>` and broadcasts to other tabs. We land on `/`, which sends the
- * user to `/platform/<new org>`.
- */
-export async function handleTenantSwitch(tenantKey: string, saveRedirect = false) {
-  await sdkHandleTenantSwitch(tenantKey, {
+/** Sign in again for `tenantKey`, telling the other tabs; recruit's root then opens it. */
+export function handleTenantSwitch(tenantKey: string, saveRedirect = false) {
+  return sdkHandleTenantSwitch(tenantKey, {
     authUrl: config.authUrl(),
+    redirectUrl: config.appUrl(),
     redirectPathStorageKey: LOCAL_STORAGE_KEYS.REDIRECT_TO,
-    preserveTokenKey: LOCAL_STORAGE_KEYS.EDX_TOKEN_KEY,
     tenantStorageKey: LOCAL_STORAGE_KEYS.TENANT,
-    queryParams: { tenant: QUERY_PARAMS.TENANT, redirectTo: QUERY_PARAMS.REDIRECT_TO },
+    queryParams: { tenant: QUERY_PARAMS.tenant, redirectTo: QUERY_PARAMS.redirectTo },
     saveRedirect,
     clearCurrentTenantCookie,
   });

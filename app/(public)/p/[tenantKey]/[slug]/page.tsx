@@ -1,89 +1,68 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { NextIntlClientProvider } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { cache } from "react";
 import { LandingPageView } from "@/components/landing/landing-page-view";
-import { fromPublicWebForm, newLandingPage, type LandingPage } from "@/lib/recruit/landing-pages";
-import { institutionBranding } from "@/lib/recruit/org-settings";
-import { readOrgMetadata, readPublicWebForm } from "@/lib/recruit/settings-server";
-
-/**
- * `/p/<org>/<slug>` — a published landing page, server-rendered from the
- * platform's public read of the web form, branded from the organization's
- * public metadata. No session, no SDK bundle. Unpublished or unknown pages
- * show a neutral "not available" state (never a hint about what exists).
- */
-export const dynamic = "force-dynamic";
+import { pageMetadata, readPublicPage } from "@/lib/recruit/public-page";
+import { forwardedSettings } from "@/lib/security/policy";
+import messages from "@/messages/en.json";
 
 type Params = Promise<{ tenantKey: string; slug: string }>;
 
-async function load(params: Params) {
-  const { tenantKey, slug } = await params;
-  const org = decodeURIComponent(tenantKey);
-  // A built-in sample for local design work only — never in production.
-  if (org === "__sample__" && process.env.NODE_ENV !== "production") {
-    return {
-      org,
-      page: samplePage(slug),
-      branding: {
-        name: "Northfield University",
-        logoUrl: "",
-        accentColor: "#0058cc",
-        contactEmail: "admissions@northfield.edu",
-      },
-    };
+function decoded(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return "";
   }
-  const [form, metadata] = await Promise.all([readPublicWebForm(org, slug), readOrgMetadata(org)]);
-  return {
-    org,
-    page: form ? fromPublicWebForm(form) : undefined,
-    branding: institutionBranding(metadata, org),
-  };
 }
+
+// One read per request, shared by the link preview and the page; nothing outlives the request.
+const load = cache(async (tenantKey: string, slug: string) =>
+  readPublicPage(decoded(tenantKey), decoded(slug), forwardedSettings(await headers())),
+);
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const { page, branding } = await load(params);
-  if (!page) return { title: "Page not available", robots: { index: false } };
-  return {
-    title: `${page.title} · ${branding.name}`,
-    description: page.subheadline || page.headline,
-    openGraph: {
-      title: page.headline,
-      description: page.subheadline,
-      ...(page.heroImageUrl && { images: [page.heroImageUrl] }),
-    },
-  };
+  const { tenantKey, slug } = await params;
+  const t = await getTranslations("landing");
+  return pageMetadata(await load(tenantKey, slug), t("unavailable.tab"));
 }
 
+/** `/p/<platform>/<slug>` (FR-104): a published landing page, rendered per request, no sign-in. */
 export default async function PublicLandingPage({ params }: { params: Params }) {
-  const { org, page, branding } = await load(params);
-  if (!page) {
+  const { tenantKey, slug } = await params;
+  const result = await load(tenantKey, slug);
+  const t = await getTranslations("landing");
+
+  if (result.state !== "page") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-6">
+      <main className="flex min-h-dvh items-center justify-center bg-[#f7f8fa] px-6">
         <div className="max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-          <h1 className="text-lg font-semibold text-gray-900">This page is not available</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            The link may be out of date or the page has not been published yet. Please contact the
-            admissions office directly.
-          </p>
+          {result.state === "failed" ? (
+            <h1 className="text-lg font-semibold text-gray-900">{t("failed")}</h1>
+          ) : (
+            <>
+              <h1 className="text-lg font-semibold text-gray-900">{t("unavailable.title")}</h1>
+              <p className="mt-2 text-sm text-gray-600">{t("unavailable.body")}</p>
+            </>
+          )}
         </div>
       </main>
     );
   }
-  return <LandingPageView page={page} org={org} branding={branding} />;
-}
 
-function samplePage(slug: string): LandingPage {
-  return newLandingPage({
-    slug,
-    title: "Request information",
-    headline: "Find your place at Northfield.",
-    subheadline:
-      "Tell us a little about yourself and an admissions counselor will reach out with program details, visit dates and scholarship information.",
-    highlights: [
-      "A counselor who knows your program, not a call center",
-      "Scholarship and financial-aid estimates within days",
-      "Invitations to Preview Days and virtual info sessions",
-    ],
-    program: "",
-    term: "Fall 2027",
-    published: true,
-  });
+  // The visitor's form is the one part that runs in the browser; it gets its own words only.
+  return (
+    <NextIntlClientProvider messages={{ landing: messages.landing }}>
+      <LandingPageView
+        page={result.page}
+        platform={decoded(tenantKey)}
+        branding={result.branding}
+        chatSrc={result.chatSrc}
+        tags={result.tags}
+        sample={result.sample}
+      />
+    </NextIntlClientProvider>
+  );
 }

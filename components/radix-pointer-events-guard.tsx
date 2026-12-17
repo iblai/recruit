@@ -1,12 +1,12 @@
 "use client";
 import { useEffect } from "react";
 
-// Host recovery for an SDK defect: the bundled prompt-gallery dialog tears down
-// leaving `document.body { pointer-events: none }` and stray `inert` /
-// `aria-hidden` on siblings, which makes the whole app unclickable. Clears the
-// lock only when no Radix dialog is open. Recovery, not a root-cause fix.
+// Waiting on the SDK's dialogs closing cleanly (spec.md, Waiting): a bundled Radix dialog can tear
+// down leaving `body { pointer-events: none }` and stray `inert` / `aria-hidden` on its siblings,
+// and the whole app stops taking clicks. Clears the lock only when no dialog or popup is open, Base
+// UI's (`data-base-ui-inert` on the page around it) included. Delete with the SDK's fix.
 const OPEN =
-  '[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"],[data-radix-popper-content-wrapper]';
+  '[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"],[data-radix-popper-content-wrapper],[data-base-ui-inert]';
 function recover() {
   if (document.querySelector(OPEN)) return;
   if (document.body.style.pointerEvents === "none") document.body.style.pointerEvents = "";

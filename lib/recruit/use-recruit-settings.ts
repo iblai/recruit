@@ -1,66 +1,53 @@
 "use client";
 
 /**
- * The app's organization settings (`metadata.apps.recruit`) in the browser,
- * for the organization in the URL. Any member can read (public metadata);
- * writes need an org admin — the platform answers 403 otherwise — and always
- * GET → merge → PUT so the OS's own keys and other apps' namespaces survive.
+ * Recruit's settings in the browser for the platform in the address: `apps.recruit` of its public
+ * metadata, read and written through the SDK, and the sample's on the community platform (smp-15).
  */
-import { useCallback, useMemo } from "react";
-import {
-  useGetTenantMetadataQuery,
-  useUpdateTenantMetadataMutation,
-} from "@iblai/iblai-js/data-layer";
+import { useDispatch } from "react-redux";
+import { tenantApiSlice, useGetTenantMetadataQuery } from "@iblai/iblai-js/data-layer";
+import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
-import {
-  mergeRecruitSettings,
-  readRecruitSettings,
-  institutionBranding,
-  type RecruitSettings,
-} from "@/lib/recruit/org-settings";
-
-type OrgMetadataResponse = { metadata?: Record<string, unknown>; [k: string]: unknown };
-type PlatformPublicMetadataBody = NonNullable<
-  Parameters<ReturnType<typeof useUpdateTenantMetadataMutation>[0]>[0][0]["requestBody"]
->;
+import { platformFetch } from "@/lib/iblai/platform";
+import { readRecruitSettings, recruitWrite } from "@/lib/recruit/org-settings";
+import { pageBranding } from "@/lib/recruit/public-page";
+import { samplePublicSettings } from "@/lib/recruit/sample/respond";
+import type { PublicSettings } from "@/lib/security/policy";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 export function useRecruitSettings() {
-  const { tenantKey: org } = useSession();
-  // The tenant slice takes its args as a one-element tuple.
-  const query = useGetTenantMetadataQuery([{ org }], { skip: !org });
-  const [mutate, mutation] = useUpdateTenantMetadataMutation();
-  const current = query.data as OrgMetadataResponse | undefined;
-
-  const settings = useMemo<RecruitSettings>(
-    () => readRecruitSettings(current?.metadata),
-    [current],
-  );
-  const branding = useMemo(() => institutionBranding(current?.metadata, org), [current, org]);
-  /** The Chief of Staff: pinned by env, else what an admin set up. */
-  const agentId = config.defaultAgentId() || settings.agentId || "";
-
-  const update = useCallback(
-    async (patch: Partial<RecruitSettings>, remove: string[] = []) => {
-      // Re-read right before writing: PUT replaces the object, and another
-      // admin (or the Chief of Staff) may have changed it since this page loaded.
-      const latest = (await query.refetch().unwrap()) as OrgMetadataResponse;
-      const metadata = mergeRecruitSettings(latest?.metadata, patch, remove);
-      await mutate([
-        { org, requestBody: { metadata } as unknown as PlatformPublicMetadataBody },
-      ]).unwrap();
-    },
-    [mutate, org, query],
-  );
-
+  const { tenantKey } = useSession();
+  const sample = useSampleMode();
+  const dispatch = useDispatch();
+  const query = useGetTenantMetadataQuery([{ org: tenantKey }], { skip: !tenantKey || sample });
+  const settings = sample ? samplePublicSettings(tenantKey) : (query.data as PublicSettings);
+  const recruit = readRecruitSettings(settings?.metadata);
   return {
-    settings,
-    branding,
-    agentId,
-    update,
-    isLoading: query.isLoading,
-    isSaving: mutation.isLoading,
-    error: query.error ?? mutation.error,
+    settings: recruit,
+    /** The Chief of Staff: one pinned at build time, else the platform's; none on the community platform. */
+    agentId: sample ? "" : config.defaultAgentId() || recruit.agentId || "",
+    branding: pageBranding(settings ?? null, tenantKey),
+    /** The platform's public settings as read: a preview brands from them. */
+    publicSettings: settings,
+    /** False once a read failed, even while it is asked again: a reader remounted on it would ask again, in a loop. */
+    isLoading: !sample && query.isLoading && !query.error,
+    error: sample ? undefined : query.error,
     refetch: query.refetch,
+    /** Writes `patch` (an emptied value unsets its key); false when the sample opened the upgrade dialog instead. */
+    update: async (patch: Record<string, unknown>) => {
+      if (sample) {
+        openHouseUpgrade(dispatch);
+        return false;
+      }
+      // Not through the SDK's mutation: its failures reach here as `{}`, and a refusal must keep
+      // the platform's words (rec-36). Its reads refresh as after its own write.
+      await platformFetch(`/api/core/orgs/${encodeURIComponent(tenantKey)}/metadata/`, {
+        method: "PUT",
+        body: recruitWrite(patch),
+      });
+      dispatch(tenantApiSlice.util.invalidateTags(["TenantMetadata"]));
+      return true;
+    },
   };
 }

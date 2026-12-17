@@ -3,16 +3,11 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 /**
- * Org admins can view the CRM exactly as a member sees it (the OS's User /
- * Admin switch). View preference only — anything that must stay admin-only
- * regardless of the switch keys on `useSession().isAdmin`.
- * Kept per organization in localStorage; signing out or switching clears it.
+ * The OS's User / Admin switch (FR-015): an admin sees recruit as members do in User mode. A view
+ * preference only; what must stay admin-only keys on `useSession().isAdmin`. Kept per platform
+ * under `recruit:user-mode:<platform>`.
  */
-type AdminMode = {
-  isAdmin: boolean;
-  adminMode: boolean;
-  setAdminMode: (on: boolean) => void;
-};
+type AdminMode = { isAdmin: boolean; adminMode: boolean; setAdminMode: (on: boolean) => void };
 
 const AdminModeContext = createContext<AdminMode>({
   isAdmin: false,
@@ -43,6 +38,4 @@ export function AdminModeProvider({
   );
 }
 
-export function useAdminMode() {
-  return useContext(AdminModeContext);
-}
+export const useAdminMode = () => useContext(AdminModeContext);

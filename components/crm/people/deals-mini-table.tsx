@@ -1,26 +1,52 @@
 "use client";
 
-import { useMemo } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Handshake, Plus } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/crm/empty-state";
-import { DealStatusBadge } from "@/components/crm/badges";
+import { LoadError } from "@/components/crm/load-error";
+import { PaginationBar } from "@/components/crm/pagination-bar";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
-import { useListDealsQuery, useListPipelinesQuery } from "@/lib/crm/api";
+import { useGetPipelineQuery, useListDealsQuery } from "@/lib/crm/api";
 import { formatCurrency, formatDate } from "@/lib/crm/format";
-import { VOCAB } from "@/lib/recruit/vocabulary";
+import type { Deal } from "@/lib/crm/types";
+import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 50;
 
 const th =
-  "h-9 whitespace-nowrap px-4 text-left text-xs font-medium tracking-wide text-muted-foreground";
+  "text-muted-foreground h-9 border-b border-gray-100 px-4 text-left text-xs font-medium whitespace-nowrap";
 const td = "border-b border-gray-100 px-4 py-2 align-middle";
 
+/** A stage's name, read from its funnel (one read per funnel, never a capped list of them). */
+function StageName({ deal }: { deal: Deal }) {
+  const t = useTranslations("prospects.applications");
+  const { currentData, isError } = useGetPipelineQuery(deal.pipeline);
+  const name = currentData?.stages.find((s) => s.id === deal.stage)?.name;
+  return <>{name ?? (currentData || isError ? t("stageId", { id: String(deal.stage) }) : null)}</>;
+}
+
+/** An application's status: a grey chip, its dot green once enrolled. */
+function StatusChip({ status }: { status: Deal["status"] }) {
+  const t = useTranslations("prospects.applications.status");
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-gray-700">
+      <span
+        className={cn("size-1.5 rounded-full", status === "won" ? "bg-emerald-500" : "bg-gray-400")}
+        aria-hidden
+      />
+      {t(status)}
+    </span>
+  );
+}
+
 /**
- * The applications (CRM deals) attached to a prospect or a school, as a
- * compact table on the record's "Applications" tab. Stage names come from
- * the funnels the org has configured; the link goes to the Applications module.
+ * A prospect's or a school's applications, paged by the platform (pro-30), with New application
+ * prefilled with the record.
  */
 export function DealsMiniTable({
   person,
@@ -29,129 +55,108 @@ export function DealsMiniTable({
 }: {
   person?: string;
   organization?: string;
-  emptyDescription?: string;
+  emptyDescription: string;
 }) {
+  const t = useTranslations("prospects.applications");
   const router = useRouter();
   const { href } = useSession();
-  const { data, isLoading } = useListDealsQuery(
-    { person, organization, page_size: 50 },
-    { skip: !person && !organization },
+  const [page, setPage] = useState(1);
+  const { data, isLoading, error, refetch } = useListDealsQuery({
+    person,
+    organization,
+    page,
+    page_size: PAGE_SIZE,
+  });
+  const newHref = href(
+    `/applications?new=1&${person ? `person=${person}` : `organization=${organization}`}`,
   );
-  const { data: pipelines } = useListPipelinesQuery({ page_size: 100 });
+  const newButton = (size: "sm" | "default") => (
+    <Button
+      size={size}
+      variant={size === "sm" ? "outline" : "default"}
+      className={size === "sm" ? undefined : "ibl-button-primary"}
+      render={<Link href={newHref} />}
+    >
+      <Plus data-icon="inline-start" aria-hidden /> {t("new")}
+    </Button>
+  );
 
-  const stageNames = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const p of pipelines?.results ?? []) {
-      for (const s of p.stages ?? []) map.set(s.id, s.name);
-    }
-    return map;
-  }, [pipelines]);
-
-  const newDealHref = person
-    ? href(`/applications?new=1&person=${person}`)
-    : href(`/applications?new=1&organization=${organization ?? ""}`);
-
-  const deals = data?.results ?? [];
-
-  if (isLoading) {
-    return (
-      <div className="space-y-2">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-11 w-full rounded-lg" />
-        ))}
-      </div>
-    );
-  }
-
-  if (!deals.length) {
+  if (isLoading) return <LoadingScreen className="h-40 min-h-0 bg-transparent" />;
+  if (error) return <LoadError error={error} onRetry={() => void refetch()} />;
+  if (!data?.count)
     return (
       <EmptyState
-        icon={<Handshake />}
-        title={`No ${VOCAB.application.lowerMany} yet`}
-        description={
-          emptyDescription ??
-          `Start an ${VOCAB.application.lower} to track this ${VOCAB.prospect.lower} through the ${VOCAB.funnel.lower}.`
-        }
-        action={
-          <Button className="ibl-button-primary" size="sm" onClick={() => router.push(newDealHref)}>
-            <Plus data-icon="inline-start" /> New {VOCAB.application.lower}
-          </Button>
-        }
+        icon={<FileText aria-hidden />}
+        title={t("emptyTitle")}
+        description={emptyDescription}
+        action={newButton("default")}
       />
     );
-  }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-4 py-2">
         <span className="text-muted-foreground text-xs font-medium">
-          {data?.count ?? deals.length}{" "}
-          {(data?.count ?? deals.length) === 1
-            ? VOCAB.application.lower
-            : VOCAB.application.lowerMany}
+          {t("count", { count: data.count })}
         </span>
-        <Button variant="outline" size="sm" onClick={() => router.push(newDealHref)}>
-          <Plus data-icon="inline-start" /> New {VOCAB.application.lower}
-        </Button>
+        {newButton("sm")}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[42rem] border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th scope="col" className={`${th} border-b border-gray-100`}>
-                {VOCAB.application.one}
-              </th>
-              <th scope="col" className={`${th} border-b border-gray-100`}>
-                Status
-              </th>
-              <th scope="col" className={`${th} border-b border-gray-100`}>
-                {VOCAB.value}
-              </th>
-              <th scope="col" className={`${th} border-b border-gray-100`}>
-                Stage
-              </th>
-              <th scope="col" className={`${th} border-b border-gray-100`}>
-                {VOCAB.deadline}
-              </th>
+              {(["application", "status", "value", "stage", "deadline"] as const).map((column) => (
+                <th key={column} scope="col" className={th}>
+                  {t(`columns.${column}`)}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {deals.map((d) => (
-              <tr
-                key={d.id}
-                onClick={() => router.push(href(`/applications/${d.id}`))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") router.push(href(`/applications/${d.id}`));
-                }}
-                tabIndex={0}
-                className="cursor-pointer transition-colors outline-none hover:bg-gray-50 focus-visible:bg-gray-50"
-              >
-                <td className={td}>
-                  <Link
-                    href={href(`/applications/${d.id}`)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="font-medium text-gray-900 hover:text-[#0058cc]"
-                  >
-                    {d.title}
-                  </Link>
-                </td>
-                <td className={td}>
-                  <DealStatusBadge status={d.status} />
-                </td>
-                <td className={`${td} text-gray-700 tabular-nums`}>
-                  {formatCurrency(d.lead_value, d.currency)}
-                </td>
-                <td className={`${td} text-gray-700`}>
-                  {stageNames.get(d.stage) ?? `Stage #${d.stage}`}
-                </td>
-                <td className={`${td} text-muted-foreground`}>
-                  {d.expected_close_date ? formatDate(d.expected_close_date) : "—"}
-                </td>
-              </tr>
-            ))}
+            {data.results.map((deal) => {
+              const record = href(`/applications/${deal.id}`);
+              return (
+                <tr
+                  key={deal.id}
+                  onClick={() => router.push(record)}
+                  className="cursor-pointer transition-colors hover:bg-gray-50"
+                >
+                  <td className={td}>
+                    <Link
+                      href={record}
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-medium text-gray-900 underline-offset-4 hover:underline"
+                    >
+                      {deal.title}
+                    </Link>
+                  </td>
+                  <td className={td}>
+                    <StatusChip status={deal.status} />
+                  </td>
+                  <td className={cn(td, "text-gray-700 tabular-nums")}>
+                    {deal.lead_value ? formatCurrency(deal.lead_value, deal.currency) : "—"}
+                  </td>
+                  <td className={cn(td, "text-gray-700")}>
+                    <StageName deal={deal} />
+                  </td>
+                  <td className={cn(td, "text-muted-foreground")}>
+                    {formatDate(deal.expected_close_date)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
+      {data.count > PAGE_SIZE ? (
+        <PaginationBar
+          data={data}
+          page={page}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          className="border-t border-gray-100 px-4 py-2"
+        />
+      ) : null}
     </div>
   );
 }

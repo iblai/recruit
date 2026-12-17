@@ -1,10 +1,13 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   CalendarClock,
   CalendarPlus,
   ChartColumn,
+  CircleAlert,
   ClipboardList,
   Gauge,
   GraduationCap,
@@ -12,221 +15,362 @@ import {
   UserPlus,
   Wallet,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { PageHeader } from "@/components/crm/page-header";
-import { StatCard } from "@/components/crm/stat-card";
-import { Panel } from "@/components/crm/dashboard/panel";
 import { DealsByStageChart } from "@/components/crm/dashboard/deals-by-stage-chart";
-import { WonLostChart } from "@/components/crm/dashboard/won-lost-chart";
-import { UpNextList } from "@/components/crm/dashboard/up-next-list";
-import { RecentDealsList, RecentPeopleList } from "@/components/crm/dashboard/recent-lists";
 import { OnboardingCard } from "@/components/crm/dashboard/onboarding-card";
-import { useDashboardData } from "@/components/crm/dashboard/use-dashboard-data";
-import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
+import { RecentApplications, RecentProspects } from "@/components/crm/dashboard/recent-lists";
+import { UpNextList } from "@/components/crm/dashboard/up-next-list";
+import { WonLostChart } from "@/components/crm/dashboard/won-lost-chart";
+import { EmptyState } from "@/components/crm/empty-state";
+import { InfoTip } from "@/components/crm/info-tip";
+import { LoadError } from "@/components/crm/load-error";
+import { PageHeader } from "@/components/crm/page-header";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
-import { formatCompactCurrency, formatCurrency, pluralize } from "@/lib/crm/format";
-import { VOCAB } from "@/lib/recruit/vocabulary";
+import {
+  useGetOverviewQuery,
+  useListActivitiesQuery,
+  useListDealsQuery,
+  useListPersonsQuery,
+} from "@/lib/crm/api";
+import { dashboardReads, isEmptyPlatform, monthBars, stageBars, tiles } from "@/lib/crm/dashboard";
+import { apiErrorMessage } from "@/lib/crm/errors";
+import { formatCompactCurrency, formatCurrency, formatNumber } from "@/lib/crm/format";
+import config from "@/lib/iblai/config";
+import { cn } from "@/lib/utils";
 
-/** The Funnel dashboard: the numbers behind this cycle's recruitment funnel. */
-export default function FunnelDashboardPage() {
+/** Funnel (US7): the platform's own numbers for this cycle, full-bleed on the analytics ground. */
+export default function FunnelPage() {
+  const t = useTranslations("dashboard");
+  const tn = useTranslations("nav");
+  const tf = useTranslations("fields");
+  const tc = useTranslations("common");
   const { href } = useSession();
-  useBreadcrumbs([{ label: VOCAB.funnel.one, href: href("/dashboard") }]);
-  const data = useDashboardData();
-  const { stats } = data;
+  // One month for the visit.
+  const [reads] = useState(() => dashboardReads(new Date()));
+  const overview = useGetOverviewQuery();
+  const inquiries = useListPersonsQuery(reads.inquiries);
+  const prospects = useListPersonsQuery(reads.prospects);
+  const applications = useListDealsQuery(reads.applications);
+  const upNext = useListActivitiesQuery(reads.upNext);
+
+  // Nothing paints until every read has answered (fun-04).
+  const loading = [overview, inquiries, prospects, applications, upNext].some((q) => q.isLoading);
+  const totalsError = overview.error ?? inquiries.error;
+  const empty =
+    !!overview.data &&
+    !!applications.data &&
+    isEmptyPlatform(overview.data, applications.data.count);
+
+  const figures = overview.data && tiles(overview.data, config.defaultCurrency());
+  const bars = overview.data ? stageBars(overview.data) : [];
+  const months = overview.data ? monthBars(overview.data) : [];
+  const money = (value: number | undefined, compact = false) =>
+    value === undefined || !figures
+      ? "—"
+      : (compact ? formatCompactCurrency : formatCurrency)(value, figures.currency);
+  const count = (value: number | undefined) => (value === undefined ? "—" : formatNumber(value));
+
+  const actions = (
+    <>
+      <Action
+        href={href("/prospects?new=1")}
+        icon={<UserPlus aria-hidden />}
+        label={t("newProspect")}
+        hint={t("newProspectHint")}
+      />
+      <Action
+        href={href("/activities?new=1")}
+        icon={<CalendarPlus aria-hidden />}
+        label={t("logActivity")}
+        hint={t("logActivityHint")}
+      />
+      <Action
+        href={href("/applications?new=1")}
+        icon={<ClipboardList aria-hidden />}
+        label={t("newApplication")}
+        hint={t("newApplicationHint")}
+        primary
+      />
+    </>
+  );
 
   return (
     <>
       <PageHeader
         icon={<ChartColumn />}
-        title={VOCAB.funnel.one}
-        description="How this cycle is going — inquiries, open applications and enrollments"
-        actions={
-          <>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    render={<Link href={href("/prospects?new=1")} />}
-                  />
-                }
-              >
-                <UserPlus data-icon="inline-start" /> New prospect
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                Add a student or contact — applications and activities hang off prospects
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    render={<Link href={href("/activities?new=1")} />}
-                  />
-                }
-              >
-                <CalendarPlus data-icon="inline-start" /> Log activity
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                Record a call, visit or note, or schedule a task or meeting
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="sm"
-                    className="ibl-button-primary"
-                    render={<Link href={href("/applications?new=1")} />}
-                  />
-                }
-              >
-                <ClipboardList data-icon="inline-start" /> New application
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                Open an application for a prospect; it starts in the first stage
-              </TooltipContent>
-            </Tooltip>
-          </>
-        }
+        title={tn("funnel")}
+        description={t("description")}
+        actions={actions}
       />
-
-      <div className="flex-1 overflow-auto">
-        <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
-          {data.isEmptyOrg ? (
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-[#f5f7fb]">
+        {loading ? (
+          <LoadingScreen className="min-h-0 flex-1 bg-transparent" />
+        ) : empty ? (
+          <div className="p-4 md:p-6">
             <OnboardingCard />
-          ) : (
-            <>
-              {/* ------------------------------------------------- stats */}
-              {data.isLoading ? (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                  {Array.from({ length: 6 }, (_, i) => (
-                    <Skeleton key={i} className="h-24 rounded-xl" />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                  <StatCard
-                    label="Open applications"
-                    labelText="open applications"
-                    value={stats.openCount}
-                    hint="across every funnel"
-                    info="Applications that are neither enrolled nor withdrawn yet."
+          </div>
+        ) : (
+          <div className="space-y-4 p-4 md:p-6">
+            {totalsError || !figures ? (
+              <EmptyState
+                icon={<CircleAlert aria-hidden />}
+                title={t("totalsFailed")}
+                description={apiErrorMessage(totalsError)}
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      void overview.refetch();
+                      void inquiries.refetch();
+                    }}
+                  >
+                    {tc("tryAgain")}
+                  </Button>
+                }
+              />
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+                  <Tile
+                    label={t("open")}
+                    tip={t("openTip")}
                     icon={<ClipboardList />}
-                    tone="brand"
+                    value={count(figures.open)}
+                    hint={t("openHint")}
                   />
-                  <StatCard
-                    label="Inquiries this month"
-                    labelText="inquiries this month"
-                    value={data.inquiriesThisMonth}
-                    hint={`${pluralize(data.peopleCount, "prospect")} on record`}
-                    info="Prospects added since the first of this month — landing-page submissions, fairs, referrals."
+                  <Tile
+                    label={t("inquiries")}
+                    tip={t("inquiriesTip")}
                     icon={<Inbox />}
-                  />
-                  <StatCard
-                    label={VOCAB.value}
-                    labelText="estimated net tuition in the funnel"
-                    value={formatCompactCurrency(stats.pipelineValue, stats.currency)}
+                    value={count(inquiries.data?.count)}
                     hint={
-                      stats.pipelineValue > 0
-                        ? `${formatCurrency(stats.pipelineValue, stats.currency)} in funnel`
-                        : "add estimates on applications"
+                      figures.prospects === undefined
+                        ? undefined
+                        : t("inquiriesHint", { count: figures.prospects })
                     }
-                    info="Sum of the estimated net tuition of every open application. Est. net tuition is optional, so this only counts what has been filled in."
+                  />
+                  <Tile
+                    label={t("value")}
+                    tip={t("valueTip")}
                     icon={<Wallet />}
-                    tone="brand"
+                    value={money(figures.value, true)}
+                    hint={
+                      figures.value
+                        ? t("valueHint", { value: money(figures.value) })
+                        : t("valueNone")
+                    }
                   />
-                  <StatCard
-                    label="Weighted yield"
-                    labelText="weighted yield"
-                    value={formatCompactCurrency(stats.weighted, stats.currency)}
-                    hint="by stage probability"
-                    info="Each open application's estimated net tuition multiplied by its stage's likelihood of enrolling."
+                  <Tile
+                    label={t("weighted")}
+                    tip={t("weightedTip")}
                     icon={<Gauge />}
+                    value={money(figures.weighted, true)}
+                    hint={t("weightedHint")}
                   />
-                  <StatCard
-                    label="Enrolled this month"
-                    labelText="applications enrolled this month"
-                    value={stats.wonCount}
-                    hint={
-                      stats.wonValue > 0
-                        ? formatCurrency(stats.wonValue, stats.currency)
-                        : "since the 1st"
-                    }
-                    info="Applications marked enrolled since the first of this month."
+                  <Tile
+                    label={t("enrolled")}
+                    tip={t("enrolledTip")}
                     icon={<GraduationCap />}
-                    tone="success"
+                    value={count(figures.enrolled)}
+                    hint={figures.enrolledValue ? money(figures.enrolledValue) : t("enrolledNone")}
                   />
-                  <StatCard
-                    label="Due today"
-                    labelText="activities due today"
-                    value={data.upcoming.dueToday}
-                    hint={
-                      data.upcoming.overdue > 0
-                        ? `${pluralize(data.upcoming.overdue, "overdue item")}`
-                        : "nothing overdue"
-                    }
-                    info="Open activities scheduled for today; overdue counts what is past due."
+                  <Tile
+                    label={t("due")}
+                    tip={t("dueTip")}
                     icon={<CalendarClock />}
-                    tone={data.upcoming.overdue > 0 ? "warning" : "default"}
+                    value={count(figures.dueToday)}
+                    hint={
+                      figures.overdue ? (
+                        <span className="font-medium text-[#b45309]">
+                          {t("dueOverdue", { count: figures.overdue })}
+                        </span>
+                      ) : (
+                        t("dueNone")
+                      )
+                    }
                   />
                 </div>
-              )}
 
-              {/* ------------------------------------------------ charts */}
-              <div className="grid gap-4 lg:grid-cols-2">
-                <Panel
-                  title="Applications by stage"
-                  titleText="applications by stage"
-                  info="Open applications in the default funnel, by stage."
-                  description={data.lookups.defaultPipeline?.name ?? "Default funnel"}
-                  href={href("/applications")}
-                  linkLabel="Open board"
-                >
-                  <DealsByStageChart data={data.stageBreakdown} currency={stats.currency} />
-                </Panel>
-                <Panel
-                  title="Enrolled vs withdrawn"
-                  titleText="enrolled versus withdrawn applications"
-                  info="Applications closed in the last 6 months, by the date they were enrolled or withdrawn."
-                  description="Last 6 months"
-                >
-                  <WonLostChart data={data.wonLostByMonth} currency={stats.currency} />
-                </Panel>
-              </div>
-
-              {/* ------------------------------------------------- lists */}
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-                <Panel
-                  title="Up next"
-                  titleText="up next"
-                  info="The soonest open activities scheduled across the team."
-                  description="Open, scheduled work"
-                  href={href("/activities")}
-                >
-                  <UpNextList activities={data.upcoming.list.slice(0, 6)} />
-                </Panel>
-                <div className="grid min-w-0 gap-4">
-                  <Panel title="New prospects" href={href("/prospects")}>
-                    <RecentPeopleList people={data.recentPeople} />
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Panel
+                    title={t("byStage.title")}
+                    tip={t("byStage.tip")}
+                    tipLabel={tf("about", { label: t("byStage.title") })}
+                    description={overview.data?.deals?.pipeline?.name ?? t("byStage.noFunnel")}
+                    link={{ href: href("/applications"), label: t("byStage.link") }}
+                  >
+                    <DealsByStageChart data={bars} currency={figures.currency} />
                   </Panel>
-                  <Panel title="Recent applications" href={href("/applications")}>
-                    <RecentDealsList
-                      deals={data.recentDeals}
-                      personName={data.lookups.personName}
-                    />
+                  <Panel
+                    title={t("wonLost.title")}
+                    tip={t("wonLost.tip")}
+                    tipLabel={tf("about", { label: t("wonLost.title") })}
+                    description={t("wonLost.description")}
+                  >
+                    <WonLostChart data={months} currency={figures.currency} />
                   </Panel>
                 </div>
+              </>
+            )}
+
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+              <Panel
+                title={t("upNext.title")}
+                tip={t("upNext.tip")}
+                tipLabel={tf("about", { label: t("upNext.title") })}
+                description={t("upNext.description")}
+                link={{ href: href("/activities"), label: t("viewAll") }}
+              >
+                {upNext.error ? (
+                  <LoadError error={upNext.error} onRetry={() => void upNext.refetch()} />
+                ) : (
+                  <UpNextList activities={upNext.data?.results ?? []} />
+                )}
+              </Panel>
+              <div className="grid min-w-0 content-start gap-4">
+                <Panel
+                  title={t("prospects.title")}
+                  link={{ href: href("/prospects"), label: t("viewAll") }}
+                >
+                  {prospects.error ? (
+                    <LoadError error={prospects.error} onRetry={() => void prospects.refetch()} />
+                  ) : (
+                    <RecentProspects people={prospects.data?.results ?? []} />
+                  )}
+                </Panel>
+                <Panel
+                  title={t("applications.title")}
+                  link={{ href: href("/applications"), label: t("viewAll") }}
+                >
+                  {applications.error ? (
+                    <LoadError
+                      error={applications.error}
+                      onRetry={() => void applications.refetch()}
+                    />
+                  ) : (
+                    <RecentApplications deals={applications.data?.results ?? []} />
+                  )}
+                </Panel>
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
+  );
+}
+
+/** A header link to a page that opens its New dialog; on a phone, the icon alone. */
+function Action({
+  href,
+  icon,
+  label,
+  hint,
+  primary = false,
+}: {
+  href: string;
+  icon: ReactNode;
+  label: string;
+  hint: string;
+  primary?: boolean;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant={primary ? "default" : "outline"}
+            size="sm"
+            className={cn(primary && "ibl-button-primary")}
+            aria-label={label}
+            render={<Link href={href} />}
+          />
+        }
+      >
+        {icon}
+        <span className="hidden sm:inline">{label}</span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{hint}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** One figure, neutral: its label and tip, the number, and a line under it. */
+function Tile({
+  label,
+  tip,
+  icon,
+  value,
+  hint,
+}: {
+  label: string;
+  tip: string;
+  icon: ReactNode;
+  value: string;
+  hint?: ReactNode;
+}) {
+  const tf = useTranslations("fields");
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
+      <dl className="min-w-0">
+        <dt className="text-muted-foreground flex items-center gap-1 text-xs font-medium">
+          <span>{label}</span>
+          <InfoTip label={tf("about", { label })}>{tip}</InfoTip>
+        </dt>
+        <dd className="mt-1.5 truncate text-2xl font-semibold tracking-tight text-gray-900">
+          {value}
+        </dd>
+        {hint ? <dd className="text-muted-foreground mt-1 text-xs">{hint}</dd> : null}
+      </dl>
+      <span className="shrink-0 text-gray-400 [&_svg]:size-4" aria-hidden>
+        {icon}
+      </span>
+    </div>
+  );
+}
+
+/** A white panel: its title with a tip, a line under it, an optional link, and its body. */
+function Panel({
+  title,
+  tip,
+  tipLabel,
+  description,
+  link,
+  children,
+}: {
+  title: string;
+  tip?: string;
+  tipLabel?: string;
+  description?: string;
+  link?: { href: string; label: string };
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex min-w-0 flex-col rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-4 py-2.5">
+        <div className="min-w-0">
+          {/* The tip beside the heading, not in it: its name stays the title. */}
+          <div className="flex items-center gap-1">
+            <h2 className="truncate text-sm font-semibold text-gray-900">{title}</h2>
+            {tip && tipLabel ? <InfoTip label={tipLabel}>{tip}</InfoTip> : null}
+          </div>
+          {description ? (
+            <p className="text-muted-foreground truncate text-xs">{description}</p>
+          ) : null}
+        </div>
+        {link ? (
+          <Link
+            href={link.href}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#0058cc] hover:underline"
+          >
+            {link.label} <ArrowRight className="size-3" aria-hidden />
+          </Link>
+        ) : null}
+      </header>
+      <div className="min-w-0 flex-1 p-4">{children}</div>
+    </section>
   );
 }

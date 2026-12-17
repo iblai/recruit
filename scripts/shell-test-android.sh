@@ -49,7 +49,7 @@ esac
 
 if [[ -z $APK ]]; then
   for v in JAVA_HOME ANDROID_HOME NDK_HOME; do
-    [ -n "${!v:-}" ] || { echo "missing: \$$v (references/mobile-projects.md of /iblai-vibe-ops-build)" >&2; exit 1; }
+    [ -n "${!v:-}" ] || { echo "missing: \$$v (/iblai-vibe-ops-build, Android Prerequisites)" >&2; exit 1; }
   done
   need pnpm "https://pnpm.io"
   pnpm exec tauri android build --debug --apk --target "$TARGET" -c "{\"build\":{\"frontendDist\":\"$HOST\"}}"
@@ -85,12 +85,13 @@ cat <<EOF
 
 Phone checklist — $OUT/launch.png should show the app; the console is chrome://inspect in Chrome on this machine.
   1. password sign-in → signed in
-  2. Log Out → Google sign-in opens Chrome → back in the app, signed in (the $SCHEME:// return)
-  3. safe areas: nothing under the status bar or the gesture bar
+  2. Log Out → Google sign-in opens Chrome → back in the app, signed in through $SCHEME:// (nat-07, nat-12)
+  3. safe areas: the page fills the screen, nothing under the status bar or the gesture bar (nat-12)
   4. the keyboard does not cover the focused input
   5. the back key goes back, not out of the app
   6. links that open a new tab (help, the learning platform, downloads): note where they open
-  7. start a Google sign-in, swipe the app away in recents, finish in Chrome → the app opens signed in
+  7. start a Google sign-in, swipe the app away in recents, finish in Chrome → the app opens signed in (nat-08)
+  8. profile menu → Organizations: the chooser opens in the app, not Chrome; pick your platform → back in Recruit on its home (sw-08)
 EOF
 read -rp "Enter when done… "
 chk "no crash of $IDENT"                   "! grep -Eq 'Process: $IDENT|>>> $IDENT <<<|panicked at' '$LOGCAT'"

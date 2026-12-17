@@ -1,148 +1,171 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ArrowUpRight, CalendarClock, ClipboardList, Globe, UserPlus, Users } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useDashboardData } from "@/components/crm/dashboard/use-dashboard-data";
+import { useAdminMode } from "@/components/crm/admin-mode";
 import { UpNextList } from "@/components/crm/dashboard/up-next-list";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
-import { useLandingPages } from "@/lib/recruit/use-landing-pages";
-import { pluralize } from "@/lib/crm/format";
-import { VOCAB } from "@/lib/recruit/vocabulary";
+import { useGetOverviewQuery, useListActivitiesQuery, useListPersonsQuery } from "@/lib/crm/api";
+import { dashboardReads, stageBars, tiles } from "@/lib/crm/dashboard";
+import { apiErrorMessage } from "@/lib/crm/errors";
+import { formatNumber } from "@/lib/crm/format";
+import config from "@/lib/iblai/config";
+import { useEveryLandingPage } from "@/lib/recruit/use-landing-pages";
 import { cn } from "@/lib/utils";
 
+const heading = "text-muted-foreground text-[11px] font-semibold tracking-wide uppercase";
+const more = "text-[11px] font-medium text-[#0058cc] hover:underline";
+
 /**
- * The glanceable column next to the Chief of Staff: the funnel in numbers,
- * what is due, and the newest prospects — the same cached queries the Funnel
- * dashboard uses, so it costs nothing extra.
+ * Today's brief beside the Chief of Staff (FR-151): the platform's own counts and short lists, each
+ * part with its own error, never a zero in place of one (home-11).
  */
-export function TodayBrief({ className }: { className?: string }) {
+export function TodayBrief() {
+  const t = useTranslations("brief");
   const { href } = useSession();
-  const data = useDashboardData();
-  const { pages } = useLandingPages();
-  const published = pages.filter((p) => p.published).length;
+  const [reads] = useState(() => dashboardReads(new Date()));
+  const overview = useGetOverviewQuery();
+  // The platform lists pages to admins only.
+  const { isAdmin } = useAdminMode();
+  const pages = useEveryLandingPage({ skip: !isAdmin });
+  const upNext = useListActivitiesQuery({ ...reads.upNext, page_size: 4 });
+  const prospects = useListPersonsQuery({ ...reads.prospects, page_size: 4 });
+
+  if ([overview, pages, upNext, prospects].some((q) => q.isLoading))
+    return <LoadingScreen className="min-h-48 bg-transparent" />;
+
+  const figures = overview.data && tiles(overview.data, config.defaultCurrency());
+  const bars = overview.data ? stageBars(overview.data) : [];
+  const max = Math.max(1, ...bars.map((b) => b.count));
+  const failed = (error: unknown) => (
+    <p role="alert" className="text-destructive mt-2 text-xs">
+      {apiErrorMessage(error)}
+    </p>
+  );
 
   return (
-    <div className={cn("flex flex-col gap-4 p-4", className)}>
-      <div>
-        <h2 className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
-          Today
+    <div className="flex flex-col gap-5 p-4">
+      <section aria-labelledby="brief-today">
+        <h2 id="brief-today" className={heading}>
+          {t("today")}
         </h2>
-        {data.isLoading ? (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-16 rounded-lg" />
-            ))}
-          </div>
-        ) : (
+        {figures ? (
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Tile
-              label={`Open ${VOCAB.application.lowerMany}`}
-              value={data.stats.openCount}
+              label={t("open")}
+              value={figures.open}
               icon={<ClipboardList />}
               href={href("/applications")}
             />
             <Tile
-              label="Due today"
-              value={data.upcoming.dueToday}
-              hint={data.upcoming.overdue ? pluralize(data.upcoming.overdue, "overdue") : undefined}
-              tone={data.upcoming.overdue ? "warning" : "default"}
+              label={t("dueToday")}
+              value={figures.dueToday}
+              hint={figures.overdue ? t("overdue", { count: figures.overdue }) : undefined}
               icon={<CalendarClock />}
               href={href("/activities")}
             />
             <Tile
-              label={VOCAB.prospect.many}
-              value={data.peopleCount}
+              label={t("prospects")}
+              value={figures.prospects}
               icon={<Users />}
               href={href("/prospects")}
             />
-            <Tile
-              label="Live landing pages"
-              value={published}
-              icon={<Globe />}
-              href={href("/landing-pages")}
-            />
+            {!isAdmin ? null : pages.pages ? (
+              <Tile
+                label={t("pages")}
+                value={pages.pages.filter((p) => p.is_published).length}
+                icon={<Globe />}
+                href={href("/landing-pages")}
+              />
+            ) : (
+              <div className="rounded-lg border border-[var(--border-color,#e5e7eb)] bg-white p-2.5">
+                <span className="text-muted-foreground block text-[11px] font-medium">
+                  {t("pages")}
+                </span>
+                {failed(pages.error)}
+              </div>
+            )}
           </div>
+        ) : (
+          failed(overview.error)
         )}
-      </div>
+      </section>
 
-      {data.stageBreakdown.length ? (
-        <div>
+      {bars.length ? (
+        <section aria-labelledby="brief-funnel">
           <div className="flex items-center justify-between">
-            <h2 className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
-              {data.lookups.defaultPipeline?.name ?? VOCAB.funnel.one}
+            <h2 id="brief-funnel" className={heading}>
+              {overview.data?.deals?.pipeline?.name}
             </h2>
-            <Link
-              href={href("/dashboard")}
-              className="text-[11px] font-medium text-[#0058cc] hover:underline"
-            >
-              Full dashboard
+            <Link href={href("/dashboard")} className={more}>
+              {t("fullDashboard")}
             </Link>
           </div>
           <ul className="mt-2 grid gap-1">
-            {data.stageBreakdown.map((s) => {
-              const max = Math.max(1, ...data.stageBreakdown.map((x) => x.count));
-              return (
-                <li
-                  key={s.name}
-                  className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-gray-700">{s.name}</span>
-                    </div>
+            {bars.map((s) => (
+              <li
+                key={s.name}
+                className="grid grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <span className="block truncate text-gray-700">{s.name}</span>
+                  <div
+                    className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-gray-100"
+                    aria-hidden
+                  >
                     <div
-                      className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-gray-100"
-                      aria-hidden
-                    >
-                      <div
-                        className="h-full rounded-full bg-[#0058cc]"
-                        style={{ width: `${(s.count / max) * 100}%` }}
-                      />
-                    </div>
+                      className="h-full rounded-full bg-[#0058cc]"
+                      style={{ width: `${(s.count / max) * 100}%` }}
+                    />
                   </div>
-                  <span className="text-right font-medium text-gray-900 tabular-nums">
-                    {s.count}
-                  </span>
-                </li>
-              );
-            })}
+                </div>
+                <span className="text-right font-medium text-gray-900 tabular-nums">
+                  {formatNumber(s.count)}
+                </span>
+              </li>
+            ))}
           </ul>
-        </div>
+        </section>
       ) : null}
 
-      <div>
+      <section aria-labelledby="brief-next">
         <div className="flex items-center justify-between">
-          <h2 className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
-            Up next
+          <h2 id="brief-next" className={heading}>
+            {t("upNext")}
           </h2>
-          <Link
-            href={href("/activities")}
-            className="text-[11px] font-medium text-[#0058cc] hover:underline"
-          >
-            All activities
+          <Link href={href("/activities")} className={more}>
+            {t("allActivities")}
           </Link>
         </div>
-        <div className="mt-2 text-sm">
-          <UpNextList activities={data.upcoming.list.slice(0, 4)} />
-        </div>
-      </div>
+        {upNext.data ? (
+          <div className="mt-2 text-sm">
+            <UpNextList activities={upNext.data.results} />
+          </div>
+        ) : (
+          failed(upNext.error)
+        )}
+      </section>
 
-      <div>
+      <section aria-labelledby="brief-new">
         <div className="flex items-center justify-between">
-          <h2 className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
-            New {VOCAB.prospect.lowerMany}
+          <h2 id="brief-new" className={heading}>
+            {t("newProspects")}
           </h2>
           <Link
             href={href("/prospects?new=1")}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0058cc] hover:underline"
+            className={cn(more, "inline-flex items-center gap-1")}
           >
-            <UserPlus className="size-3" /> Add
+            <UserPlus className="size-3" aria-hidden /> {t("add")}
           </Link>
         </div>
-        {data.recentPeople.length ? (
+        {!prospects.data ? (
+          failed(prospects.error)
+        ) : prospects.data.results.length ? (
           <ul className="mt-2 divide-y divide-gray-100">
-            {data.recentPeople.slice(0, 4).map((p) => (
+            {prospects.data.results.map((p) => (
               <li key={p.id}>
                 <Link
                   href={href(`/prospects/${p.id}`)}
@@ -154,17 +177,18 @@ export function TodayBrief({ className }: { className?: string }) {
                       {p.job_title || p.primary_email || "—"}
                     </span>
                   </span>
-                  <ArrowUpRight className="size-3.5 shrink-0 text-gray-300 group-hover:text-[#0058cc]" />
+                  <ArrowUpRight
+                    className="size-3.5 shrink-0 text-gray-400 group-hover:text-[#0058cc]"
+                    aria-hidden
+                  />
                 </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground mt-2 text-xs">
-            No prospects yet — publish a landing page or add one.
-          </p>
+          <p className="text-muted-foreground mt-2 text-xs">{t("noProspects")}</p>
         )}
-      </div>
+      </section>
     </div>
   );
 }
@@ -175,44 +199,28 @@ function Tile({
   hint,
   icon,
   href,
-  tone = "default",
 }: {
   label: string;
-  value: number;
+  value: number | undefined;
   hint?: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   href: string;
-  tone?: "default" | "warning";
 }) {
   return (
     <Link
       href={href}
-      className="flex items-start justify-between gap-2 rounded-lg border border-[var(--border-color,#e5e7eb)] bg-white p-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-[#0058cc]/40"
+      className="flex items-start justify-between gap-2 rounded-lg border border-[var(--border-color,#e5e7eb)] bg-white p-2.5 transition-colors hover:border-[#0058cc]/40"
     >
       <span className="min-w-0">
         <span className="text-muted-foreground block truncate text-[11px] font-medium">
           {label}
         </span>
         <span className="mt-0.5 block text-xl font-semibold tracking-tight text-gray-900 tabular-nums">
-          {value}
+          {value === undefined ? "—" : formatNumber(value)}
         </span>
-        {hint ? (
-          <span
-            className={cn(
-              "block text-[11px]",
-              tone === "warning" ? "text-amber-600" : "text-muted-foreground",
-            )}
-          >
-            {hint}
-          </span>
-        ) : null}
+        {hint ? <span className="text-muted-foreground block text-[11px]">{hint}</span> : null}
       </span>
-      <span
-        className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-md [&_svg]:size-3.5",
-          tone === "warning" ? "bg-amber-50 text-amber-600" : "bg-[#eef6fc] text-[#0058cc]",
-        )}
-      >
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[#eef6fc] text-[#0058cc] [&_svg]:size-3.5">
         {icon}
       </span>
     </Link>

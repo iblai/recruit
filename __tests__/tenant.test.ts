@@ -1,34 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  findTenant,
+  isHashLike,
+  isTenantAdmin,
+  isUnnamedTenant,
+  readCurrentTenantKey,
+  readStoredTenantKey,
+  readTenants,
+  readUserData,
+  readUserEmail,
+  readUserId,
+  readUsername,
+  shortTenantKey,
+  tenantDisplayName,
+  tenantHref,
+  tenantKeyFromPath,
+} from "@/lib/iblai/tenant";
 
-/**
- * `lib/iblai/tenant.ts` reads the browser session out of localStorage, so
- * every test stubs a tiny store and re-imports the module.
- */
+// The session the sign-in stores, in a stub localStorage.
 let store: Record<string, string> = {};
 
-function stubBrowser() {
-  store = {};
-  const ls = {
-    getItem: (k: string) => store[k] ?? null,
-    setItem: (k: string, v: string) => {
-      store[k] = v;
-    },
-    removeItem: (k: string) => {
-      delete store[k];
-    },
-  };
-  vi.stubGlobal("window", { localStorage: ls });
-  vi.stubGlobal("localStorage", ls);
-}
-
-async function loadTenant() {
-  vi.resetModules();
-  return import("../lib/iblai/tenant");
-}
-
 beforeEach(() => {
-  stubBrowser();
-  delete process.env.NEXT_PUBLIC_MAIN_TENANT_KEY;
+  store = {};
+  const localStorage = {
+    getItem: (k: string) => store[k] ?? null,
+    setItem: (k: string, v: string) => void (store[k] = v),
+    removeItem: (k: string) => void delete store[k],
+  };
+  vi.stubGlobal("window", { localStorage });
+  vi.stubGlobal("localStorage", localStorage);
 });
 
 afterEach(() => {
@@ -36,203 +36,153 @@ afterEach(() => {
 });
 
 describe("readTenants", () => {
-  it("returns the stored organizations", async () => {
+  it("returns the stored platforms", () => {
     store.tenants = JSON.stringify([{ key: "acme" }, { key: "globex" }]);
-    const { readTenants } = await loadTenant();
     expect(readTenants().map((t) => t.key)).toEqual(["acme", "globex"]);
   });
 
-  it("returns [] when nothing is stored", async () => {
-    const { readTenants } = await loadTenant();
+  it("returns [] when nothing, something broken or a non-list is stored", () => {
     expect(readTenants()).toEqual([]);
-  });
-
-  it("returns [] for corrupt JSON", async () => {
     store.tenants = "{not json";
-    const { readTenants } = await loadTenant();
     expect(readTenants()).toEqual([]);
-  });
-
-  it("returns [] when the stored value is not an array", async () => {
     store.tenants = JSON.stringify({ key: "acme" });
-    const { readTenants } = await loadTenant();
     expect(readTenants()).toEqual([]);
   });
 
-  it("returns [] with no browser at all", async () => {
+  it("returns [] with no browser at all", () => {
     vi.unstubAllGlobals();
-    const { readTenants } = await loadTenant();
     expect(readTenants()).toEqual([]);
-  });
-});
-
-describe("isTenantAdmin / isTenantMember", () => {
-  beforeEach(() => {
-    store.tenants = JSON.stringify([
-      { key: "acme", is_admin: true },
-      { key: "globex", is_admin: false },
-      { key: "initech" },
-    ]);
-  });
-
-  it("is true only for orgs the user administers", async () => {
-    const { isTenantAdmin } = await loadTenant();
-    expect(isTenantAdmin("acme")).toBe(true);
-    expect(isTenantAdmin("globex")).toBe(false);
-    expect(isTenantAdmin("initech")).toBe(false);
-    expect(isTenantAdmin("nope")).toBe(false);
-  });
-
-  it("is true for every org the user belongs to", async () => {
-    const { isTenantMember } = await loadTenant();
-    expect(isTenantMember("acme")).toBe(true);
-    expect(isTenantMember("globex")).toBe(true);
-    expect(isTenantMember("initech")).toBe(true);
-    expect(isTenantMember("nope")).toBe(false);
-  });
-});
-
-describe("readCurrentTenantKey", () => {
-  it("reads the key out of the JSON object the SDK writes", async () => {
-    store.current_tenant = JSON.stringify({ key: "acme", name: "Acme Inc" });
-    const { readCurrentTenantKey } = await loadTenant();
-    expect(readCurrentTenantKey()).toBe("acme");
-  });
-
-  it("accepts a JSON string", async () => {
-    store.current_tenant = JSON.stringify("acme");
-    const { readCurrentTenantKey } = await loadTenant();
-    expect(readCurrentTenantKey()).toBe("acme");
-  });
-
-  it("accepts a bare key that is not JSON at all", async () => {
-    store.current_tenant = "acme";
-    const { readCurrentTenantKey } = await loadTenant();
-    expect(readCurrentTenantKey()).toBe("acme");
-  });
-
-  it("falls back to the SDK's `tenant` key", async () => {
-    store.tenant = "globex";
-    const { readCurrentTenantKey } = await loadTenant();
-    expect(readCurrentTenantKey()).toBe("globex");
-  });
-
-  it("falls back to `tenant` when current_tenant carries no key", async () => {
-    store.current_tenant = JSON.stringify({ name: "No key here" });
-    store.tenant = "globex";
-    const { readCurrentTenantKey } = await loadTenant();
-    expect(readCurrentTenantKey()).toBe("globex");
-  });
-
-  it("returns an empty string when the browser knows nothing", async () => {
-    const { readCurrentTenantKey } = await loadTenant();
     expect(readCurrentTenantKey()).toBe("");
-  });
-});
-
-describe("pickLandingTenant", () => {
-  it("prefers the remembered organization unless it is the community one", async () => {
-    const { pickLandingTenant } = await loadTenant();
-    expect(pickLandingTenant("acme", [{ key: "globex" }], "main")).toBe("acme");
-    expect(pickLandingTenant("main", [{ key: "main" }, { key: "globex" }], "main")).toBe("globex");
-  });
-
-  it("falls back to the first organization the user belongs to that is not the community one", async () => {
-    const { pickLandingTenant } = await loadTenant();
-    expect(
-      pickLandingTenant("", [{ key: "main" }, { key: "initech" }, { key: "acme" }], "main"),
-    ).toBe("initech");
-  });
-
-  it("lands a user whose only organization is the community one on it, and is null when signed out", async () => {
-    const { pickLandingTenant } = await loadTenant();
-    expect(pickLandingTenant("", [{ key: "main" }], "main")).toBe("main");
-    expect(pickLandingTenant("main", [], "main")).toBeNull();
-    expect(pickLandingTenant("", [], "main")).toBeNull();
-  });
-
-  it("reads the community key from the configuration by default", async () => {
-    process.env.NEXT_PUBLIC_MAIN_TENANT_KEY = "community";
-    const { pickLandingTenant } = await loadTenant();
-    expect(pickLandingTenant("community", [{ key: "community" }, { key: "acme" }])).toBe("acme");
-  });
-});
-
-describe("readStoredTenantKey", () => {
-  it("prefers the SDK's `tenant` key, then the current organization object", async () => {
-    store.tenant = "globex";
-    store.current_tenant = JSON.stringify({ key: "acme" });
-    const { readStoredTenantKey } = await loadTenant();
-    expect(readStoredTenantKey()).toBe("globex");
-    delete store.tenant;
-    expect(readStoredTenantKey()).toBe("acme");
-  });
-
-  it("is empty with no browser", async () => {
-    vi.unstubAllGlobals();
-    const { readStoredTenantKey } = await loadTenant();
     expect(readStoredTenantKey()).toBe("");
   });
 });
 
-describe("tenantHref", () => {
-  it("builds an org-scoped path", async () => {
-    const { tenantHref } = await loadTenant();
+describe("the signed-in user", () => {
+  it("reads the user's name, email and id", () => {
+    store.userData = JSON.stringify({
+      user_nicename: "ana",
+      user_email: "ana@example.edu",
+      user_id: 7,
+    });
+    expect(readUserData()?.user_nicename).toBe("ana");
+    expect(readUsername()).toBe("ana");
+    expect(readUserEmail()).toBe("ana@example.edu");
+    expect(readUserId()).toBe(7);
+  });
+
+  it("is empty when signed out or the stored user is broken", () => {
+    expect(readUserData()).toBeNull();
+    expect(readUsername()).toBe("");
+    expect(readUserEmail()).toBe("");
+    expect(readUserId()).toBeNull();
+    store.userData = JSON.stringify("ana");
+    expect(readUserData()).toBeNull();
+    store.userData = JSON.stringify({ user_id: "7" });
+    expect(readUserId()).toBeNull();
+  });
+});
+
+describe("membership", () => {
+  beforeEach(() => {
+    store.tenants = JSON.stringify([
+      { key: "acme", is_admin: true },
+      { key: "globex", is_admin: false },
+    ]);
+  });
+
+  it("finds a platform the user belongs to", () => {
+    expect(findTenant("globex")?.key).toBe("globex");
+    expect(findTenant("nope")).toBeUndefined();
+  });
+
+  it("is admin only where the session says so", () => {
+    expect(isTenantAdmin("acme")).toBe(true);
+    expect(isTenantAdmin("globex")).toBe(false);
+    expect(isTenantAdmin("nope")).toBe(false);
+  });
+});
+
+describe("readCurrentTenantKey", () => {
+  it("reads the key out of the object the SDK writes, a JSON string or a bare key", () => {
+    store.current_tenant = JSON.stringify({ key: "acme", name: "Acme Inc" });
+    expect(readCurrentTenantKey()).toBe("acme");
+    store.current_tenant = JSON.stringify("acme");
+    expect(readCurrentTenantKey()).toBe("acme");
+    store.current_tenant = "acme";
+    expect(readCurrentTenantKey()).toBe("acme");
+  });
+
+  it("falls back to the SDK's `tenant`, then to nothing", () => {
+    expect(readCurrentTenantKey()).toBe("");
+    store.tenant = "globex";
+    expect(readCurrentTenantKey()).toBe("globex");
+    store.current_tenant = JSON.stringify({ name: "No key here" });
+    expect(readCurrentTenantKey()).toBe("globex");
+  });
+});
+
+describe("readStoredTenantKey", () => {
+  it("prefers the SDK's `tenant`, then the current platform", () => {
+    store.tenant = "globex";
+    store.current_tenant = JSON.stringify({ key: "acme" });
+    expect(readStoredTenantKey()).toBe("globex");
+    delete store.tenant;
+    expect(readStoredTenantKey()).toBe("acme");
+  });
+});
+
+describe("addresses", () => {
+  it("builds a platform's path, encoding the key", () => {
     expect(tenantHref("acme", "/activities")).toBe("/platform/acme/activities");
-  });
-
-  it("adds the missing leading slash", async () => {
-    const { tenantHref } = await loadTenant();
     expect(tenantHref("acme", "activities")).toBe("/platform/acme/activities");
-  });
-
-  it("returns the org root for an empty path", async () => {
-    const { tenantHref } = await loadTenant();
     expect(tenantHref("acme")).toBe("/platform/acme");
-    expect(tenantHref("acme", "")).toBe("/platform/acme");
-  });
-
-  it("encodes the organization key", async () => {
-    const { tenantHref } = await loadTenant();
     expect(tenantHref("my org", "/tags")).toBe("/platform/my%20org/tags");
     expect(tenantHref("a/b")).toBe("/platform/a%2Fb");
   });
-});
 
-describe("tenantKeyFromPath", () => {
-  it("reads the org out of an org route", async () => {
-    const { tenantKeyFromPath } = await loadTenant();
+  it("reads the platform out of an address, decoded", () => {
     expect(tenantKeyFromPath("/platform/acme")).toBe("acme");
-    expect(tenantKeyFromPath("/platform/acme/deals/12")).toBe("acme");
-  });
-
-  it("decodes the key", async () => {
-    const { tenantKeyFromPath } = await loadTenant();
+    expect(tenantKeyFromPath("/platform/acme/applications/12")).toBe("acme");
     expect(tenantKeyFromPath("/platform/my%20org/tags")).toBe("my org");
   });
 
-  it("returns null when the path names no org", async () => {
-    const { tenantKeyFromPath } = await loadTenant();
+  it("is null off the platform routes and for a key that doesn't decode", () => {
     expect(tenantKeyFromPath("/")).toBeNull();
     expect(tenantKeyFromPath("/platform/")).toBeNull();
     expect(tenantKeyFromPath("/error/403")).toBeNull();
+    expect(tenantKeyFromPath("/platform/%E0%A4%A")).toBeNull();
   });
 });
 
-describe("tenantDisplayName", () => {
-  it("prefers the platform name, then name, then org, then key", async () => {
-    const { tenantDisplayName } = await loadTenant();
+describe("names", () => {
+  const hash = "2c0da5f7216d4b639f7a2b200307ebd2";
+
+  it("treats generated keys as identifiers", () => {
+    expect(isHashLike(hash)).toBe(true);
+    expect(isHashLike("f11cbe65-0d6b-49cd-806f-406f635cfe2d")).toBe(true);
+    expect(isHashLike("sfbu")).toBe(false);
+    expect(isHashLike("")).toBe(false);
+    expect(shortTenantKey(hash)).toBe("2c0da5f7");
+    expect(shortTenantKey("sfbu")).toBe("sfbu");
+    expect(shortTenantKey(null)).toBe("");
+  });
+
+  it("prefers the platform name, then name, then org, then a readable key", () => {
     expect(
       tenantDisplayName({ key: "acme", org: "ACME", name: "Acme", platform_name: "Acme Inc" }),
     ).toBe("Acme Inc");
     expect(tenantDisplayName({ key: "acme", org: "ACME", name: "Acme" })).toBe("Acme");
     expect(tenantDisplayName({ key: "acme", org: "ACME" })).toBe("ACME");
     expect(tenantDisplayName({ key: "acme" })).toBe("acme");
+    expect(tenantDisplayName({ key: hash, platform_name: "Acme" })).toBe("Acme");
   });
 
-  it("is empty for no organization", async () => {
-    const { tenantDisplayName } = await loadTenant();
+  it("has no name for a platform named only by its key, nor for none", () => {
+    const unnamed = { key: hash, org: hash, platform_name: hash };
+    expect(tenantDisplayName(unnamed)).toBe("");
+    expect(isUnnamedTenant(unnamed)).toBe(true);
+    expect(isUnnamedTenant({ key: "sfbu", platform_name: "SFBU" })).toBe(false);
     expect(tenantDisplayName(null)).toBe("");
-    expect(tenantDisplayName(undefined)).toBe("");
+    expect(isUnnamedTenant(undefined)).toBe(false);
   });
 });

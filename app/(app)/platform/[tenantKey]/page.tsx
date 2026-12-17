@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   ChartColumn,
   MessageSquarePlus,
@@ -9,61 +10,51 @@ import {
   PanelRightOpen,
   Sparkles,
 } from "lucide-react";
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageHeader } from "@/components/crm/page-header";
 import { LoadingScreen } from "@/components/loading-screen";
 import { TodayBrief } from "@/components/recruit/chief-of-staff/brief";
-import { ChiefOfStaffChat } from "@/components/recruit/chief-of-staff/chat";
+import { ChiefOfStaffChat, startNewConversation } from "@/components/recruit/chief-of-staff/chat";
 import { ChiefOfStaffSetupCard } from "@/components/recruit/chief-of-staff/setup-card";
-import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
-import { VOCAB } from "@/lib/recruit/vocabulary";
 import { cn } from "@/lib/utils";
 
+/** Whether the brief shows, remembered in this browser (data-model.md, On the device). */
 const BRIEF_KEY = "recruit.home.brief";
 
-/**
- * Home is a conversation with the Chief of Staff — the agent every member of
- * the recruitment team works through — with today's numbers beside it. The
- * agent is the one an admin set up for this organization (or the one pinned
- * by NEXT_PUBLIC_DEFAULT_AGENT_ID); without one, and on the community
- * organization's sample, the setup card takes its place.
- */
+/** Home (FR-150): the conversation with the Chief of Staff, today's brief beside it on wide screens. */
 export default function HomePage() {
-  const router = useRouter();
+  const t = useTranslations("chiefOfStaff");
+  const tn = useTranslations("nav");
   const { href, displayName } = useSession();
-  const { agentId: orgAgentId, isLoading } = useRecruitSettings();
-  // The sample has no Chief of Staff of its own.
-  const agentId = useSampleMode() ? "" : orgAgentId;
+  const { agentId, isLoading } = useRecruitSettings();
   const [showBrief, setShowBrief] = useState(true);
 
   useEffect(() => {
     try {
-      setShowBrief(window.localStorage.getItem(BRIEF_KEY) !== "0");
+      setShowBrief(localStorage.getItem(BRIEF_KEY) !== "0");
     } catch {
-      /* ignore */
+      // Shown, then.
     }
   }, []);
   const toggleBrief = () => {
-    setShowBrief((v) => {
-      try {
-        window.localStorage.setItem(BRIEF_KEY, v ? "0" : "1");
-      } catch {
-        /* ignore */
-      }
-      return !v;
-    });
+    try {
+      localStorage.setItem(BRIEF_KEY, showBrief ? "0" : "1");
+    } catch {
+      // Kept for this page only.
+    }
+    setShowBrief(!showBrief);
   };
 
+  const first = displayName.split(" ")[0];
   return (
     <>
       <PageHeader
         icon={<Sparkles />}
-        title={VOCAB.chiefOfStaff}
-        description={`Good to see you${displayName ? `, ${displayName.split(" ")[0]}` : ""} — ask about prospects, applications, deadlines, or hand off the follow-ups`}
+        title={t("title")}
+        description={first ? t("greeting", { name: first }) : t("greetingNoName")}
         actions={
           <>
             <Tooltip>
@@ -72,9 +63,9 @@ export default function HomePage() {
                   <Button variant="outline" size="sm" render={<Link href={href("/dashboard")} />} />
                 }
               >
-                <ChartColumn data-icon="inline-start" /> {VOCAB.funnel.one}
+                <ChartColumn aria-hidden /> {tn("funnel")}
               </TooltipTrigger>
-              <TooltipContent side="bottom">The full funnel dashboard</TooltipContent>
+              <TooltipContent side="bottom">{t("funnelTip")}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger
@@ -83,19 +74,15 @@ export default function HomePage() {
                     variant="outline"
                     size="sm"
                     className="hidden xl:inline-flex"
-                    onClick={toggleBrief}
                     aria-pressed={showBrief}
+                    onClick={toggleBrief}
                   />
                 }
               >
-                {showBrief ? (
-                  <PanelRightClose data-icon="inline-start" />
-                ) : (
-                  <PanelRightOpen data-icon="inline-start" />
-                )}
-                Today
+                {showBrief ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
+                {t("today")}
               </TooltipTrigger>
-              <TooltipContent side="bottom">Show or hide today&apos;s brief</TooltipContent>
+              <TooltipContent side="bottom">{t("todayTip")}</TooltipContent>
             </Tooltip>
             {agentId ? (
               <Tooltip>
@@ -104,15 +91,13 @@ export default function HomePage() {
                     <Button
                       size="sm"
                       className="ibl-button-primary"
-                      onClick={() => router.push(`${href()}?new=${Date.now().toString(36)}`)}
+                      onClick={startNewConversation}
                     />
                   }
                 >
-                  <MessageSquarePlus data-icon="inline-start" /> New conversation
+                  <MessageSquarePlus aria-hidden /> {t("newConversation")}
                 </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  Start a fresh thread with the {VOCAB.chiefOfStaff}
-                </TooltipContent>
+                <TooltipContent side="bottom">{t("newConversationTip")}</TooltipContent>
               </Tooltip>
             ) : null}
           </>
@@ -120,10 +105,10 @@ export default function HomePage() {
       />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
-          {isLoading && !agentId ? (
+          {isLoading ? (
             <LoadingScreen className="min-h-0 flex-1" />
           ) : agentId ? (
-            <ChiefOfStaffChat agentId={agentId} />
+            <ChiefOfStaffChat agentId={agentId} onHome />
           ) : (
             <div className="flex-1 overflow-auto">
               <ChiefOfStaffSetupCard />
@@ -131,11 +116,11 @@ export default function HomePage() {
           )}
         </div>
         <aside
+          aria-label={t("briefLabel")}
           className={cn(
             "hidden w-80 shrink-0 overflow-auto border-l border-[var(--border-color,#e5e7eb)] bg-[var(--sidebar-bg,#fafbfc)]",
             showBrief && "xl:block",
           )}
-          aria-label="Today's brief"
         >
           <TodayBrief />
         </aside>

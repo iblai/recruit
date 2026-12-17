@@ -1,16 +1,16 @@
 /**
  * Recruit's own records on the platform's CRM. Every CRM call names this app,
  * and the platform keeps each app's records apart (crm 1.4.0). Recruit refuses
- * any record that isn't its own, and writes only once the platform has echoed
- * the scope: an older platform ignores `app` and would file the write among
- * the CRM's records.
- *
- * No imports: the public landing pages use it too.
+ * any record that isn't its own, and lists or writes only once the platform has
+ * echoed the scope: an older platform ignores `app` and would show or file the
+ * CRM's own records.
  */
+import messages from "@/messages/en.json";
+
 export const CRM_APP = "recruit";
 
-export const SCOPE_MISSING =
-  "This platform’s CRM doesn’t keep apps’ records apart yet, so recruit won’t show or change them. It needs the platform’s CRM 1.4.0.";
+/** Recruit's own refusal: the overview did not echo the scope, or a reply held another app's records. */
+export const SCOPE_MISSING = messages.crm.scopeMissing;
 
 /** `url` with `app=recruit` added to its query. */
 export function withApp(url: string): string {
@@ -49,20 +49,4 @@ export function isOwnRecords(path: string, body: unknown): boolean {
   if (id === undefined) return rows(data.results).every(isOwn);
   // A detail; `merge/` and `board/` answer without a record of their own.
   return "id" in data ? isOwn(data) : true;
-}
-
-let confirmed = false;
-
-/** Whether the platform has confirmed it keeps recruit's records apart. */
-export const scopeConfirmed = () => confirmed;
-
-/** True, and remembered, once the overview echoes recruit's scope. */
-export function confirmScope(overview: unknown): boolean {
-  if ((overview as { app?: unknown } | null)?.app === CRM_APP) confirmed = true;
-  return confirmed;
-}
-
-/** Tests only. */
-export function forgetScope() {
-  confirmed = false;
 }

@@ -1,20 +1,24 @@
-import { addDays, format as formatDate } from "date-fns";
-import { describe, expect, it } from "vitest";
+import { addDays } from "date-fns";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   avatarColor,
-  contrastText,
   dealValue,
   formatCompactCurrency,
   formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatRelative,
   initials,
-  pluralize,
-  scheduleLabel,
+  isOverdue,
+  scheduleState,
   sortStages,
+  sortTags,
   tagStyle,
+  toDate,
   truncate,
-  weightedValue,
-} from "../lib/crm/format";
+} from "@/lib/crm/format";
 
 /** Noon today / tomorrow, so the assertions never straddle midnight. */
 function atNoon(offsetDays = 0) {
@@ -22,6 +26,8 @@ function atNoon(offsetDays = 0) {
   d.setHours(12, 0, 0, 0);
   return d.toISOString();
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("formatCurrency", () => {
   it("drops the cents on whole amounts", () => {
@@ -53,7 +59,7 @@ describe("formatCurrency", () => {
     expect(formatCurrency(undefined)).toBe("$0");
   });
 
-  it("degrades gracefully for an invalid currency code", () => {
+  it("shows the raw code for an invalid currency code", () => {
     expect(formatCurrency(12, "NOT_A_CODE")).toBe("NOT_A_CODE 12.00");
   });
 });
@@ -68,48 +74,82 @@ describe("formatCompactCurrency", () => {
     expect(formatCompactCurrency(950)).toBe("$950");
   });
 
-  it("degrades gracefully for an invalid currency code", () => {
+  it("shows the raw code for an invalid currency code", () => {
     expect(formatCompactCurrency(1200, "NOT_A_CODE")).toBe("NOT_A_CODE 1200");
   });
 });
 
-describe("scheduleLabel", () => {
-  it("has a muted 'Unscheduled' label with no date", () => {
-    expect(scheduleLabel(undefined)).toEqual({ label: "Unscheduled", tone: "muted" });
-    expect(scheduleLabel(null)).toEqual({ label: "Unscheduled", tone: "muted" });
-    expect(scheduleLabel("")).toEqual({ label: "Unscheduled", tone: "muted" });
+describe("English, whatever the browser's language (FR-242)", () => {
+  it("tells Intl to format amounts and counts in English", () => {
+    const numberFormat = vi.spyOn(Intl, "NumberFormat");
+    formatCurrency(1500, "EUR");
+    formatCompactCurrency(1500);
+    formatNumber(1500);
+    expect(numberFormat.mock.calls.map(([locale]) => locale)).toEqual(["en", "en", "en"]);
   });
 
-  it("marks today with the brand tone", () => {
-    const { label, tone } = scheduleLabel(atNoon(0));
-    expect(tone).toBe("today");
-    expect(label.startsWith("Today · ")).toBe(true);
+  it("groups counts by thousands with commas", () => {
+    expect(formatNumber(3702)).toBe("3,702");
+    expect(formatNumber(1_234_567)).toBe("1,234,567");
+    expect(formatNumber(7)).toBe("7");
   });
 
-  it("marks tomorrow as soon", () => {
-    const { label, tone } = scheduleLabel(atNoon(1));
-    expect(tone).toBe("soon");
-    expect(label.startsWith("Tomorrow · ")).toBe(true);
+  it("writes dates with English month names", () => {
+    expect(formatDate("2026-03-02")).toBe("Mar 2, 2026");
+    expect(formatDate("2026-03-02", "EEEE")).toBe("Monday");
+    expect(formatDateTime("2026-03-02T15:30:00")).toBe("Mar 2, 2026 · 3:30 PM");
+    expect(formatRelative(atNoon(-3))).toMatch(/^\d+ days ago$/);
+    expect(formatRelative(atNoon(3))).toMatch(/^in \d+ days$/);
+  });
+});
+
+describe("dates", () => {
+  it("reads ISO strings and refuses anything else", () => {
+    expect(toDate("2026-03-02T15:30:00Z")?.toISOString()).toBe("2026-03-02T15:30:00.000Z");
+    expect(toDate("not a date")).toBeNull();
+    expect(toDate("")).toBeNull();
+    expect(toDate(null)).toBeNull();
   });
 
-  it("marks a past, open item as overdue", () => {
-    const { label, tone } = scheduleLabel("2020-01-02T12:00:00.000Z");
-    expect(tone).toBe("overdue");
-    expect(label.startsWith("Overdue · ")).toBe(true);
+  it("shows an em dash for a missing date", () => {
+    expect(formatDate(undefined)).toBe("—");
+    expect(formatDateTime("garbage")).toBe("—");
+    expect(formatRelative(null)).toBe("—");
   });
 
-  it("does not call a done item overdue", () => {
-    const { label, tone } = scheduleLabel("2020-01-02T12:00:00.000Z", true);
-    expect(tone).toBe("muted");
-    expect(label).toContain("2020");
+  it("calls an open application overdue past its decision deadline, never a closed one", () => {
+    const now = new Date("2026-03-10T00:00:00Z");
+    expect(isOverdue("2026-03-01", "open", now)).toBe(true);
+    expect(isOverdue("2026-03-01", undefined, now)).toBe(true);
+    expect(isOverdue("2026-03-20", "open", now)).toBe(false);
+    // The deadline day itself is not overdue, whatever the hour.
+    const lateOnTheDay = new Date(2026, 2, 1, 23, 59);
+    expect(isOverdue("2026-03-01", "open", lateOnTheDay)).toBe(false);
+    expect(isOverdue("2026-02-28", "open", lateOnTheDay)).toBe(true);
+    expect(isOverdue("2026-03-01", "won", now)).toBe(false);
+    expect(isOverdue(null, "open", now)).toBe(false);
+  });
+});
+
+describe("scheduleState", () => {
+  it("is unscheduled with no date", () => {
+    expect(scheduleState(undefined)).toBe("unscheduled");
+    expect(scheduleState(null)).toBe("unscheduled");
+    expect(scheduleState("")).toBe("unscheduled");
   });
 
-  it("shows a plain date for a future item", () => {
-    const future = atNoon(30);
-    expect(scheduleLabel(future)).toEqual({
-      label: formatDate(new Date(future), "MMM d, yyyy"),
-      tone: "muted",
-    });
+  it("knows today and tomorrow", () => {
+    expect(scheduleState(atNoon(0))).toBe("today");
+    expect(scheduleState(atNoon(1))).toBe("tomorrow");
+  });
+
+  it("calls a past, open item overdue, and a done one only dated", () => {
+    expect(scheduleState("2020-01-02T12:00:00.000Z")).toBe("overdue");
+    expect(scheduleState("2020-01-02T12:00:00.000Z", true)).toBe("date");
+  });
+
+  it("dates a later item", () => {
+    expect(scheduleState(atNoon(30))).toBe("date");
   });
 });
 
@@ -164,29 +204,6 @@ describe("avatarColor", () => {
   });
 });
 
-describe("contrastText", () => {
-  it("picks dark text on light backgrounds", () => {
-    expect(contrastText("#ffffff")).toBe("#111827");
-    expect(contrastText("#ffff00")).toBe("#111827");
-  });
-
-  it("picks white text on dark backgrounds", () => {
-    expect(contrastText("#0058cc")).toBe("#ffffff");
-    expect(contrastText("#000000")).toBe("#ffffff");
-  });
-
-  it("accepts uppercase hex", () => {
-    expect(contrastText("#0058CC")).toBe("#ffffff");
-  });
-
-  it("falls back to dark text for anything that is not a 6-digit hex", () => {
-    expect(contrastText(undefined)).toBe("#111827");
-    expect(contrastText("")).toBe("#111827");
-    expect(contrastText("#fff")).toBe("#111827");
-    expect(contrastText("rebeccapurple")).toBe("#111827");
-  });
-});
-
 describe("tagStyle", () => {
   it("tints the background and keeps the color", () => {
     expect(tagStyle({ color: "#0058cc" })).toEqual({
@@ -207,7 +224,7 @@ describe("tagStyle", () => {
   });
 });
 
-describe("dealValue / weightedValue", () => {
+describe("dealValue", () => {
   it("parses the decimal string", () => {
     expect(dealValue({ lead_value: "1500.50" })).toBe(1500.5);
   });
@@ -217,15 +234,27 @@ describe("dealValue / weightedValue", () => {
     expect(dealValue({ lead_value: undefined })).toBe(0);
     expect(dealValue({ lead_value: "abc" })).toBe(0);
   });
+});
 
-  it("weights by the stage probability", () => {
-    expect(weightedValue({ lead_value: "1000" }, { probability: 40 })).toBe(400);
-    expect(weightedValue({ lead_value: "1000" }, { probability: 100 })).toBe(1000);
+describe("sortTags", () => {
+  it("orders by name whatever the case, then by id", () => {
+    const tags = [
+      { id: 7, name: "transfer" },
+      { id: 3, name: "Athlete" },
+      { id: 9, name: "First-gen" },
+      { id: 2, name: "athlete" },
+    ];
+    expect(sortTags(tags).map((t) => t.id)).toEqual([2, 3, 9, 7]);
   });
 
-  it("weights to zero without a stage or probability", () => {
-    expect(weightedValue({ lead_value: "1000" })).toBe(0);
-    expect(weightedValue({ lead_value: "1000" }, {})).toBe(0);
+  it("does not mutate the input", () => {
+    const tags = [
+      { id: 1, name: "b" },
+      { id: 2, name: "a" },
+    ];
+    const sorted = sortTags(tags);
+    expect(tags.map((t) => t.id)).toEqual([1, 2]);
+    expect(sorted).not.toBe(tags);
   });
 });
 
@@ -276,21 +305,5 @@ describe("truncate", () => {
     expect(truncate(undefined)).toBe("");
     expect(truncate(null)).toBe("");
     expect(truncate("")).toBe("");
-  });
-});
-
-describe("pluralize", () => {
-  it("uses the singular for exactly one", () => {
-    expect(pluralize(1, "deal")).toBe("1 deal");
-  });
-
-  it("uses the plural otherwise", () => {
-    expect(pluralize(0, "deal")).toBe("0 deals");
-    expect(pluralize(7, "deal")).toBe("7 deals");
-  });
-
-  it("accepts an irregular plural", () => {
-    expect(pluralize(2, "person", "people")).toBe("2 people");
-    expect(pluralize(1, "person", "people")).toBe("1 person");
   });
 });

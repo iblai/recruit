@@ -45,15 +45,22 @@ if [[ $MODE == smoke ]]; then
   rm -rf "$SITE"
   mkdir -p "$SITE"
   # Guard page: an iframe the suffix list allows (served here), one it blocks,
-  # then after 3 s a sign-in return on the auth app's scheme; its page returns on
-  # this app's scheme, whose page redirects to a host the guard blocks. The return
-  # pages have no extension (the auth contract's paths): the test server maps
-  # "" to text/html (scripts/shell-test-server.mjs).
+  # the shell's commands' answers reported back as a request, then after 3 s a
+  # sign-in return on the auth app's scheme; its page returns on this app's
+  # scheme, whose page redirects to a host the guard blocks. The return pages
+  # have no extension (the auth contract's paths): the test server maps "" to
+  # text/html (scripts/shell-test-server.mjs).
   cat > "$SITE/index.html" <<HTML
 <!doctype html><html><body><h1>guard test</h1>
 <iframe src="http://localhost:8765/ok.html" width="300" height="80"></iframe>
 <iframe src="https://example.com/" width="300" height="80"></iframe>
-<script>setTimeout(function () { location.href = "iblai-mentor:///sso-login-complete?data=x&redirect-path=/"; }, 3000);</script>
+<script>
+setTimeout(function () { location.href = "iblai-mentor:///sso-login-complete?data=x&redirect-path=/"; }, 3000);
+var core = window.__TAURI__.core;
+Promise.all([core.invoke("check_network_status"), core.invoke("get_locked_tenant"), core.invoke("allow_in_app_purchase")]).then(
+  function (r) { fetch("/commands?network=" + r[0] + "&tenant=" + r[1] + "&purchase=" + r[2]); },
+  function (e) { fetch("/commands?error=" + encodeURIComponent(e)); });
+</script>
 </body></html>
 HTML
   echo '<!doctype html><p>allowed iframe</p>' > "$SITE/ok.html"
@@ -98,14 +105,15 @@ HTML
   ok=1
   chk() { if eval "$2"; then echo "ok:   $1"; else echo "FAIL: $1"; ok=0; fi; }
   chk "the page was requested"                 "grep -q 'GET / ' '$SRVLOG'"
-  chk "the allowed iframe was served"          "grep -q 'GET /ok.html' '$SRVLOG'"
-  chk "the foreign iframe was blocked"         "grep -q 'blocked navigation: https://example.com/' '$LOG'"
-  chk "the iblai-mentor return landed"         "grep -q 'GET /sso-login-complete?data=x&redirect-path=/' '$SRVLOG'"
+  chk "the allowed iframe was served (nat-02)" "grep -q 'GET /ok.html' '$SRVLOG'"
+  chk "the shell answered its commands, online (nat-17)" "grep -Eq 'GET /commands\?network=true&tenant=[^&]*&purchase=(true|false) ' '$SRVLOG'"
+  chk "the foreign iframe was blocked (nat-02)" "grep -q 'blocked navigation: https://example.com/' '$LOG'"
+  chk "the iblai-mentor return landed (nat-03)" "grep -q 'GET /sso-login-complete?data=x&redirect-path=/' '$SRVLOG'"
   chk "the $SCHEME return landed"              "grep -q 'GET /sso-login?data=y' '$SRVLOG'"
-  chk "the final redirect was blocked"         "grep -q 'blocked navigation: https://example.org/' '$LOG'"
-  chk "nothing of the app's own origin was blocked" "! grep -Eq 'blocked navigation: (null|http://127.0.0.1|http://localhost)' '$LOG'"
+  chk "the final redirect was blocked (nat-02)" "grep -q 'blocked navigation: https://example.org/' '$LOG'"
+  chk "nothing of the app's own origin was blocked (nat-02)" "! grep -Eq 'blocked navigation: (null|http://127.0.0.1|http://localhost)' '$LOG'"
   if [[ $ok == 1 ]]; then
-    echo "PASS: the app, the allowed iframe and both sign-in returns were served; the foreign iframe and the redirect were blocked"
+    echo "PASS: the app, the allowed iframe and both sign-in returns were served; the shell answered its commands; the foreign iframe and the redirect were blocked"
     exit 0
   fi
   echo "== $SRVLOG"; cat "$SRVLOG"
@@ -131,7 +139,7 @@ case $OS in
     echo "running $APP_BUNDLE"
     ;;
   *)
-    echo "unsupported OS: $OS (Windows: install the NSIS build from tauri-build-desktop and walk the list by hand)" >&2
+    echo "unsupported OS: $OS (Windows: scripts/shell-test.ps1)" >&2
     exit 1
     ;;
 esac
@@ -139,14 +147,15 @@ esac
 cat <<EOF
 
 Touch test against $HOST — sign in on a throwaway platform, never main. Close the window when done.
-  1. the window shows the app, not white
+  1. the "Recruit" window shows the app, not white (nat-01)
   2. password sign-in → signed in, on your platform's home
-  3. Log Out → the auth app; Google sign-in → the popup (Linux, Windows) or the sheet (macOS) opens, closes, signed in
+  3. Log Out → the auth app; Google sign-in → the "Sign In" popup (Linux, Windows: nat-05) or the sheet (macOS: nat-04) opens, closes, signed in
   4. links that open a new tab (help, the learning platform, downloads): note system browser / nothing / this window
   5. a download: was a file saved?
   6. the upgrade dialog → Stripe checkout loads → cancel returns here
   7. narrow the window to a phone width: the layout holds
-  8. right-click → Inspect → Console: no errors, no "not allowed"; on the auth page the URL carries scheme=$SCHEME
+  8. right-click → Inspect → Console: no errors, no "not allowed"; on the auth page the URL carries scheme=$SCHEME (nat-11)
+  9. profile menu → Organizations: the chooser opens in this window, not the system browser; pick your platform → back in Recruit on its home (sw-08)
 EOF
 "${RUN[@]}" 2>&1 | tee "$LOG" || true
 
@@ -154,8 +163,8 @@ echo
 echo "== blocked origins"
 grep -o 'blocked navigation: .*' "$LOG" | sort | uniq -c || echo "nothing blocked"
 HOST_RE=$(printf '%s' "$HOST" | sed 's/[.]/\\./g')
-if grep -Eq "blocked navigation: (null|${HOST_RE}|https?://([^/]+\.)?(iblai\.app|iblai\.org|stripe\.com|localhost|127\.0\.0\.1))(:[0-9]+)?/" "$LOG"; then
-  echo "FAIL: the guard blocked the app or the platform (a blob:, data: or about: URL shows as the app origin or null) — log: $LOG" >&2
+if grep -Eq "blocked navigation: (null|${HOST_RE}|https://ibl\.ai|https?://([^/]+\.)?(iblai\.app|iblai\.org|stripe\.com|localhost|127\.0\.0\.1))(:[0-9]+)?/" "$LOG"; then
+  echo "FAIL: the guard blocked the app or the platform (a blob:, data: or about: URL shows as the app origin or null; nat-02) — log: $LOG" >&2
   exit 1
 fi
-echo "PASS: nothing of the app or the platform was blocked — log: $LOG"
+echo "PASS: nothing of the app or the platform was blocked (nat-02) — log: $LOG"

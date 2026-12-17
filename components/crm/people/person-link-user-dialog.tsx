@@ -1,32 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { Spinner } from "@iblai/iblai-js/web-containers";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
-import { SimpleSelect } from "@/components/crm/simple-select";
-import { toastApiError } from "@/components/crm/people/crm-error";
-import { memberLabel, useMembers } from "@/hooks/use-members";
-import { useSession } from "@/hooks/use-session";
-import { useLinkPersonUserMutation } from "@/lib/crm/api";
+import { OwnerSelect } from "@/components/crm/owner-select";
+import { errorMessage, errorStatus, useLinkPersonUserMutation } from "@/lib/crm/api";
+import { toastApiError } from "@/lib/crm/errors";
 import type { Person } from "@/lib/crm/types";
 
-/**
- * Link a prospect to an existing platform account. Picks from the org's member
- * directory when it is readable, and always accepts a raw user id so members
- * without directory access can still link a known account.
- */
+/** Link to user (pro-37): a member searched on the platform, or a user id typed in. */
 export function PersonLinkUserDialog({
   open,
   onOpenChange,
@@ -36,84 +30,94 @@ export function PersonLinkUserDialog({
   onOpenChange: (open: boolean) => void;
   person: Person;
 }) {
-  const { tenantKey } = useSession();
-  const { members, isLoading: loadingMembers } = useMembers(tenantKey, { skip: !open });
-  const [linkUser, { isLoading }] = useLinkPersonUserMutation();
-  const [selected, setSelected] = useState("");
-  const [manualId, setManualId] = useState("");
+  const t = useTranslations("prospects.link");
+  const tc = useTranslations("common");
+  const [link, { isLoading }] = useLinkPersonUserMutation();
+  const [member, setMember] = useState<number | null>(null);
+  const [typed, setTyped] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setSelected(person.platform_user ? String(person.platform_user) : "");
-    setManualId("");
-  }, [open, person.platform_user]);
+    setMember(null);
+    setTyped("");
+  }, [open]);
 
-  const userId = Number(manualId.trim() || selected);
-  const valid = Number.isFinite(userId) && userId > 0;
+  const userId = Number(typed || member);
+  const valid = Number.isInteger(userId) && userId > 0;
 
   const submit = async () => {
-    if (!valid) return;
+    if (!valid || isLoading) return;
     try {
-      await linkUser({ id: person.id, user_id: userId }).unwrap();
+      const linked = await link({ id: person.id, user_id: userId }).unwrap();
+      // The platform answers a prospect linked to someone else unchanged.
+      if (linked.platform_user !== userId) {
+        toast.error(t("alreadyLinked"));
+        return;
+      }
       onOpenChange(false);
-      toast.success(`${person.name} is now linked to user #${userId}`);
+      toast.success(t("linked", { name: person.name, id: String(userId) }));
     } catch (err) {
-      toastApiError(err, "Could not link this prospect");
+      // Two 403s: someone who isn't a member, and a role that may not link.
+      if (errorStatus(err) === 403 && /UserPlatformLink/.test(errorMessage(err, "")))
+        toast.error(t("notMember"));
+      else toastApiError(err, t("failed"));
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Link to a platform user</DialogTitle>
-          <DialogDescription>
-            Connect {person.name} to an account that already exists on this organization.
-          </DialogDescription>
+      <DialogContent className="gap-0 p-0 sm:max-w-md">
+        <DialogHeader className="p-4 pb-3">
+          <DialogTitle>{t("title")}</DialogTitle>
+          <DialogDescription>{t("description", { name: person.name })}</DialogDescription>
         </DialogHeader>
-
         <form
-          className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="grid gap-1.5">
-            <Label>Member</Label>
-            <SimpleSelect
-              value={selected}
-              onChange={(v) => {
-                setSelected(v);
-                setManualId("");
-              }}
-              options={members.map((m) => ({ value: String(m.id), label: memberLabel(m) }))}
-              allowEmpty
-              emptyLabel="Choose a member…"
-              placeholder={loadingMembers ? "Loading members…" : "Choose a member…"}
-              aria-label="Member"
-            />
+          <div className="grid gap-3 px-4 pb-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="link-member">{t("member")}</Label>
+              <OwnerSelect
+                id="link-member"
+                value={member}
+                noneLabel={t("chooseMember")}
+                onChange={(id) => {
+                  setMember(id);
+                  setTyped("");
+                }}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="link-user-id">{t("manual")}</Label>
+              <Input
+                id="link-user-id"
+                inputMode="numeric"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value.replace(/\D/g, ""))}
+                placeholder={t("manualPlaceholder")}
+                aria-describedby="link-user-id-hint"
+                className="h-8 text-sm"
+              />
+              <p id="link-user-id-hint" className="text-muted-foreground text-xs">
+                {t("manualHint")}
+              </p>
+            </div>
           </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor="link-user-id">…or enter a user id</Label>
-            <Input
-              id="link-user-id"
-              inputMode="numeric"
-              value={manualId}
-              onChange={(e) => setManualId(e.target.value.replace(/[^0-9]/g, ""))}
-              placeholder="e.g. 4821"
-            />
-            <p className="text-muted-foreground text-xs">
-              Use this when the member directory is not available to you.
-            </p>
-          </div>
-
-          <DialogFooter className="mt-1">
-            <DialogClose render={<Button variant="outline" type="button" />}>Cancel</DialogClose>
+          <DialogFooter className="mx-0 mb-0 rounded-b-xl">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={isLoading}
+            >
+              {tc("cancel")}
+            </Button>
             <Button type="submit" className="ibl-button-primary" disabled={!valid || isLoading}>
-              {isLoading ? <Spinner data-icon="inline-start" /> : null}
-              Link user
+              {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+              {t("submit")}
             </Button>
           </DialogFooter>
         </form>

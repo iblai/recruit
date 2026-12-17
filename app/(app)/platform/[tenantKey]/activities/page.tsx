@@ -1,512 +1,348 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addDays, endOfDay, endOfWeek, isToday, startOfDay, startOfWeek } from "date-fns";
-import { CalendarCheck2, ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { skipToken } from "@reduxjs/toolkit/query";
+import { CalendarCheck2, ChevronDown, ChevronRight, CircleAlert, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { PageHeader } from "@/components/crm/page-header";
+import { ActivityDialog } from "@/components/crm/activities/activity-dialog";
+import { ActivityRow } from "@/components/crm/activity-timeline";
 import { EmptyState } from "@/components/crm/empty-state";
+import { InfoTip } from "@/components/crm/info-tip";
+import { LoadError } from "@/components/crm/load-error";
+import { PageHeader } from "@/components/crm/page-header";
 import { PaginationBar } from "@/components/crm/pagination-bar";
 import { SimpleSelect } from "@/components/crm/simple-select";
-import { ActivityRow } from "@/components/crm/activity-timeline";
-import { InfoTip } from "@/components/crm/info-tip";
-import { ActivityDialog } from "@/components/crm/activities/activity-dialog";
-import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useSession } from "@/hooks/use-session";
-import { useListActivitiesQuery } from "@/lib/crm/api";
 import {
-  ACTIVITY_TYPES,
-  type Activity,
-  type ActivityListParams,
-  type ActivityType,
-} from "@/lib/crm/types";
+  ACTIVITY_PAGE_SIZE,
+  RANGES,
+  SECTIONS,
+  sectionParams,
+  type Range,
+  type Section,
+  type Status,
+} from "@/lib/crm/activities";
+import { useListActivitiesQuery } from "@/lib/crm/api";
+import { formatNumber } from "@/lib/crm/format";
+import { ACTIVITY_TYPES, type Activity, type ActivityType, type Paginated } from "@/lib/crm/types";
 import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 100;
-
 type Scope = "mine" | "everyone";
-type Status = "open" | "done" | "all";
-type Range = "all" | "overdue" | "today" | "week" | "next7";
 
-const RANGE_OPTIONS = [
-  { value: "overdue", label: "Overdue" },
-  { value: "today", label: "Today" },
-  { value: "week", label: "This week" },
-  { value: "next7", label: "Next 7 days" },
-  { value: "all", label: "All dates" },
-];
-
-/** Translate the quick-range picker into the API's `schedule_from` window. */
-export function rangeParams(range: Range, now = new Date()): Partial<ActivityListParams> {
-  switch (range) {
-    case "overdue":
-      return { schedule_from__lte: now.toISOString(), is_done: false };
-    case "today":
-      return {
-        schedule_from__gte: startOfDay(now).toISOString(),
-        schedule_from__lte: endOfDay(now).toISOString(),
-      };
-    case "week":
-      return {
-        schedule_from__gte: startOfWeek(now, { weekStartsOn: 1 }).toISOString(),
-        schedule_from__lte: endOfWeek(now, { weekStartsOn: 1 }).toISOString(),
-      };
-    case "next7":
-      return {
-        schedule_from__gte: now.toISOString(),
-        schedule_from__lte: endOfDay(addDays(now, 7)).toISOString(),
-      };
-    default:
-      return {};
-  }
+interface Filters {
+  scope: Scope;
+  status: Status;
+  type: ActivityType | "";
+  range: Range;
 }
 
-interface Grouped {
-  overdue: Activity[];
-  today: Activity[];
-  upcoming: Activity[];
-  unscheduled: Activity[];
-  done: Activity[];
-}
+const FIRST_PAGES: Record<Section, number> = { overdue: 1, today: 1, upcoming: 1, done: 1 };
 
-/** Bucket activities the way a counselor reads them: late, today, ahead, someday, history. */
-export function groupActivities(rows: Activity[], now = new Date()): Grouped {
-  const dayStart = startOfDay(now).getTime();
-  const out: Grouped = { overdue: [], today: [], upcoming: [], unscheduled: [], done: [] };
-  for (const a of rows) {
-    if (a.is_done) {
-      out.done.push(a);
-      continue;
-    }
-    if (!a.schedule_from) {
-      out.unscheduled.push(a);
-      continue;
-    }
-    const at = new Date(a.schedule_from);
-    if (Number.isNaN(at.getTime())) {
-      out.unscheduled.push(a);
-    } else if (isToday(at)) {
-      out.today.push(a);
-    } else if (at.getTime() < dayStart) {
-      out.overdue.push(a);
-    } else {
-      out.upcoming.push(a);
-    }
-  }
-  const byScheduleAsc = (a: Activity, b: Activity) =>
-    new Date(a.schedule_from ?? 0).getTime() - new Date(b.schedule_from ?? 0).getTime();
-  out.overdue.sort(byScheduleAsc);
-  out.today.sort(byScheduleAsc);
-  out.upcoming.sort(byScheduleAsc);
-  out.unscheduled.sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  );
-  out.done.sort(
-    (a, b) =>
-      new Date(b.done_at ?? b.updated_at).getTime() - new Date(a.done_at ?? a.updated_at).getTime(),
-  );
-  return out;
-}
+const TONES: Record<Section, string> = {
+  overdue: "text-destructive",
+  today: "text-[#0058cc]",
+  upcoming: "text-muted-foreground",
+  done: "text-muted-foreground",
+};
+
+// A pressed filter reads dark on grey, the others muted: no accent.
+const PRESSED = "text-muted-foreground data-pressed:bg-gray-100 data-pressed:text-gray-900";
 
 export default function ActivitiesPage() {
   return (
-    <Suspense fallback={<ActivitiesFallback />}>
-      <ActivitiesView />
+    <Suspense fallback={<LoadingScreen className="min-h-0 flex-1" />}>
+      <Activities />
     </Suspense>
   );
 }
 
-function ActivitiesFallback() {
-  return (
-    <>
-      <PageHeader icon={<CalendarCheck2 />} title="Activities" />
-      <div className="flex-1 overflow-auto p-4 md:p-6">
-        <ListSkeleton />
-      </div>
-    </>
+/** One section's own query, asked only when the state and the range leave it something. */
+function useSection(
+  section: Section,
+  filters: Filters,
+  owner: number | undefined,
+  now: Date,
+  page: number,
+  skip: boolean,
+) {
+  const params = SECTIONS[filters.status].includes(section)
+    ? sectionParams(section, filters.range, now)
+    : null;
+  const asked = !!params && !skip;
+  const query = useListActivitiesQuery(
+    asked
+      ? {
+          ...params,
+          owner,
+          type: filters.type || undefined,
+          page,
+          page_size: ACTIVITY_PAGE_SIZE,
+        }
+      : skipToken,
   );
+  return { ...query, section, asked };
 }
 
-function ActivitiesView() {
+/** Activities (US5): the counselor's or the team's work, by date, each section the platform's. */
+function Activities() {
+  const t = useTranslations("activities");
+  const tn = useTranslations("nav");
+  const tt = useTranslations("activities.types");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { userId, href } = useSession();
-  useBreadcrumbs([{ label: "Activities", href: href("/activities") }]);
-
-  const [scope, setScope] = useState<Scope>("mine");
-  const [status, setStatus] = useState<Status>("open");
-  const [type, setType] = useState<string>("");
-  const [range, setRange] = useState<Range>("all");
-  const [page, setPage] = useState(1);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<Activity | undefined>(undefined);
+  const [now] = useState(() => new Date());
+  const [filters, setFilters] = useState<Filters>({
+    scope: "mine",
+    status: "open",
+    type: "",
+    range: "all",
+  });
+  const [pages, setPages] = useState(FIRST_PAGES);
   const [showDone, setShowDone] = useState(false);
+  const [dialog, setDialog] = useState<{ open: boolean; activity?: Activity }>({ open: false });
 
-  // `?new=1` (from the command palette / a link) opens the composer once.
+  // `?new=1` (⌘K, a link) opens New activity once.
   useEffect(() => {
-    if (searchParams.get("new") === "1") {
-      setEditing(undefined);
-      setDialogOpen(true);
-      router.replace(href("/activities"));
-    }
+    if (searchParams.get("new") !== "1") return;
+    setDialog({ open: true });
+    router.replace(href("/activities"));
   }, [searchParams, router, href]);
 
-  const params = useMemo<ActivityListParams>(() => {
-    const ranged = rangeParams(range);
-    const isDone = status === "all" ? undefined : status === "done";
-    return {
-      page,
-      page_size: PAGE_SIZE,
-      owner: scope === "mine" ? (userId ?? undefined) : undefined,
-      type: (type || undefined) as ActivityType | undefined,
-      ...ranged,
-      // An explicit Open/Done choice wins over the range's implicit filter.
-      is_done: isDone ?? ranged.is_done,
-    };
-  }, [page, scope, status, type, range, userId]);
-
-  const { data, isLoading, isFetching } = useListActivitiesQuery(params);
-  const rows = useMemo(() => data?.results ?? [], [data]);
-  const groups = useMemo(() => groupActivities(rows), [rows]);
-  const hasRows = rows.length > 0;
-
-  const resetPage =
-    <T,>(setter: (v: T) => void) =>
-    (value: T) => {
-      setter(value);
-      setPage(1);
-    };
-
-  const openEdit = (activity?: Activity) => {
-    setEditing(activity);
-    setDialogOpen(true);
+  const filter = (next: Partial<Filters>) => {
+    setFilters((f) => ({ ...f, ...next }));
+    setPages(FIRST_PAGES);
   };
+  const newActivity = () => setDialog({ open: true });
+  const edit = (activity: Activity) => setDialog({ open: true, activity });
+
+  // Without the session's user id, Mine would list everyone's: it says so instead.
+  const meUnknown = filters.scope === "mine" && userId === null;
+  const owner = filters.scope === "mine" ? (userId ?? undefined) : undefined;
+  const sections = [
+    useSection("overdue", filters, owner, now, pages.overdue, meUnknown),
+    useSection("today", filters, owner, now, pages.today, meUnknown),
+    useSection("upcoming", filters, owner, now, pages.upcoming, meUnknown),
+    useSection("done", filters, owner, now, pages.done, meUnknown),
+  ].filter((s) => s.asked);
+  const loading = sections.some((s) => s.isLoading);
+  const failed = sections.find((s) => s.error);
+  const refreshing = !loading && sections.some((s) => s.isFetching);
+  const total = sections.every((s) => s.data)
+    ? sections.reduce((n, s) => n + (s.data?.count ?? 0), 0)
+    : null;
+
+  const newButton = (
+    <Button size="sm" className="ibl-button-primary" onClick={newActivity}>
+      <Plus data-icon="inline-start" aria-hidden /> {t("new")}
+    </Button>
+  );
 
   return (
     <>
       <PageHeader
         icon={<CalendarCheck2 />}
-        title="Activities"
-        count={data?.count ?? null}
-        description="Calls, visits, meetings, tasks and notes across every prospect and application"
+        title={tn("activities")}
+        count={meUnknown ? null : total}
+        description={t("description")}
         actions={
           <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button size="sm" className="ibl-button-primary" onClick={() => openEdit()} />
-              }
-            >
-              <Plus data-icon="inline-start" /> New activity
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              Log a call, visit or note, or schedule a task or meeting
-            </TooltipContent>
+            <TooltipTrigger render={newButton} />
+            <TooltipContent side="bottom">{t("newHint")}</TooltipContent>
           </Tooltip>
         }
         toolbar={
           <>
             <ToggleGroup
-              value={[scope]}
-              onValueChange={(v) => {
-                const next = (v[0] as Scope) ?? scope;
-                setScope(next);
-                setPage(1);
-              }}
+              value={[filters.scope]}
+              onValueChange={(v) => v[0] && filter({ scope: v[0] as Scope })}
               variant="outline"
               size="sm"
               spacing={0}
-              aria-label="Counselor scope"
+              aria-label={t("scopeLabel")}
             >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToggleGroupItem
-                      value="mine"
-                      className="data-pressed:bg-[#eef6fc] data-pressed:text-[#0058cc]"
-                    />
-                  }
-                >
-                  Mine
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Mine — activities you own</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToggleGroupItem
-                      value="everyone"
-                      className="data-pressed:bg-[#eef6fc] data-pressed:text-[#0058cc]"
-                    />
-                  }
-                >
-                  Everyone
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  Everyone — activities owned by anyone on the team
-                </TooltipContent>
-              </Tooltip>
+              {(["mine", "everyone"] as const).map((scope) => (
+                <Tooltip key={scope}>
+                  <TooltipTrigger render={<ToggleGroupItem value={scope} className={PRESSED} />}>
+                    {t(scope)}
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t(`${scope}Hint`)}</TooltipContent>
+                </Tooltip>
+              ))}
             </ToggleGroup>
-
             <ToggleGroup
-              value={[status]}
+              value={[filters.status]}
               onValueChange={(v) => {
-                const next = (v[0] as Status) ?? status;
-                setStatus(next);
-                setPage(1);
+                if (!v[0]) return;
+                filter({ status: v[0] as Status });
+                // Asking for Done opens its section; its heading still folds it.
+                setShowDone(v[0] === "done");
               }}
               variant="outline"
               size="sm"
               spacing={0}
-              aria-label="Status"
+              aria-label={t("statusLabel")}
             >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToggleGroupItem
-                      value="open"
-                      className="data-pressed:bg-[#eef6fc] data-pressed:text-[#0058cc]"
-                    />
-                  }
-                >
-                  Open
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Open — still to do</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToggleGroupItem
-                      value="done"
-                      className="data-pressed:bg-[#eef6fc] data-pressed:text-[#0058cc]"
-                    />
-                  }
-                >
-                  Done
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Done — already completed</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <ToggleGroupItem
-                      value="all"
-                      className="data-pressed:bg-[#eef6fc] data-pressed:text-[#0058cc]"
-                    />
-                  }
-                >
-                  All
-                </TooltipTrigger>
-                <TooltipContent side="bottom">All — open and done together</TooltipContent>
-              </Tooltip>
+              {(["open", "done", "all"] as const).map((status) => (
+                <Tooltip key={status}>
+                  <TooltipTrigger render={<ToggleGroupItem value={status} className={PRESSED} />}>
+                    {t(`status.${status}`)}
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t(`statusHint.${status}`)}</TooltipContent>
+                </Tooltip>
+              ))}
             </ToggleGroup>
-
             <SimpleSelect
-              value={type}
-              onChange={resetPage(setType)}
-              options={ACTIVITY_TYPES}
-              allowEmpty
-              emptyLabel="All types"
-              placeholder="All types"
+              value={filters.type}
+              onChange={(v) => filter({ type: v as ActivityType | "" })}
+              options={ACTIVITY_TYPES.map((value) => ({ value, label: tt(value) }))}
+              emptyLabel={t("allTypes")}
               size="sm"
               className="w-36"
-              aria-label="Activity type"
+              aria-label={t("typeLabel")}
             />
-
             <SimpleSelect
-              value={range}
-              onChange={resetPage((v: string) => setRange(v as Range))}
-              options={RANGE_OPTIONS}
+              value={filters.range}
+              onChange={(v) => filter({ range: v as Range })}
+              options={RANGES.map((value) => ({ value, label: t(`ranges.${value}`) }))}
               size="sm"
               className="w-36"
-              aria-label="Date range"
+              aria-label={t("rangeLabel")}
             />
-
-            {isFetching && !isLoading ? (
-              <span className="text-muted-foreground text-xs">Refreshing…</span>
+            {refreshing ? (
+              <output className="text-muted-foreground text-xs">{t("refreshing")}</output>
             ) : null}
           </>
         }
       />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
-        <div className="flex-1 p-4 md:p-6">
-          {isLoading ? (
-            <ListSkeleton />
-          ) : !hasRows ? (
+        {meUnknown ? (
+          <div className="flex flex-1 flex-col p-4 md:p-6">
             <EmptyState
-              icon={<CalendarCheck2 />}
-              title="Nothing scheduled here"
-              description={
-                scope === "mine"
-                  ? "Nothing of yours matches these filters. Try “Everyone”, widen the date range, or log a call or task from a prospect or application page."
-                  : "Nothing matches these filters. Widen the date range, or log a call or task from a prospect or application page."
-              }
-              action={
-                <Button className="ibl-button-primary" onClick={() => openEdit()}>
-                  <Plus data-icon="inline-start" /> New activity
-                </Button>
-              }
+              icon={<CircleAlert aria-hidden />}
+              title={t("mineUnknownTitle")}
+              description={t("mineUnknown")}
             />
-          ) : (
-            <div className="flex flex-col gap-6">
-              <Section
-                title="Overdue"
-                tone="overdue"
-                info="Scheduled before today and still not done."
-                items={groups.overdue}
-                onEdit={openEdit}
-              />
-              <Section
-                title="Today"
-                tone="today"
-                info="Scheduled for today and still open."
-                items={groups.today}
-                onEdit={openEdit}
-              />
-              <Section
-                title="Upcoming"
-                info="Scheduled after today."
-                items={groups.upcoming}
-                onEdit={openEdit}
-              />
-              <Section
-                title="Unscheduled"
-                info="Open work with no date yet — newest first."
-                items={groups.unscheduled}
-                onEdit={openEdit}
-              />
-              {groups.done.length ? (
-                <section>
-                  <button
-                    type="button"
-                    onClick={() => setShowDone((s) => !s)}
-                    className="text-muted-foreground mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase hover:text-gray-900"
-                    aria-expanded={showDone}
-                  >
-                    {showDone ? (
-                      <ChevronDown className="size-3.5" />
-                    ) : (
-                      <ChevronRight className="size-3.5" />
+          </div>
+        ) : loading ? (
+          <LoadingScreen className="min-h-0 flex-1" />
+        ) : failed ? (
+          <div className="flex flex-1 flex-col p-4 md:p-6">
+            <LoadError
+              error={failed.error}
+              onRetry={() => sections.forEach((s) => s.error && void s.refetch())}
+            />
+          </div>
+        ) : total === 0 ? (
+          <div className="flex flex-1 flex-col p-4 md:p-6">
+            <EmptyState
+              icon={<CalendarCheck2 aria-hidden />}
+              title={t("emptyTitle")}
+              description={filters.scope === "mine" ? t("emptyMine") : t("emptyEveryone")}
+              action={newButton}
+            />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6 p-4 md:p-6">
+            {sections.map((s) =>
+              s.data?.count ? (
+                <section key={s.section}>
+                  <h2
+                    className={cn(
+                      "mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase",
+                      TONES[s.section],
                     )}
-                    Done
-                    <span className="rounded-full bg-gray-100 px-1.5 py-px text-[11px] font-medium text-gray-600 normal-case">
-                      {groups.done.length}
-                    </span>
-                  </button>
-                  {showDone ? (
-                    <ul className="space-y-2">
-                      {groups.done.map((a) => (
-                        <RowShell key={a.id} activity={a} onEdit={openEdit} />
-                      ))}
-                    </ul>
+                  >
+                    {s.section === "done" ? (
+                      <button
+                        type="button"
+                        aria-expanded={showDone}
+                        onClick={() => setShowDone((open) => !open)}
+                        className="flex items-center gap-1.5 uppercase hover:text-gray-900"
+                      >
+                        {showDone ? (
+                          <ChevronDown className="size-3.5" aria-hidden />
+                        ) : (
+                          <ChevronRight className="size-3.5" aria-hidden />
+                        )}
+                        {t("sections.done")}
+                        <Count value={s.data.count} />
+                      </button>
+                    ) : (
+                      <>
+                        {t(`sections.${s.section}`)}
+                        <Count value={s.data.count} />
+                        <InfoTip label={t(`sectionAbout.${s.section}`)}>
+                          {t(`sectionInfo.${s.section}`)}
+                        </InfoTip>
+                      </>
+                    )}
+                  </h2>
+                  {s.section !== "done" || showDone ? (
+                    <Rows
+                      data={s.data}
+                      page={pages[s.section]}
+                      onPage={(page) => setPages((p) => ({ ...p, [s.section]: page }))}
+                      onEdit={edit}
+                    />
                   ) : null}
                 </section>
-              ) : null}
-            </div>
-          )}
-        </div>
-        <PaginationBar
-          data={data}
-          page={page}
-          pageSize={PAGE_SIZE}
-          onPageChange={setPage}
-          label="activities"
-        />
+              ) : null,
+            )}
+          </div>
+        )}
       </div>
 
       <ActivityDialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          setDialogOpen(open);
-          if (!open) setEditing(undefined);
-        }}
-        activity={editing}
+        open={dialog.open}
+        onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
+        activity={dialog.activity}
       />
     </>
   );
 }
 
-const TONES = {
-  overdue: "text-rose-600",
-  today: "text-[#0058cc]",
-  default: "text-muted-foreground",
-};
+function Count({ value }: { value: number }) {
+  return (
+    <span className="rounded-full bg-gray-100 px-1.5 py-px text-[11px] font-medium text-gray-600 normal-case">
+      {formatNumber(value)}
+    </span>
+  );
+}
 
-function Section({
-  title,
-  items,
-  tone = "default",
-  info,
+function Rows({
+  data,
+  page,
+  onPage,
   onEdit,
 }: {
-  title: string;
-  items: Activity[];
-  tone?: keyof typeof TONES;
-  /** One short sentence explaining what lands in this bucket. */
-  info?: string;
+  data: Paginated<Activity>;
+  page: number;
+  onPage: (page: number) => void;
   onEdit: (activity: Activity) => void;
 }) {
-  if (!items.length) return null;
   return (
-    <section>
-      <h2
-        className={cn(
-          "mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase",
-          TONES[tone],
-        )}
-      >
-        {title}
-        <span className="rounded-full bg-gray-100 px-1.5 py-px text-[11px] font-medium text-gray-600 normal-case">
-          {items.length}
-        </span>
-        {info ? <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip> : null}
-      </h2>
+    <>
       <ul className="space-y-2">
-        {items.map((a) => (
-          <RowShell key={a.id} activity={a} onEdit={onEdit} />
+        {data.results.map((activity) => (
+          <ActivityRow key={activity.id} activity={activity} onEdit={onEdit} />
         ))}
       </ul>
-    </section>
-  );
-}
-
-/** ActivityRow + a click target that opens the edit dialog. */
-function RowShell({
-  activity,
-  onEdit,
-}: {
-  activity: Activity;
-  onEdit: (activity: Activity) => void;
-}) {
-  return (
-    <div className="group/row relative">
-      <ActivityRow activity={activity} showDealLink showPersonLink />
-      <button
-        type="button"
-        onClick={() => onEdit(activity)}
-        className="absolute top-2 right-20 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#0058cc] opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-[#eef6fc]"
-      >
-        Edit
-      </button>
-    </div>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div className="space-y-6">
-      {[0, 1].map((s) => (
-        <div key={s} className="space-y-2">
-          <Skeleton className="h-3 w-24" />
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-lg" />
-          ))}
-        </div>
-      ))}
-    </div>
+      {data.count > ACTIVITY_PAGE_SIZE ? (
+        <PaginationBar
+          data={data}
+          page={page}
+          pageSize={ACTIVITY_PAGE_SIZE}
+          onPageChange={onPage}
+          className="mt-2"
+        />
+      ) : null}
+    </>
   );
 }

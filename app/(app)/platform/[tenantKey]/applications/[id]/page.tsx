@@ -1,321 +1,246 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  CircleAlert,
   CircleX,
   ClipboardList,
   GraduationCap,
+  MoreHorizontal,
   RotateCcw,
-  School,
   Trash2,
-  User,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { DealStatusBadge } from "@/components/crm/badges";
-import { EmptyState } from "@/components/crm/empty-state";
-import { EntityAvatar } from "@/components/crm/entity-avatar";
+import { ActivityTimeline } from "@/components/crm/activity-timeline";
+import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
+import { EmptyState } from "@/components/crm/empty-state";
 import { FieldRow, InlineSelect, InlineText } from "@/components/crm/inline-field";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { TagPicker } from "@/components/crm/tag-picker";
-import { ActivityTimeline } from "@/components/crm/activity-timeline";
-import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
-import { isOverdue, programLine } from "@/components/crm/deals/deal-card";
+import { StageName, StatusChip } from "@/components/crm/deals/deals-table";
+import { SourceSelect } from "@/components/crm/deals/pickers";
+import { useStageMoves, type RunMove } from "@/components/crm/deals/stage-moves";
 import { StageStepper } from "@/components/crm/deals/stage-stepper";
-import { LostDialog } from "@/components/crm/deals/lost-dialog";
-import { openStages, useDealLookups } from "@/components/crm/deals/use-lookups";
+import { SchoolSelect } from "@/components/crm/people/school-select";
+import { LoadingScreen } from "@/components/loading-screen";
+import { SisInviteButton } from "@/components/recruit/sis/sis-invite-button";
+import { SisStatusItem } from "@/components/recruit/sis/sis-status";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
-  errorMessage,
   errorStatus,
-  useAttachDealTagMutation,
   useDeleteDealMutation,
-  useDetachDealTagMutation,
   useGetDealQuery,
-  useMarkDealLostMutation,
-  useMarkDealWonMutation,
-  useMoveDealStageMutation,
+  useGetLeadSourceQuery,
+  useGetPipelineQuery,
   usePatchMetadataMutation,
   useUpdateDealMutation,
 } from "@/lib/crm/api";
+import { currencies, openStages, programLine } from "@/lib/crm/deals";
+import { apiErrorMessage, toastApiError } from "@/lib/crm/errors";
 import {
   dealValue,
   formatCurrency,
   formatDate,
   formatDateTime,
   formatRelative,
+  isOverdue,
 } from "@/lib/crm/format";
-import type { DealInput, PipelineStage } from "@/lib/crm/types";
-import { APPLICATION_FIELDS, metaPatch, readMeta, type MetaField } from "@/lib/recruit/fields";
-import { VOCAB } from "@/lib/recruit/vocabulary";
+import type { Deal, DealInput } from "@/lib/crm/types";
+import { applicationFields } from "@/lib/recruit/admissions";
+import { metaPatch, readMeta, type MetaField } from "@/lib/recruit/fields";
+import { sisBlock } from "@/lib/recruit/sis";
+import { useSisStatus } from "@/lib/recruit/use-sis";
 import { cn } from "@/lib/utils";
 
-const CURRENCIES = [
-  "USD",
-  "EUR",
-  "GBP",
-  "CAD",
-  "AUD",
-  "CHF",
-  "JPY",
-  "INR",
-  "BRL",
-  "MXN",
-  "SGD",
-  "ZAR",
-];
+const CARD = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
+const QUIET = "h-8 border-transparent bg-transparent text-sm shadow-none hover:bg-gray-50";
 
-const YES_NO = [
-  { value: "true", label: "Yes" },
-  { value: "false", label: "No" },
-];
+/** A write whose refusal the caller already showed. */
+const quietly = (save: Promise<unknown>) => void save.catch(() => {});
 
-/** The inline editor for one `APPLICATION_FIELDS` entry. */
-function MetaFieldEditor({
-  field,
-  metadata,
-  onSave,
-}: {
-  field: MetaField;
-  metadata: Record<string, unknown> | undefined;
-  onSave: (field: MetaField, value: string) => Promise<unknown> | void;
-}) {
-  const raw = readMeta(metadata, field.key);
-  if (field.type === "boolean") {
-    return (
-      <InlineSelect
-        value={raw}
-        options={YES_NO}
-        onSave={(v) => onSave(field, v)}
-        allowEmpty
-        emptyLabel="Not set"
-        placeholder="Not set"
-      />
-    );
-  }
-  if (field.type === "select") {
-    return (
-      <InlineSelect
-        value={raw}
-        options={field.options ?? []}
-        onSave={(v) => onSave(field, v)}
-        allowEmpty
-        emptyLabel="Not set"
-        placeholder="Not set"
-      />
-    );
-  }
-  const inputType =
-    field.type === "number"
-      ? "number"
-      : field.type === "email"
-        ? "email"
-        : field.type === "date"
-          ? "date"
-          : "text";
-  return (
-    <InlineText
-      value={raw}
-      type={inputType}
-      onSave={(v) => onSave(field, v)}
-      placeholder={field.placeholder ? `e.g. ${field.placeholder}` : "Not set"}
-      render={field.type === "date" ? (v) => formatDate(v) : undefined}
-    />
-  );
-}
-
-export default function DealDetailPage() {
+/** An application's record (app-28 to app-39): what the platform holds, edited in place. */
+export default function ApplicationPage() {
+  const t = useTranslations("applications.record");
+  const tn = useTranslations("nav");
+  const tc = useTranslations("common");
   const params = useParams<{ id: string }>();
-  const dealId = Number(params?.id);
-  const router = useRouter();
+  const id = Number(params?.id);
+  const known = Number.isInteger(id) && id > 0;
   const { href } = useSession();
+  const { data: deal, error, refetch } = useGetDealQuery(id, { skip: !known });
 
-  const {
-    data: deal,
-    isLoading,
-    error,
-  } = useGetDealQuery(dealId, { skip: !Number.isFinite(dealId) });
-  const lookups = useDealLookups();
-  const [updateDeal] = useUpdateDealMutation();
-  const [patchMetadata] = usePatchMetadataMutation();
-  const [moveStage, { isLoading: moving }] = useMoveDealStageMutation();
-  const [markWon, { isLoading: winning }] = useMarkDealWonMutation();
-  const [markLost, { isLoading: losing }] = useMarkDealLostMutation();
-  const [removeDeal, { isLoading: removing }] = useDeleteDealMutation();
-  const [attachTag] = useAttachDealTagMutation();
-  const [detachTag] = useDetachDealTagMutation();
+  useBreadcrumbs([
+    { label: tn("applications"), href: href("/applications") },
+    ...(deal ? [{ label: deal.title }] : []),
+  ]);
 
-  const [pendingStage, setPendingStage] = useState<PipelineStage | null>(null);
-  const [lostOpen, setLostOpen] = useState(false);
-  const [lostStage, setLostStage] = useState<PipelineStage | null>(null);
-  const [confirmWon, setConfirmWon] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  useBreadcrumbs(
-    useMemo(
-      () => [
-        { label: VOCAB.application.many, href: href("/applications") },
-        { label: deal?.title ?? VOCAB.application.one },
-      ],
-      [href, deal?.title],
-    ),
-  );
-
-  const pipeline = deal ? lookups.pipelineById.get(deal.pipeline) : undefined;
-  const stage = deal ? lookups.stageById.get(deal.stage) : undefined;
-  const personName = deal?.person_name || "Unknown prospect";
-  const organizationName = deal?.organization_name || undefined;
-  const firstOpenStage = openStages(pipeline)[0];
-
-  const patch = async (body: DealInput) => {
-    if (!deal) return;
-    try {
-      await updateDeal({ id: deal.id, body }).unwrap();
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
-  };
-
-  /** Application fields live in `metadata`, merged one key at a time. */
-  const saveMeta = async (field: MetaField, value: string) => {
-    if (!deal) return;
-    try {
-      await patchMetadata({ kind: "deals", id: deal.id, patch: metaPatch(field, value) }).unwrap();
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
-  };
-
-  const doMove = async (stageId: number, message: string) => {
-    if (!deal) return;
-    try {
-      await moveStage({ id: deal.id, stage_id: stageId }).unwrap();
-      toast.success(message);
-    } catch (err) {
-      toast.error(errorMessage(err, "Could not move the application"));
-    } finally {
-      setPendingStage(null);
-    }
-  };
-
-  if (!Number.isFinite(dealId) || errorStatus(error) === 404) {
+  const gone = !known || errorStatus(error) === 404;
+  if (gone || (error && !deal))
     return (
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4 md:p-6">
         <EmptyState
-          icon={<ClipboardList />}
-          title="Application not found"
-          description="This application may have been deleted, or it belongs to another organization."
+          level={1}
+          icon={gone ? <ClipboardList aria-hidden /> : <CircleAlert aria-hidden />}
+          title={gone ? t("notFoundTitle") : t("failedTitle")}
+          description={gone ? t("notFound") : apiErrorMessage(error)}
           action={
-            <Button variant="outline" onClick={() => router.push(href("/applications"))}>
-              Back to applications
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {gone ? null : (
+                <Button variant="outline" onClick={() => void refetch()}>
+                  {tc("tryAgain")}
+                </Button>
+              )}
+              <Button variant="outline" render={<Link href={href("/applications")} />}>
+                <ArrowLeft data-icon="inline-start" aria-hidden /> {t("back")}
+              </Button>
+            </div>
           }
         />
       </div>
     );
-  }
+  if (!deal) return <LoadingScreen label={t("loading")} className="min-h-0 flex-1" />;
+  return <Record deal={deal} />;
+}
 
-  if (isLoading || !deal) {
-    return (
-      <div className="flex-1 space-y-4 overflow-auto p-4 md:p-6">
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-12 w-full rounded-xl" />
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <Skeleton className="h-96 w-full rounded-xl" />
-          <Skeleton className="h-96 w-full rounded-xl" />
-        </div>
-      </div>
-    );
-  }
+/** The student's SIS status on the record: on an enrolled application, and on the others once Invited or In the SIS (FR-A06). */
+function useRecordSis(deal: Deal) {
+  const { status, person, isLoading, error } = useSisStatus(deal.person);
+  const shown = deal.status === "won" || (!!status && status.kind !== "not-invited");
+  const block = person && status ? sisBlock(deal, person, status) : null;
+  return {
+    isLoading,
+    item: error || shown ? <SisStatusItem status={status} error={error} /> : null,
+    // Never while it loads or after a failed read (sis-35).
+    invite:
+      person && status && (block === null || block === "no-email" || block === "do-not-contact") ? (
+        <SisInviteButton deal={deal} person={person} block={block} />
+      ) : null,
+  };
+}
 
+function Record({ deal }: { deal: Deal }) {
+  const t = useTranslations("applications.record");
+  const ta = useTranslations("applications");
+  const tc = useTranslations("common");
+  const router = useRouter();
+  const { href } = useSession();
+  const [update] = useUpdateDealMutation();
+  const [patchMetadata] = usePatchMetadataMutation();
+  const [remove, { isLoading: removing }] = useDeleteDealMutation();
+  const funnel = useGetPipelineQuery(deal.pipeline);
+  const source = useGetLeadSourceQuery(deal.source ?? 0, { skip: !deal.source });
+  const [deleting, setDeleting] = useState(false);
+  const [now] = useState(() => new Date());
+
+  const run: RunMove = async (_deal, _stage, request, done) => {
+    try {
+      await request();
+      toast.success(done);
+      return true;
+    } catch (err) {
+      toastApiError(err, ta("moves.moveFailed"));
+      return false;
+    }
+  };
+  const moves = useStageMoves(run);
+  const sis = useRecordSis(deal);
+
+  /** Saves a change; a refusal says why and rejects, so an edited field stays open. */
+  const save = async (body: DealInput) => {
+    try {
+      await update({ id: deal.id, body }).unwrap();
+    } catch (err) {
+      toastApiError(err, t("saveFailed"));
+      throw err;
+    }
+  };
+  const saveMeta = async (patch: Record<string, unknown>) => {
+    try {
+      await patchMetadata({ kind: "deals", id: deal.id, patch }).unwrap();
+    } catch (err) {
+      toastApiError(err, t("saveFailed"));
+      throw err;
+    }
+  };
+
+  const stages = funnel.currentData?.stages ?? [];
+  const reopenIn = openStages(stages)[0];
   const closed = deal.status !== "open";
   const overdue = isOverdue(deal.expected_close_date, deal.status);
   const program = programLine(deal.metadata);
   const tuition = dealValue(deal);
+  const date = formatDate(deal.expected_close_date);
 
-  const onStageSelect = (target: PipelineStage) => {
-    if (target.id === deal.stage) return;
-    if (target.is_lost) {
-      setLostStage(target);
-      setLostOpen(true);
-      return;
-    }
-    if (target.is_won || closed) {
-      setPendingStage(target);
-      return;
-    }
-    void doMove(target.id, `Moved to ${target.name}`);
-  };
-
+  // The page waits for the status as it waits for the record.
+  if (sis.isLoading) return <LoadingScreen label={t("loading")} className="min-h-0 flex-1" />;
   return (
-    <div className="flex-1 overflow-auto">
-      <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
-        {/* ------------------------------------------------------- header */}
-        <section
-          className={cn(
-            "rounded-xl border bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:p-5",
-            deal.status === "won" && "border-emerald-200",
-            deal.status === "lost" && "border-rose-200",
-            deal.status === "open" && "border-[var(--border-color,#e5e7eb)]",
-          )}
-        >
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4 md:p-6">
+      <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4">
+        <header className={cn(CARD, "p-4 md:p-5")}>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <EntityAvatar name={deal.title} seed={deal.id} kind="deal" size="lg" />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="min-w-0 text-lg font-semibold text-gray-900">
-                    <InlineText
-                      value={deal.title}
-                      onSave={(v) => patch({ title: v.trim() || deal.title })}
-                      placeholder="Untitled application"
-                    />
-                  </div>
-                  <DealStatusBadge status={deal.status} />
-                </div>
-                {program ? <p className="mt-0.5 text-sm text-gray-600">{program}</p> : null}
-                {tuition > 0 ? (
-                  <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900 tabular-nums">
-                    {formatCurrency(deal.lead_value, deal.currency)}
-                    <span className="text-muted-foreground ml-1.5 text-xs font-normal">
-                      {VOCAB.value.toLowerCase()}
-                    </span>
-                  </p>
-                ) : null}
-                <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {/* 16rem before the actions wrap under it: a phone's title isn't squeezed to a letter a line. */}
+            <div className="min-w-0 flex-1 basis-64">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="min-w-0 text-lg font-semibold text-gray-900">
+                  <InlineText
+                    value={deal.title}
+                    label={t("titleLabel")}
+                    placeholder={t("untitled")}
+                    maxLength={255}
+                    // An empty title keeps the old one.
+                    onSave={(v) => (v.trim() ? save({ title: v.trim() }) : undefined)}
+                  />
+                </h1>
+                <StatusChip status={deal.status} />
+              </div>
+              {program ? <p className="mt-0.5 text-sm text-gray-700">{program}</p> : null}
+              {tuition > 0 ? (
+                <p className="mt-0.5 text-sm text-gray-700">
+                  {t("tuitionLine", { amount: formatCurrency(deal.lead_value, deal.currency) })}
+                </p>
+              ) : null}
+              <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                <Link
+                  href={href(`/prospects/${deal.person}`)}
+                  className="text-gray-900 underline-offset-4 hover:underline"
+                >
+                  {deal.person_name}
+                </Link>
+                {deal.organization ? (
                   <Link
-                    href={href(`/prospects/${deal.person}`)}
-                    className="inline-flex items-center gap-1 text-[#0058cc] hover:underline"
+                    href={href(`/schools/${deal.organization}`)}
+                    className="text-gray-900 underline-offset-4 hover:underline"
                   >
-                    <User className="size-3" />
-                    {personName}
+                    {deal.organization_name}
                   </Link>
-                  {deal.organization ? (
-                    <Link
-                      href={href(`/schools/${deal.organization}`)}
-                      className="inline-flex items-center gap-1 text-[#0058cc] hover:underline"
-                    >
-                      <School className="size-3" />
-                      {organizationName ?? VOCAB.school.one}
-                    </Link>
-                  ) : null}
-                  <span>{pipeline?.name ?? VOCAB.funnel.one}</span>
-                  {deal.expected_close_date ? (
-                    <span className={cn(overdue && "font-medium text-rose-600")}>
-                      {overdue ? "Deadline passed · " : "Decide by "}
-                      {formatDate(deal.expected_close_date)}
-                    </span>
-                  ) : null}
-                </div>
+                ) : null}
+                {funnel.currentData ? <span>{funnel.currentData.name}</span> : null}
+                {deal.expected_close_date ? (
+                  <span className={cn(overdue && "font-medium text-rose-700")}>
+                    {overdue ? t("deadlinePassed", { date }) : t("decideBy", { date })}
+                  </span>
+                ) : null}
+                {sis.item}
               </div>
             </div>
-
             <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {sis.invite}
               {closed ? (
                 <Tooltip>
                   <TooltipTrigger
@@ -323,16 +248,16 @@ export default function DealDetailPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={!firstOpenStage || moving}
-                        onClick={() => firstOpenStage && setPendingStage(firstOpenStage)}
+                        disabled={!reopenIn || moves.busy}
+                        focusableWhenDisabled
+                        onClick={() => reopenIn && moves.move(deal, reopenIn)}
                       />
                     }
                   >
-                    <RotateCcw data-icon="inline-start" /> Reopen
+                    <RotateCcw data-icon="inline-start" aria-hidden /> {t("reopen")}
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
-                    Put the application back in {firstOpenStage?.name ?? "the first stage"} and
-                    clear its decision date
+                    {reopenIn ? t("reopenHint", { stage: reopenIn.name }) : t("reopenNone")}
                   </TooltipContent>
                 </Tooltip>
               ) : (
@@ -341,18 +266,16 @@ export default function DealDetailPage() {
                     <TooltipTrigger
                       render={
                         <Button
+                          variant="outline"
                           size="sm"
-                          className="bg-emerald-600 text-white hover:bg-emerald-700"
-                          onClick={() => setConfirmWon(true)}
-                          disabled={winning}
+                          disabled={moves.busy}
+                          onClick={() => moves.enroll(deal)}
                         />
                       }
                     >
-                      <GraduationCap data-icon="inline-start" /> Mark enrolled
+                      <GraduationCap data-icon="inline-start" aria-hidden /> {t("enroll")}
                     </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      They committed — close the application as enrolled
-                    </TooltipContent>
+                    <TooltipContent side="bottom">{t("enrollHint")}</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger
@@ -360,326 +283,368 @@ export default function DealDetailPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="border-rose-200 text-rose-700 hover:bg-rose-50"
-                          onClick={() => {
-                            setLostStage(null);
-                            setLostOpen(true);
-                          }}
-                          disabled={losing}
+                          disabled={moves.busy}
+                          onClick={() => moves.withdraw(deal)}
                         />
                       }
                     >
-                      <CircleX data-icon="inline-start" /> Mark withdrawn
+                      <CircleX data-icon="inline-start" aria-hidden /> {t("withdraw")}
                     </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                      They withdrew or were denied — you are asked for a reason
-                    </TooltipContent>
+                    <TooltipContent side="bottom">{t("withdrawHint")}</TooltipContent>
                   </Tooltip>
                 </>
               )}
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label="Delete application"
-                      className="text-gray-400 hover:text-rose-600"
-                      onClick={() => setConfirmDelete(true)}
-                    />
-                  }
-                >
-                  <Trash2 />
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  Delete this application and its activity — this cannot be undone
-                </TooltipContent>
-              </Tooltip>
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <Button variant="outline" size="icon-sm" aria-label={tc("moreActions")} />
+                        }
+                      />
+                    }
+                  >
+                    <MoreHorizontal aria-hidden />
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("moreHint")}</TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+                    <Trash2 aria-hidden /> {t("delete")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
+          {stages.length ? (
+            <div className="mt-4 border-t border-gray-100 pt-3">
+              <StageStepper
+                stages={stages}
+                current={deal.stage}
+                status={deal.status}
+                onSelect={(stage) => moves.move(deal, stage)}
+                disabled={moves.busy}
+              />
+            </div>
+          ) : null}
+        </header>
 
-          <div className="mt-4 border-t border-gray-100 pt-3">
-            <StageStepper
-              pipeline={pipeline}
-              currentStageId={deal.stage}
-              status={deal.status}
-              onSelect={onStageSelect}
-              disabled={moving || winning || losing}
-            />
-          </div>
-        </section>
-
-        {/* --------------------------------------------- fields + timeline */}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <div className="space-y-4">
-            <aside className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <h2 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-                {VOCAB.application.one}
-              </h2>
-              <dl className="divide-y divide-gray-100">
-                {APPLICATION_FIELDS.map((field) => (
-                  <FieldRow key={field.key} label={field.label} hint={field.hint}>
-                    <MetaFieldEditor field={field} metadata={deal.metadata} onSave={saveMeta} />
-                  </FieldRow>
-                ))}
-              </dl>
-            </aside>
-
-            <aside className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <h2 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-                Details
-              </h2>
-              <dl className="divide-y divide-gray-100">
-                <FieldRow label={VOCAB.prospect.one}>
-                  <Link
-                    href={href(`/prospects/${deal.person}`)}
-                    className="inline-flex min-w-0 items-center gap-1.5 text-[#0058cc] hover:underline"
-                  >
-                    <EntityAvatar name={personName} seed={deal.person} size="xs" />
-                    <span className="truncate">{personName}</span>
-                  </Link>
-                </FieldRow>
-
-                <FieldRow
-                  label={VOCAB.school.one}
-                  hint="The high school, college or partner this prospect comes from."
-                >
-                  <div className="space-y-1">
-                    <InlineSelect
-                      value={deal.organization ?? ""}
-                      options={lookups.organizations.map((o) => ({ value: o.id, label: o.name }))}
-                      onSave={(v) => patch({ organization: v || null })}
-                      allowEmpty
-                      emptyLabel="No school"
-                      placeholder="No school"
-                    />
-                    {deal.organization ? (
-                      <Link
-                        href={href(`/schools/${deal.organization}`)}
-                        className="ml-1.5 text-xs text-[#0058cc] hover:underline"
-                      >
-                        Open school
-                      </Link>
-                    ) : null}
-                  </div>
-                </FieldRow>
-
-                <FieldRow label={VOCAB.funnel.one}>
-                  <span className="text-gray-700">{pipeline?.name ?? `#${deal.pipeline}`}</span>
-                </FieldRow>
-
-                <FieldRow label="Stage" hint="Move the application with the stage pills above.">
-                  <span className="text-gray-700">{stage?.name ?? `#${deal.stage}`}</span>
-                </FieldRow>
-
-                <FieldRow
-                  label={VOCAB.counselor.one}
-                  hint="Who shepherds this application; it shows on their board and lists."
-                >
-                  <OwnerSelect
-                    value={deal.owner}
-                    onChange={(o) => void patch({ owner: o })}
-                    size="sm"
-                    className="border-transparent bg-transparent shadow-none hover:bg-gray-50"
-                  />
-                </FieldRow>
-
-                <FieldRow
-                  label={VOCAB.source.one}
-                  hint="How this prospect found you; the list is managed in Settings → Sources."
-                >
-                  <InlineSelect
-                    value={deal.source ? String(deal.source) : ""}
-                    options={lookups.sources.map((s) => ({ value: String(s.id), label: s.name }))}
-                    onSave={(v) => patch({ source: v ? Number(v) : null })}
-                    allowEmpty
-                    emptyLabel="No source"
-                    placeholder="No source"
-                  />
-                </FieldRow>
-
-                <FieldRow
-                  label={VOCAB.deadline}
-                  hint="The date they must decide by. Turns red once it passes while the application is open."
-                >
-                  <InlineText
-                    value={deal.expected_close_date ?? ""}
-                    type="date"
-                    onSave={(v) => patch({ expected_close_date: v || null })}
-                    placeholder="No deadline"
-                    render={(v) => (
-                      <span className={cn(overdue && "font-medium text-rose-600")}>
-                        {formatDate(v)}
-                      </span>
-                    )}
-                  />
-                </FieldRow>
-
-                <FieldRow
-                  label={VOCAB.value}
-                  hint="Optional. Tuition after aid, per year; it feeds the funnel totals and the weighted yield."
-                >
-                  <InlineText
-                    value={tuition > 0 ? (deal.lead_value ?? "") : ""}
-                    type="number"
-                    onSave={(v) => patch({ lead_value: v.trim() ? String(Number(v)) : "0" })}
-                    placeholder="Not estimated"
-                    render={(v) => formatCurrency(v, deal.currency)}
-                  />
-                </FieldRow>
-
-                <FieldRow label="Currency">
-                  <InlineSelect
-                    value={deal.currency ?? "USD"}
-                    options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-                    onSave={(v) => patch({ currency: v })}
-                  />
-                </FieldRow>
-
-                {closed ? (
-                  <FieldRow label={deal.status === "won" ? "Enrolled on" : "Withdrawn on"}>
-                    <span className="text-gray-700">{formatDateTime(deal.closed_at)}</span>
-                  </FieldRow>
-                ) : null}
-
-                {deal.status === "lost" ? (
-                  <FieldRow label="Why">
-                    <span className="text-rose-700">{deal.lost_reason || "—"}</span>
-                  </FieldRow>
-                ) : null}
-
-                <FieldRow label="Tags" hint="Shared labels; manage them under Tags.">
-                  <TagPicker
-                    tags={deal.tags ?? []}
-                    onAttach={(tagId) => attachTag({ id: deal.id, tag_id: tagId }).unwrap()}
-                    onDetach={(tagId) => detachTag({ id: deal.id, tag_id: tagId }).unwrap()}
-                    compact
-                  />
-                </FieldRow>
-
-                <FieldRow label="Notes">
-                  <InlineText
-                    value={deal.description ?? ""}
-                    multiline
-                    onSave={(v) => patch({ description: v })}
-                    placeholder="Add a note for the team"
-                  />
-                </FieldRow>
-
-                <FieldRow label="Created">
-                  <span className="text-gray-600" title={formatDateTime(deal.created_at)}>
-                    {formatRelative(deal.created_at)}
-                  </span>
-                </FieldRow>
-
-                <FieldRow label="Updated">
-                  <span className="text-gray-600" title={formatDateTime(deal.updated_at)}>
-                    {formatRelative(deal.updated_at)}
-                  </span>
-                </FieldRow>
-              </dl>
-            </aside>
-          </div>
-
-          <section className="min-w-0">
-            <h2 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
-              Activity
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
+          <section className={cn(CARD, "p-4")} aria-labelledby="application-details">
+            <h2
+              id="application-details"
+              className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase"
+            >
+              {t("details")}
             </h2>
-            <ActivityTimeline deal={deal.id} />
+            <dl className="divide-y divide-gray-100">
+              <FieldRow label={t("prospect")}>
+                <Link
+                  href={href(`/prospects/${deal.person}`)}
+                  className="inline-block py-1 text-gray-900 underline-offset-4 hover:underline"
+                >
+                  {deal.person_name}
+                </Link>
+              </FieldRow>
+              <FieldRow label={t("school")} hint={t("schoolHint")}>
+                <SchoolSelect
+                  value={deal.organization ?? null}
+                  name={deal.organization_name}
+                  onChange={(school) => quietly(save({ organization: school?.id ?? null }))}
+                />
+                {deal.organization ? (
+                  <Link
+                    href={href(`/schools/${deal.organization}`)}
+                    className="mt-1 inline-block text-xs text-gray-700 underline underline-offset-4 hover:text-gray-900"
+                  >
+                    {t("openSchool")}
+                  </Link>
+                ) : null}
+              </FieldRow>
+              <FieldRow label={t("funnel")}>
+                <span className="inline-block py-1 text-gray-700">
+                  {funnel.currentData?.name ?? "—"}
+                </span>
+              </FieldRow>
+              <FieldRow label={t("stage")} hint={t("stageHint")}>
+                <span className="inline-block py-1 text-gray-700">
+                  <StageName pipeline={deal.pipeline} stage={deal.stage} />
+                </span>
+              </FieldRow>
+              <FieldRow label={t("counselor")} hint={t("counselorHint")}>
+                <OwnerSelect
+                  value={deal.owner ?? null}
+                  onChange={(owner) => quietly(save({ owner }))}
+                />
+              </FieldRow>
+              <FieldRow label={t("source")} hint={t("sourceHint")}>
+                <SourceSelect
+                  value={
+                    deal.source ? { id: deal.source, name: source.currentData?.name ?? "" } : null
+                  }
+                  onChange={(picked) => quietly(save({ source: picked?.id ?? null }))}
+                  none={ta("dialog.noSource")}
+                />
+              </FieldRow>
+              <FieldRow label={t("deadline")} hint={t("deadlineHint")}>
+                <DateField
+                  value={deal.expected_close_date ?? ""}
+                  label={t("deadline")}
+                  className={cn(overdue && "font-medium text-rose-700")}
+                  onSave={(v) => save({ expected_close_date: v || null })}
+                />
+              </FieldRow>
+              <FieldRow label={t("tuition")} hint={t("tuitionHint")}>
+                <InlineText
+                  value={tuition > 0 ? deal.lead_value : ""}
+                  type="number"
+                  label={t("tuition")}
+                  placeholder={t("notEstimated")}
+                  // The platform keeps no empty amount: cleared, it holds 0, which reads as none.
+                  onSave={(v) => save({ lead_value: v.trim() ? String(Number(v)) : "0" })}
+                  link={(v) => (
+                    <span className="tabular-nums">{formatCurrency(v, deal.currency)}</span>
+                  )}
+                />
+              </FieldRow>
+              <FieldRow label={t("currency")}>
+                <InlineSelect
+                  value={deal.currency ?? ""}
+                  options={currencies(deal.currency).map((c) => ({ value: c, label: c }))}
+                  label={t("currency")}
+                  onSave={(currency) => save({ currency })}
+                />
+              </FieldRow>
+              {closed ? (
+                <FieldRow label={deal.status === "won" ? t("enrolledOn") : t("withdrawnOn")}>
+                  <span className="inline-block py-1 text-gray-700">
+                    {formatDateTime(deal.closed_at)}
+                  </span>
+                </FieldRow>
+              ) : null}
+              {deal.status === "lost" ? (
+                <FieldRow label={t("why")}>
+                  <span className="inline-block py-1 text-gray-700">{deal.lost_reason || "—"}</span>
+                </FieldRow>
+              ) : null}
+              <FieldRow label={t("tags")} hint={t("tagsHint")}>
+                <TagPicker kind="deals" id={deal.id} tags={deal.tags ?? []} />
+              </FieldRow>
+              <FieldRow label={t("notes")}>
+                <NotesField
+                  value={deal.description ?? ""}
+                  label={t("notes")}
+                  placeholder={t("addNotes")}
+                  onSave={(description) => save({ description })}
+                />
+              </FieldRow>
+              <FieldRow label={t("created")}>
+                <span className="text-muted-foreground" title={formatDateTime(deal.created_at)}>
+                  {formatRelative(deal.created_at)}
+                </span>
+              </FieldRow>
+              <FieldRow label={t("updated")}>
+                <span className="text-muted-foreground" title={formatDateTime(deal.updated_at)}>
+                  {formatRelative(deal.updated_at)}
+                </span>
+              </FieldRow>
+            </dl>
+
+            <h2 className="text-muted-foreground mt-5 mb-2 text-xs font-semibold tracking-wide uppercase">
+              {t("application")}
+            </h2>
+            <dl className="divide-y divide-gray-100">
+              {applicationFields(now).map((field) => (
+                <FieldRow
+                  key={field.key}
+                  label={ta(`fields.${field.key}.label`)}
+                  hint={ta(`fields.${field.key}.hint`)}
+                >
+                  <ApplicationField
+                    field={field}
+                    value={readMeta(deal.metadata, field.key)}
+                    onSave={(v) => saveMeta(metaPatch(field, v))}
+                  />
+                </FieldRow>
+              ))}
+            </dl>
+          </section>
+
+          <section className="min-w-0" aria-labelledby="application-timeline">
+            <h2
+              id="application-timeline"
+              className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase"
+            >
+              {t("timeline")}
+            </h2>
+            <ActivityTimeline deal={deal.id} person={deal.person} />
           </section>
         </div>
       </div>
 
-      {/* ------------------------------------------------------- dialogs */}
+      {moves.dialogs}
       <ConfirmDialog
-        open={!!pendingStage}
-        onOpenChange={(o) => !o && setPendingStage(null)}
-        title={
-          closed && pendingStage && !pendingStage.is_won && !pendingStage.is_lost
-            ? "Reopen this application?"
-            : `Move to ${pendingStage?.name ?? "stage"}?`
-        }
-        description={
-          closed && pendingStage && !pendingStage.is_won && !pendingStage.is_lost
-            ? `The application reopens in “${pendingStage.name}” and its decision date is cleared.`
-            : `“${deal.title}” moves to ${pendingStage?.name ?? "this stage"}${
-                pendingStage?.is_won ? " and closes as enrolled" : ""
-              }.`
-        }
-        confirmLabel="Move"
-        loading={moving}
-        onConfirm={() =>
-          pendingStage
-            ? doMove(
-                pendingStage.id,
-                closed && !pendingStage.is_won
-                  ? "Application reopened"
-                  : `Moved to ${pendingStage.name}`,
-              )
-            : undefined
-        }
-      />
-
-      <ConfirmDialog
-        open={confirmWon}
-        onOpenChange={setConfirmWon}
-        title="Mark this application enrolled?"
-        description={
-          tuition > 0
-            ? `“${deal.title}” closes as enrolled at ${formatCurrency(deal.lead_value, deal.currency)} estimated net tuition.`
-            : `“${deal.title}” closes as enrolled.`
-        }
-        confirmLabel="Mark enrolled"
-        loading={winning}
-        onConfirm={async () => {
-          try {
-            await markWon({ id: deal.id }).unwrap();
-            setConfirmWon(false);
-            toast.success("Enrolled 🎓");
-          } catch (err) {
-            toast.error(errorMessage(err));
-          }
-        }}
-      />
-
-      <LostDialog
-        open={lostOpen}
-        onOpenChange={setLostOpen}
-        loading={losing}
-        onConfirm={async (reason) => {
-          try {
-            await markLost({
-              id: deal.id,
-              lost_reason: reason,
-              stage_code: lostStage?.code,
-            }).unwrap();
-            setLostOpen(false);
-            setLostStage(null);
-            toast.success("Application marked withdrawn");
-          } catch (err) {
-            toast.error(errorMessage(err));
-          }
-        }}
-      />
-
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this application?"
-        description={`“${deal.title}” and its activity will be permanently removed. The prospect stays.`}
-        confirmLabel="Delete"
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={t("deleteTitle")}
+        description={t("deleteDescription", { title: deal.title })}
+        confirmLabel={tc("delete")}
         destructive
         loading={removing}
         onConfirm={async () => {
           try {
-            await removeDeal(deal.id).unwrap();
-            toast.success("Application deleted");
+            await remove(deal.id).unwrap();
+            setDeleting(false);
+            toast.success(t("deleted"));
             router.push(href("/applications"));
           } catch (err) {
-            toast.error(errorMessage(err));
+            toastApiError(err, t("deleteFailed"));
           }
         }}
       />
     </div>
+  );
+}
+
+/** One of an application's fields (app-37): a choice, or text with an example. */
+function ApplicationField({
+  field,
+  value,
+  onSave,
+}: {
+  field: MetaField;
+  value: string;
+  onSave: (value: string) => Promise<unknown>;
+}) {
+  const ta = useTranslations("applications.fields");
+  const tf = useTranslations("fields");
+  const label = ta(`${field.key}.label`);
+  if (field.type === "boolean")
+    return (
+      <InlineSelect
+        value={value}
+        options={[
+          { value: "true", label: tf("yes") },
+          { value: "false", label: tf("no") },
+        ]}
+        emptyLabel={tf("notSet")}
+        label={label}
+        onSave={onSave}
+      />
+    );
+  if (field.type === "select") {
+    const values = field.options ?? [];
+    // A value from before the picker's range still shows as stored.
+    const shown = !value || values.includes(value) ? values : [...values, value];
+    return (
+      <InlineSelect
+        value={value}
+        options={shown.map((v) => ({
+          value: v,
+          label: field.worded && values.includes(v) ? tf(`options.${field.key}.${v}`) : v,
+        }))}
+        emptyLabel={tf("notSet")}
+        label={label}
+        onSave={onSave}
+      />
+    );
+  }
+  return (
+    <InlineText
+      value={value}
+      label={label}
+      placeholder={tf("example", { value: ta(`${field.key}.example`) })}
+      onSave={onSave}
+    />
+  );
+}
+
+/** A date saved on leaving the field or on Enter; Escape puts it back. */
+function DateField({
+  value,
+  label,
+  className,
+  onSave,
+}: {
+  value: string;
+  label: string;
+  className?: string;
+  onSave: (value: string) => Promise<unknown>;
+}) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  useHoldsEdits(draft !== value);
+  const commit = () => {
+    if (draft !== value) void onSave(draft).catch(() => setDraft(value));
+  };
+  return (
+    <Input
+      type="date"
+      value={draft}
+      aria-label={label}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") setDraft(value);
+      }}
+      className={cn(QUIET, className)}
+    />
+  );
+}
+
+/** Notes edited in place: leaving the box or ⌘/Ctrl+Enter saves, Escape cancels. */
+function NotesField({
+  value,
+  label,
+  placeholder,
+  onSave,
+}: {
+  value: string;
+  label: string;
+  placeholder: string;
+  onSave: (value: string) => Promise<unknown>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  useHoldsEdits(editing && draft !== value);
+  const commit = async () => {
+    if (draft !== value) {
+      try {
+        await onSave(draft);
+      } catch {
+        return;
+      }
+    }
+    setEditing(false);
+  };
+  if (!editing)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setDraft(value);
+          setEditing(true);
+        }}
+        className="-mx-1.5 w-[calc(100%+0.75rem)] rounded-md px-1.5 py-1 text-left whitespace-pre-wrap hover:bg-gray-50"
+      >
+        {value || <span className="text-muted-foreground italic">{placeholder}</span>}
+      </button>
+    );
+  return (
+    <Textarea
+      autoFocus
+      rows={4}
+      value={draft}
+      aria-label={label}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => void commit()}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setEditing(false);
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void commit();
+      }}
+      className="text-sm"
+    />
   );
 }

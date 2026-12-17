@@ -1,21 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import { Open_Sans } from "next/font/google";
+import en from "@/messages/en.json";
 import "./globals.css";
 
-// The proxy's nonce-based CSP requires per-request rendering.
+// The proxy's nonce policy needs every page rendered per request (constitution II).
 export const dynamic = "force-dynamic";
 
 const openSans = Open_Sans({ subsets: ["latin"], variable: "--font-open-sans" });
 
 export const metadata: Metadata = {
-  title: {
-    default: "ibl.ai/recruit",
-    template: "%s · ibl.ai/recruit",
-  },
-  description:
-    "The open-source recruitment CRM for universities on the ibl.ai platform — a Chief of Staff agent, prospects, schools, applications, activities and landing pages.",
-  applicationName: "ibl.ai/recruit",
+  title: { default: en.app.name, template: `%s · ${en.app.name}` },
+  description: en.app.description,
+  applicationName: en.app.name,
   icons: { icon: "/favicon.ico" },
+  // A static file: the server holds no route of its own for it (constitution II).
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
@@ -25,13 +24,6 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
-/**
- * The root layout is deliberately bare. Two route groups hang off it:
- *  - `(app)` — the signed-in recruitment workspace, wrapped in the ibl.ai
- *    providers (SSO, organization, Redux).
- *  - `(public)` — prospect-facing landing pages at `/p/<org>/<slug>`, which
- *    must render without a session and without the SDK bundle.
- */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${openSans.variable} h-full antialiased`}>

@@ -2,55 +2,46 @@
 
 import { useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useSelector } from "react-redux";
 import { UserProfileDropdown } from "@iblai/iblai-js/web-containers/next";
-import { useTenantMetadata, type Tenant } from "@iblai/iblai-js/web-utils";
+import {
+  selectRbacPermissions,
+  useSubscriptionConfig,
+  useTenantMetadata,
+  type Tenant,
+} from "@iblai/iblai-js/web-utils";
+import { useAdminMode } from "@/components/crm/admin-mode";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
-import { handleLogout, handleTenantSwitch } from "@/lib/iblai/auth-utils";
-import {
-  isUnnamedTenant,
-  shortTenantKey,
-  tenantDisplayName,
-  type TenantEntry,
-} from "@/lib/iblai/tenant";
+import { handleLogout } from "@/lib/iblai/auth-utils";
+import { shell } from "@/lib/iblai/native";
+import { platformName } from "@/lib/iblai/platform-name";
+import { readTenants, type TenantEntry } from "@/lib/iblai/tenant";
+import type { IblaiRootState } from "@/store/iblai-store";
 
 /**
- * The SDK's profile dropdown — avatar, profile & account modal, organization
- * switcher, help, logout — wired to this app's multi-org session.
+ * The SDK's profile menu: profile, the Account tab for admins, the platform's name and the
+ * chooser, Help and Log out (nav-15). On a phone it is the SDK's sheet, which also holds the
+ * User / Admin picker and, when the badge shows, the credits (`onCredits`).
  */
-export function UserMenu() {
-  const {
-    tenantKey,
-    username,
-    email,
-    isAdmin,
-    tenants: rawTenants,
-    currentTenant: rawCurrent,
-  } = useSession();
+export function UserMenu({ onCredits }: { onCredits?: () => void }) {
+  const { tenantKey, username, email, isAdmin, tenants, href } = useSession();
+  const { adminMode, setAdminMode } = useAdminMode();
   const router = useRouter();
-  // The SDK dropdown prints `platform_name`; give unnamed orgs a readable one.
-  const friendly = (t: TenantEntry) =>
-    isUnnamedTenant(t)
-      ? { ...t, platform_name: `${tenantDisplayName(t)} ${shortTenantKey(t.key)}` }
-      : t;
-  const tenants = rawTenants.map(friendly);
-  const currentTenant = rawCurrent ? friendly(rawCurrent) : undefined;
-  const { metadata, metadataLoaded } = useTenantMetadata({ org: tenantKey });
+  const rbacPermissions = useSelector((s: IblaiRootState) => selectRbacPermissions(s));
+  const { metadata } = useTenantMetadata({ org: tenantKey });
+  const { locked } = shell();
+  const { mainTenantKey } = useSubscriptionConfig();
+  // The SDK prints `platform_name`: a platform without one reads "Platform <key>".
+  const named = (t: TenantEntry) => ({ ...t, platform_name: platformName(t.key, t) });
 
   const onTenantUpdate = useCallback(
     (tenant: Tenant) => {
-      try {
-        const all = JSON.parse(localStorage.getItem("tenants") ?? "[]") as Tenant[];
-        localStorage.setItem(
-          "tenants",
-          JSON.stringify(all.map((t) => (t.key === tenant.key ? { ...t, ...tenant } : t))),
-        );
-        if (tenant.key === tenantKey) {
-          localStorage.setItem("current_tenant", JSON.stringify(tenant));
-        }
-      } catch {
-        /* ignore */
-      }
+      localStorage.setItem(
+        "tenants",
+        JSON.stringify(readTenants().map((t) => (t.key === tenant.key ? { ...t, ...tenant } : t))),
+      );
+      if (tenant.key === tenantKey) localStorage.setItem("current_tenant", JSON.stringify(tenant));
       router.refresh();
     },
     [router, tenantKey],
@@ -59,19 +50,21 @@ export function UserMenu() {
   return (
     <UserProfileDropdown
       email={email}
-      mainPlatformKey={config.mainTenantKey()}
+      mainPlatformKey={mainTenantKey}
       username={username || undefined}
       userIsAdmin={isAdmin}
       userIsStudent={false}
       tenantKey={tenantKey}
-      currentTenant={(currentTenant as unknown as Tenant) ?? undefined}
-      userTenants={tenants as unknown as Tenant[]}
+      userTenants={tenants.map(named) as unknown as Tenant[]}
       showProfileTab
       showAccountTab={isAdmin}
-      showTenantSwitcher={tenants.length > 1}
+      // A locked build has no way to another platform (nat-22); the chooser lists its own (sw-01).
+      showTenantSwitcher={!locked}
+      showOrganizationsLink={!locked}
       showHelpLink
       showLogoutButton
-      showLearnerModeSwitch={false}
+      // Renders nothing on a desktop; lets the phone sheet carry the User / Admin picker.
+      showLearnerModeSwitch
       showPlatformName
       helpCenterUrl={config.helpCenterUrl()}
       enableGravatarOnProfilePic={config.enableGravatarOnProfilePic()}
@@ -82,15 +75,22 @@ export function UserMenu() {
           | { support_url?: string; help_center_url?: string; show_help?: boolean }
           | undefined
       }
-      metadataLoaded={metadataLoaded}
+      // Read from the stored platforms, so never pending: a platform without metadata keeps Help.
+      metadataLoaded
       authURL={config.authUrl()}
       currentPlatformBaseDomain={config.platformBaseDomain()}
+      // Off, the SDK lets everyone through: a non-admin's platform row follows the platform's roles (sw-06).
+      enableRbac={config.enableRBAC() || !isAdmin}
+      rbacPermissions={rbacPermissions ?? {}}
+      onboardingBasePath={`${config.appUrl()}${href()}`}
       onLogout={() => handleLogout()}
-      onTenantChange={(key: string) => void handleTenantSwitch(key)}
       onTenantUpdate={onTenantUpdate}
-      onHelpClick={(url: string) => window.open(url, "_blank", "noopener")}
       onAccountDeleted={() => handleLogout()}
       enableMemoryTab={false}
+      accountSheet={{
+        onCreditsClick: onCredits,
+        adminView: { on: adminMode, onChange: setAdminMode },
+      }}
     />
   );
 }

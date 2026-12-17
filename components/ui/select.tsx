@@ -46,9 +46,10 @@ function SelectTrigger({
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon
-        render={<ChevronDownIcon className="text-muted-foreground pointer-events-none size-4" />}
-      />
+      {/* As children, not `render`: Base UI's default "▼" child would join the trigger's text. */}
+      <SelectPrimitive.Icon className="flex">
+        <ChevronDownIcon className="text-muted-foreground pointer-events-none size-4" />
+      </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
 }

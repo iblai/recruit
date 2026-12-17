@@ -1,0 +1,30 @@
+{
+  "items": [
+    {
+      "type": "comment",
+      "cid": "UgxEXAMPLE0001",
+      "comment": "This is so helpful! I want to do nursing in Chicago too, applying this fall.",
+      "author": "@example-jamie",
+      "authorIsChannelOwner": false,
+      "videoId": "EXAMPLEvid1",
+      "pageUrl": "https://www.youtube.com/watch?v=EXAMPLEvid1",
+      "title": "Senior year vlog: picking a nursing school in Chicago",
+      "voteCount": 4,
+      "replyCount": 0,
+      "date": "2 weeks ago"
+    },
+    {
+      "type": "comment",
+      "cid": "UgxEXAMPLE0002",
+      "comment": "my cousin is going to nursing school in chicago lol",
+      "author": "@example-morgan",
+      "authorIsChannelOwner": false,
+      "videoId": "EXAMPLEvid1",
+      "pageUrl": "https://www.youtube.com/watch?v=EXAMPLEvid1",
+      "title": "Senior year vlog: picking a nursing school in Chicago",
+      "voteCount": 1,
+      "replyCount": 0,
+      "date": "1 week ago"
+    }
+  ]
+}

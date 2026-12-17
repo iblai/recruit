@@ -3,23 +3,27 @@
  *
  * Every request carries the signed-in user's DM session token
  * (`Authorization: Token <dm_token>`), exactly like the OS talks to the Data
- * Manager. The Platform (organization) is inferred from the token — there is
- * no `?platform_key=` — so switching organizations re-authenticates and this
- * slice's cache is reset by the org-scoped `tenantKey` we thread through
- * `providesTags`/`invalidatesTags` and by a full `resetApiState` on switch.
+ * Manager. The platform is inferred from the token — there is no
+ * `?platform_key=` — and a switch signs in again, which reloads the app.
  */
 import {
   createApi,
   fetchBaseQuery,
+  type BaseQueryApi,
   type FetchArgs,
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
-import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
+import { LOCAL_STORAGE_KEYS, redirectToAuthSpa } from "@/lib/iblai/auth-utils";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
+import { readCurrentTenantKey, tenantKeyFromPath } from "@/lib/iblai/tenant";
+import { staleWriteRefusal } from "@/lib/iblai/tenant-follow";
+import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
+import { CRM_APP, SCOPE_MISSING, isOwnRecords } from "@/lib/crm/app";
+import { detailOf } from "@/lib/crm/detail";
 import { sampleSession, sampleVisitor } from "@/lib/recruit/sample/mode";
 import { NOT_FOUND, sampleResponse } from "@/lib/recruit/sample/respond";
-import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
-import { CRM_APP, SCOPE_MISSING, confirmScope, isOwnRecords, scopeConfirmed } from "./app";
+import messages from "@/messages/en.json";
 import type {
   Activity,
   ActivityInput,
@@ -29,11 +33,14 @@ import type {
   CrmOverview,
   CrmSearch,
   Deal,
+  DealBoard,
+  DealBoardParams,
   DealInput,
   DealListParams,
   LeadSource,
   LeadSourceInput,
   LeadSourceListParams,
+  MemberListParams,
   Organization,
   OrganizationInput,
   OrganizationListParams,
@@ -56,8 +63,10 @@ import type {
   TagListParams,
   WebForm,
   WebFormInput,
+  WebFormListParams,
   WebFormSubmission,
-} from "./types";
+} from "@/lib/crm/types";
+import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 export const CRM_TAG_TYPES = [
   "Person",
@@ -78,22 +87,6 @@ function listTags<T extends { id: string | number }>(type: TagType, results?: T[
   return [{ type, id: LIST }, ...(results ?? []).map((r) => ({ type, id: r.id }))];
 }
 
-/** The first message in a DRF error value: a string, a list, or nested documents. */
-function firstMessage(value: unknown): string {
-  if (typeof value === "string") return value;
-  if (Array.isArray(value) && value.every((v) => typeof v === "string")) return value.join(" ");
-  const items = Array.isArray(value)
-    ? value
-    : value && typeof value === "object"
-      ? Object.values(value)
-      : [];
-  for (const item of items) {
-    const message = firstMessage(item);
-    if (message) return message;
-  }
-  return "";
-}
-
 /** Strip undefined / empty params so the URL only carries real filters. */
 function cleanParams<T extends object>(params?: T) {
   if (!params) return undefined;
@@ -105,7 +98,7 @@ function cleanParams<T extends object>(params?: T) {
   return out;
 }
 
-const rawBaseQuery = fetchBaseQuery({
+const fetchQuery = fetchBaseQuery({
   baseUrl: `${config.dmUrl()}/api/crm`,
   prepareHeaders: (headers) => {
     const token =
@@ -118,69 +111,91 @@ const rawBaseQuery = fetchBaseQuery({
   },
 });
 
-/** Recruit's records only: `app` on every request, writes once the platform confirms it. */
-const scopedQuery: typeof rawBaseQuery = async (args, api, extra) => {
-  const request = typeof args === "string" ? { url: args } : args;
-  if ((request.method ?? "GET").toUpperCase() !== "GET" && !scopeConfirmed()) {
-    const probe = await rawBaseQuery({ url: "/overview/", params: { app: CRM_APP } }, api, extra);
-    if (probe.error) return probe;
-    if (!confirmScope(probe.data))
-      return { error: { status: "CUSTOM_ERROR", error: SCOPE_MISSING } };
+/** Every CRM call, asked again while the platform throttles it. */
+const rawBaseQuery: typeof fetchQuery = (args, api, extra) =>
+  retryThrottled(
+    () => fetchQuery(args, api, extra),
+    ({ error, meta }) =>
+      error?.status === 429
+        ? throttleWaitMs(meta?.response?.headers.get("Retry-After"), detailOf(error.data))
+        : undefined,
+  );
+
+type Extra = Parameters<typeof rawBaseQuery>[2];
+
+const SCOPE_REFUSAL: FetchBaseQueryError = { status: "CUSTOM_ERROR", error: SCOPE_MISSING };
+
+// Each platform's answer for this visit, in memory only: undefined once it echoes recruit's scope.
+const scopeChecks = new Map<string, Promise<FetchBaseQueryError | undefined>>();
+
+/** Asks the platform, once a visit and before anything else, whether it keeps recruit's records apart. */
+function scopeRefusal(platform: string, api: BaseQueryApi, extra: Extra) {
+  let check = scopeChecks.get(platform);
+  if (!check) {
+    check = (async () => {
+      const { data, error } = await rawBaseQuery(
+        { url: "/overview/", params: { app: CRM_APP } },
+        api,
+        extra,
+      );
+      // A failed ask is asked again; a refusal holds until a reload.
+      const refused = (error?.data as { code?: unknown } | undefined)?.code;
+      if (error && refused !== "app_scope_unavailable") scopeChecks.delete(platform);
+      return error ?? (isOwnRecords("/overview/", data) ? undefined : SCOPE_REFUSAL);
+    })();
+    scopeChecks.set(platform, check);
   }
+  return check;
+}
+
+/** Recruit's records only: `app` on every request, each once the platform has confirmed the scope. */
+async function scopedQuery(request: FetchArgs, api: BaseQueryApi, extra: Extra, platform: string) {
+  const refusal = await scopeRefusal(platform, api, extra);
+  if (refusal) return { error: refusal };
   const result = await rawBaseQuery(
     { ...request, params: { ...request.params, app: CRM_APP } },
     api,
     extra,
   );
-  if (!result.error && !isOwnRecords(request.url, result.data))
-    return { error: { status: "CUSTOM_ERROR", error: SCOPE_MISSING, data: result.data } };
-  return result;
-};
+  if (result.error || isOwnRecords(request.url, result.data)) return result;
+  scopeChecks.set(platform, Promise.resolve(SCOPE_REFUSAL));
+  return { error: SCOPE_REFUSAL };
+}
 
-/** Normalize errors to `{ status, detail }` so the UI can toast them. */
+/** Normalize errors to `{ status, detail }` so the UI can show them where the user acted. */
 const baseQuery: typeof rawBaseQuery = async (args, api, extra) => {
-  // The community organization runs on the sample: reads answer locally, a write upgrades.
-  if (typeof window !== "undefined" && sampleSession(window.location.pathname)) {
-    const request = typeof args === "string" ? { url: args } : args;
+  const request = typeof args === "string" ? { url: args } : args;
+  const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+  // The community platform runs on the sample: reads answer from it, a write opens the upgrade dialog.
+  if (typeof window !== "undefined" && sampleSession(pathname)) {
     const data = sampleResponse(request.method ?? "GET", request.url, request.params, {
       now: new Date(),
       visitor: sampleVisitor(),
     });
     if (data !== undefined && data !== NOT_FOUND) return { data };
-    if (data === undefined) api.dispatch(setOpenPricingModal(true));
+    if (data === undefined) openHouseUpgrade(api.dispatch);
     const error: CrmApiError = { status: data === NOT_FOUND ? 404 : "SAMPLE", detail: "" };
     return { error: error as unknown as FetchBaseQueryError };
   }
-  const result = await scopedQuery(args, api, extra);
-  if (result.error) {
-    const data = result.error.data as unknown;
-    let detail = "Something went wrong";
-    if (result.error.status === "CUSTOM_ERROR") detail = result.error.error;
-    else if (typeof data === "string" && data.trim()) detail = data;
-    else if (data && typeof data === "object") {
-      const d = data as Record<string, unknown>;
-      if (typeof d.detail === "string") detail = d.detail;
-      else if (typeof d.message === "string") detail = d.message;
-      else if (typeof d.error === "string") detail = d.error;
-      else {
-        // DRF field errors: { field: ["msg"] }, nested for JSON documents.
-        const first = Object.entries(d)[0];
-        if (first) detail = `${first[0]}: ${firstMessage(first[1]) || String(first[1])}`;
-      }
-    } else if (result.error.status === "FETCH_ERROR") {
-      detail = "Network error — check your connection.";
-    }
-    const status = result.error.status;
-    if (status === 401 && typeof window !== "undefined") {
-      // Session expired: the SDK's 401 handler signs the user in again.
-      import("@/lib/iblai/auth-utils").then(({ redirectToAuthSpa }) =>
-        redirectToAuthSpa(undefined, undefined, true),
-      );
-    }
-    const normalized: CrmApiError = { status, detail, data };
-    return { error: normalized as unknown as typeof result.error };
-  }
-  return result;
+  // A tab left behind by a switch in another tab writes nothing (FR-S06).
+  const stale = staleWriteRefusal(request.method, pathname);
+  if (stale) return { error: stale as unknown as FetchBaseQueryError };
+  const platform = tenantKeyFromPath(pathname) ?? readCurrentTenantKey();
+  const result = await scopedQuery(request, api, extra, platform);
+  if (!result.error) return result;
+  const { status, data } = result.error;
+  // Session expired: sign in again. The DM answers an ended session 403 too (auth-21).
+  if (status === 401 && typeof window !== "undefined")
+    redirectToAuthSpa(undefined, undefined, true);
+  else if (status === 403 && typeof window !== "undefined") await signInIfSessionEnded();
+  const detail =
+    result.error.status === "CUSTOM_ERROR"
+      ? result.error.error
+      : status === "FETCH_ERROR"
+        ? messages.crm.network
+        : detailOf(data);
+  const normalized: CrmApiError = { status, detail, data };
+  return { error: normalized as unknown as FetchBaseQueryError };
 };
 
 export const crmApi = createApi({
@@ -209,11 +224,13 @@ export const crmApi = createApi({
         { type: "Person", id: LIST },
       ],
     }),
+    // A prospect's activities go with it.
     deletePerson: builder.mutation<void, string>({
       query: (id) => ({ url: `/persons/${id}/`, method: "DELETE" }),
       invalidatesTags: [
         { type: "Person", id: LIST },
         { type: "Deal", id: LIST },
+        { type: "Activity", id: LIST },
       ],
     }),
     invitePerson: builder.mutation<
@@ -238,9 +255,11 @@ export const crmApi = createApi({
         { type: "Person", id: LIST },
       ],
     }),
+    // The kept record gains the duplicates' tags; the duplicates turn inactive.
     mergePersons: builder.mutation<PersonMergeResponse, PersonMergeRequest>({
       query: (body) => ({ url: "/persons/merge/", method: "POST", body }),
-      invalidatesTags: [
+      invalidatesTags: (_r, _e, { primary_id, duplicate_ids }) => [
+        ...[primary_id, ...duplicate_ids].map((id) => ({ type: "Person" as const, id })),
         { type: "Person", id: LIST },
         { type: "Deal", id: LIST },
         { type: "Activity", id: LIST },
@@ -285,12 +304,14 @@ export const crmApi = createApi({
         { type: "Organization", id: LIST },
       ],
     }),
+    // Its prospects and applications lose the school; its own activities go, the rest lose it.
     deleteOrganization: builder.mutation<void, string>({
       query: (id) => ({ url: `/organizations/${id}/`, method: "DELETE" }),
       invalidatesTags: [
         { type: "Organization", id: LIST },
         { type: "Person", id: LIST },
         { type: "Deal", id: LIST },
+        { type: "Activity", id: LIST },
       ],
     }),
     attachOrganizationTag: builder.mutation<TagAttachResponse, { id: string; tag_id: number }>({
@@ -381,6 +402,18 @@ export const crmApi = createApi({
         { type: "Pipeline", id: LIST },
       ],
     }),
+    // Every stage's id in its new place, saved in one transaction: all of it or none.
+    reorderStages: builder.mutation<Pipeline, { pipeline: number; order: number[] }>({
+      query: ({ pipeline, order }) => ({
+        url: `/pipelines/${pipeline}/stages/reorder/`,
+        method: "POST",
+        body: { order },
+      }),
+      invalidatesTags: (_r, _e, { pipeline }) => [
+        { type: "Pipeline", id: pipeline },
+        { type: "Pipeline", id: LIST },
+      ],
+    }),
 
     // -------------------------------------------------------- Lead sources
     listLeadSources: builder.query<Paginated<LeadSource>, LeadSourceListParams | void>({
@@ -389,6 +422,10 @@ export const crmApi = createApi({
         params: cleanParams({ page_size: 100, ...params }),
       }),
       providesTags: (res) => listTags("LeadSource", res?.results),
+    }),
+    getLeadSource: builder.query<LeadSource, number>({
+      query: (id) => `/lead-sources/${id}/`,
+      providesTags: (_r, _e, id) => [{ type: "LeadSource", id }],
     }),
     createLeadSource: builder.mutation<LeadSource, LeadSourceInput>({
       query: (body) => ({ url: "/lead-sources/", method: "POST", body }),
@@ -411,25 +448,16 @@ export const crmApi = createApi({
       query: (params) => ({ url: "/deals/", params: cleanParams(params ?? undefined) }),
       providesTags: (res) => listTags("Deal", res?.results),
     }),
-    /** Every deal matching the filters — walks the pages (kanban, dashboard). */
-    listAllDeals: builder.query<Deal[], Omit<DealListParams, "page" | "page_size"> | void>({
-      async queryFn(params, _api, _extra, fetchWithBQ) {
-        const all: Deal[] = [];
-        let page = 1;
-        for (let i = 0; i < 50; i++) {
-          const res = await fetchWithBQ({
-            url: "/deals/",
-            params: cleanParams({ ...params, page, page_size: 100 }),
-          } as FetchArgs);
-          if (res.error) return { error: res.error };
-          const data = res.data as Paginated<Deal>;
-          all.push(...data.results);
-          if (!data.next_page) break;
-          page = data.next_page;
-        }
-        return { data: all };
-      },
-      providesTags: (res) => listTags("Deal", res),
+    /** A funnel's board: per stage the platform's count, totals, `has_more` and newest deals. */
+    dealBoard: builder.query<DealBoard, DealBoardParams>({
+      query: (params) => ({ url: "/deals/board/", params: cleanParams(params) }),
+      providesTags: (res, _e, { pipeline }) => [
+        ...listTags(
+          "Deal",
+          res?.stages?.flatMap((s) => s.deals),
+        ),
+        { type: "Pipeline", id: pipeline ?? LIST },
+      ],
     }),
     getDeal: builder.query<Deal, number>({
       query: (id) => `/deals/${id}/`,
@@ -539,24 +567,14 @@ export const crmApi = createApi({
       query: (body) => ({ url: "/tags/", method: "POST", body }),
       invalidatesTags: [{ type: "Tag", id: LIST }],
     }),
+    // A tag's chip shows on every record that holds it, lists and records alike.
     updateTag: builder.mutation<Tag, { id: number; body: TagInput }>({
       query: ({ id, body }) => ({ url: `/tags/${id}/`, method: "PATCH", body }),
-      invalidatesTags: (_r, _e, { id }) => [
-        { type: "Tag", id },
-        { type: "Tag", id: LIST },
-        { type: "Person", id: LIST },
-        { type: "Organization", id: LIST },
-        { type: "Deal", id: LIST },
-      ],
+      invalidatesTags: ["Tag", "Person", "Organization", "Deal"],
     }),
     deleteTag: builder.mutation<void, number>({
       query: (id) => ({ url: `/tags/${id}/`, method: "DELETE" }),
-      invalidatesTags: [
-        { type: "Tag", id: LIST },
-        { type: "Person", id: LIST },
-        { type: "Organization", id: LIST },
-        { type: "Deal", id: LIST },
-      ],
+      invalidatesTags: ["Tag", "Person", "Organization", "Deal"],
     }),
 
     // ------------------------------------------------- Metadata, search, overview
@@ -603,29 +621,14 @@ export const crmApi = createApi({
     }),
 
     // ------------------------------------------------------------- Members
-    /** Every active member of the organization — walks the pages (owner pickers). */
-    listMembers: builder.query<CrmMember[], void>({
-      async queryFn(_arg, _api, _extra, fetchWithBQ) {
-        const all: CrmMember[] = [];
-        let page = 1;
-        for (let i = 0; i < 20; i++) {
-          const res = await fetchWithBQ({
-            url: "/members/",
-            params: { page, page_size: 100 },
-          } as FetchArgs);
-          if (res.error) return { error: res.error };
-          const data = res.data as Paginated<CrmMember>;
-          all.push(...data.results);
-          if (!data.next_page) break;
-          page = data.next_page;
-        }
-        return { data: all };
-      },
+    /** One page of the platform's members matching `query` (counselor pickers search, never walk). */
+    listMembers: builder.query<Paginated<CrmMember>, MemberListParams | void>({
+      query: (params) => ({ url: "/members/", params: cleanParams(params ?? undefined) }),
     }),
 
     // ----------------------------------------------------------- Web forms
-    listWebForms: builder.query<Paginated<WebForm>, void>({
-      query: () => ({ url: "/web-forms/", params: { page_size: 100 } }),
+    listWebForms: builder.query<Paginated<WebForm>, WebFormListParams | void>({
+      query: (params) => ({ url: "/web-forms/", params: cleanParams(params ?? undefined) }),
       providesTags: (res) => [
         { type: "WebForm", id: LIST },
         ...(res?.results ?? []).map((f) => ({ type: "WebForm" as const, id: f.slug })),
@@ -687,6 +690,7 @@ export const {
   useAttachOrganizationTagMutation,
   useDetachOrganizationTagMutation,
   useListPipelinesQuery,
+  useLazyListPipelinesQuery,
   useGetPipelineQuery,
   useCreatePipelineMutation,
   useUpdatePipelineMutation,
@@ -695,13 +699,16 @@ export const {
   useCreateStageMutation,
   useUpdateStageMutation,
   useDeleteStageMutation,
+  useReorderStagesMutation,
   useListLeadSourcesQuery,
+  useLazyListLeadSourcesQuery,
+  useGetLeadSourceQuery,
   useCreateLeadSourceMutation,
   useUpdateLeadSourceMutation,
   useDeleteLeadSourceMutation,
   useListDealsQuery,
   useLazyListDealsQuery,
-  useListAllDealsQuery,
+  useDealBoardQuery,
   useGetDealQuery,
   useCreateDealMutation,
   useUpdateDealMutation,
@@ -718,6 +725,7 @@ export const {
   useDeleteActivityMutation,
   useMarkActivityDoneMutation,
   useListTagsQuery,
+  useLazyListTagsQuery,
   useCreateTagMutation,
   useUpdateTagMutation,
   useDeleteTagMutation,
@@ -726,6 +734,7 @@ export const {
   useGetOverviewQuery,
   useListMembersQuery,
   useListWebFormsQuery,
+  useLazyListWebFormsQuery,
   useGetWebFormQuery,
   useCreateWebFormMutation,
   useUpdateWebFormMutation,
@@ -733,14 +742,12 @@ export const {
   useListWebFormSubmissionsQuery,
 } = crmApi;
 
-/** Read the normalized error message off an RTK Query error. */
-export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
+/** The platform's words for a failure, else `fallback`. */
+export function errorMessage(err: unknown, fallback: string = messages.crm.failed): string {
   if (!err || typeof err !== "object") return fallback;
-  const e = err as Partial<CrmApiError> & { error?: string; message?: string };
-  if (typeof e.detail === "string") return e.detail;
-  if (typeof e.error === "string") return e.error;
-  if (typeof e.message === "string") return e.message;
-  return fallback;
+  const e = err as { detail?: unknown; error?: unknown; message?: unknown };
+  const text = [e.detail, e.error, e.message].find((v) => typeof v === "string" && v);
+  return typeof text === "string" ? text : fallback;
 }
 
 export function errorStatus(err: unknown): number | string | undefined {

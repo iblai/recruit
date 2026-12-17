@@ -4,61 +4,53 @@ import {
   CreditBalance,
   isPlatformNavbarCreditBalanceVisible,
 } from "@iblai/iblai-js/web-containers";
+import { useSubscriptionConfig } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
-import {
-  isTrialUser,
-  loginReturnUrl,
-  mainOrg,
-  readTenants,
-  readUserEmail,
-  readUsername,
-} from "@/lib/iblai/house-journeys";
+import { isTrialUser, loginReturnUrl } from "@/lib/iblai/house-journeys";
+import { readTenants, readUserEmail, readUsername } from "@/lib/iblai/tenant";
 
-/**
- * The OS's credit badge under the SDK's own visibility rule: a live admin of
- * an organization with the paywall (plan, Upgrade, Add Credits, Manage
- * Billing), or a trial user on the community organization ("Free",
- * Upgrade Plan). The SDK handles every checkout. Place it in the top bar.
- */
-export function CreditBadge({
-  org,
-  isLiveAdmin,
-  className,
-}: {
-  org: string;
-  /** Admin AND in Admin mode. */
-  isLiveAdmin: boolean;
-  className?: string;
-}) {
+/** The SDK's rule for the badge: a live admin behind the paywall, or a trial user on the SDK's main platform. */
+export function creditBadgeVisible(org: string, isLiveAdmin: boolean, mainKey: string): boolean {
   const tenants = readTenants();
-  const main = mainOrg();
-  const username = readUsername();
-  const email = readUserEmail();
-  const visible = isPlatformNavbarCreditBalanceVisible({
+  return isPlatformNavbarCreditBalanceVisible({
     tenantKey: org,
-    currentTenant: {
-      key: org,
-      show_paywall: tenants.find((t) => t.key === org)?.show_paywall ?? null,
-    },
+    currentTenant: { key: org, show_paywall: tenants.find((t) => t.key === org)?.show_paywall },
     // The hosted platform's ecommerce switch is on.
     stripeEnabled: true,
     isLiveAdmin,
-    userOnFreeTrial: isTrialUser(org, tenants, main),
-    mainPlatformKey: main,
-    currentUserEmail: email,
-    username,
+    userOnFreeTrial: isTrialUser(org, tenants, mainKey),
+    mainPlatformKey: mainKey,
+    currentUserEmail: readUserEmail(),
+    username: readUsername(),
   });
-  if (!visible) return null;
+}
+
+/**
+ * The OS's credit badge: the plan, the credits and the SDK's checkouts, which return through the
+ * sign-in app (house-22, house-23). `sheet` is the phone's, opened from the profile menu.
+ */
+export function CreditBadge({
+  org,
+  sheet,
+  open,
+  onOpenChange,
+}: {
+  org: string;
+  sheet: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { mainTenantKey } = useSubscriptionConfig();
   return (
     <CreditBalance
       tenant={org}
-      username={username}
-      mainPlatformKey={main}
-      currentUserEmail={email}
-      // The platform takes only its own hosts as a checkout return; the sign-in app is one.
-      redirectUrl={loginReturnUrl(config.appUrl(), config.iblPlatform())}
-      enabled
-      className={className}
+      username={readUsername()}
+      mainPlatformKey={mainTenantKey}
+      currentUserEmail={readUserEmail()}
+      redirectUrl={loginReturnUrl(config.appUrl())}
+      sheet={sheet}
+      open={open}
+      onOpenChange={onOpenChange}
     />
   );
 }

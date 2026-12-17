@@ -1,356 +1,261 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ExternalLink,
-  RefreshCw,
-  Sparkles,
-  Wand2,
-} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { CircleAlert, CircleCheck, ExternalLink, RefreshCw, Wand2 } from "lucide-react";
 import { toast } from "sonner";
+import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { useAdminMode } from "@/components/crm/admin-mode";
+import { ChiefOfStaffSetupCard, SetupLog } from "@/components/recruit/chief-of-staff/setup-card";
+import { LoadingScreen } from "@/components/loading-screen";
+import { useHoldsEdits } from "@/hooks/use-holds-edits";
+import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
+import { apiErrorMessage } from "@/lib/crm/errors";
+import { formatDate } from "@/lib/crm/format";
 import config from "@/lib/iblai/config";
 import { RECRUIT_TOOLS } from "@/lib/mcp/tools";
-import { adminFetch } from "@/lib/recruit/admin-client";
+import { firstSentence, isAgentId, toolEndpoint } from "@/lib/recruit/agent-setup";
+import { useAgentSetup, useToolEndpointCheck } from "@/lib/recruit/use-agent-setup";
 import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
-import { VOCAB } from "@/lib/recruit/vocabulary";
 
-type Status = {
-  agentId: string;
-  pinnedByEnv: boolean;
-  mcpServerId: number | null;
-  setupCompletedAt: string | null;
-  appUrl: string;
-  username: string;
-};
+const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4";
 
-const CARD =
-  "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
-
-/**
- * Settings → Chief of Staff: what the server knows, the one-click setup /
- * re-sync, the agent's id, where to tune it in the OS, and the tools it holds.
- */
+/** Settings → Chief of Staff (cos-14 to cos-25): the agent, its setup and re-sync, and its tools. */
 export function ChiefOfStaffTab() {
-  const { tenantKey, isAdmin } = useSession();
-  const { settings, branding, agentId, refetch, update, isSaving } = useRecruitSettings();
-  const [status, setStatus] = useState<Status | null>(null);
-  const [statusError, setStatusError] = useState("");
-  const [institution, setInstitution] = useState("");
+  const t = useTranslations("chiefOfStaff.settings");
+  const ts = useTranslations("chiefOfStaff.setup");
+  const { tenantKey, href } = useSession();
+  const { isAdmin, adminMode } = useAdminMode();
+  const sample = useSampleMode();
+  const { settings, agentId, branding, isLoading, error, refetch, update } = useRecruitSettings();
+  const check = useToolEndpointCheck(tenantKey);
+  const { run, busy, lines, failure } = useAgentSetup();
+  const [institution, setInstitution] = useState<string | null>(null);
   const [manualId, setManualId] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const named = settings.institutionName ?? (branding.name !== tenantKey ? branding.name : "");
+  useHoldsEdits((institution !== null && institution.trim() !== named) || manualId.trim() !== "");
 
-  const load = () =>
-    adminFetch<Status>(`/api/admin/agent?org=${encodeURIComponent(tenantKey)}`)
-      .then((s) => {
-        setStatus(s);
-        setStatusError("");
-      })
-      .catch((e: Error) => setStatusError(e.message));
+  // The community platform has no Chief of Staff of its own (cos-25).
+  if (sample) return <ChiefOfStaffSetupCard compact />;
+  if (isLoading) return <LoadingScreen className="h-96 min-h-0 bg-transparent" />;
 
-  useEffect(() => {
-    if (!tenantKey) return;
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantKey]);
-  useEffect(() => {
-    setInstitution(
-      (v) => v || settings.institutionName || (branding.name !== tenantKey ? branding.name : ""),
-    );
-  }, [settings.institutionName, branding.name, tenantKey]);
+  const name = institution ?? named;
+  const canRun = isAdmin && adminMode && !error;
 
-  const run = async () => {
-    setBusy(true);
-    setLog([]);
-    try {
-      const result = await adminFetch<{
-        agentId: string;
-        log: string[];
-        created: Record<string, boolean>;
-      }>("/api/admin/agent", {
-        method: "POST",
-        json: { org: tenantKey, institutionName: institution.trim() || undefined },
-      });
-      setLog(result.log ?? []);
-      toast.success(
-        result.created?.agent ? `${VOCAB.chiefOfStaff} created` : `${VOCAB.chiefOfStaff} re-synced`,
-      );
-      await Promise.all([refetch(), load()]);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Setup failed");
-    } finally {
-      setBusy(false);
-    }
+  const setUp = async () => {
+    const result = await run("chief", { institutionName: name });
+    if (!result) return;
+    toast.success(result.created ? t("created") : t("resynced"));
+    await refetch();
   };
 
-  const useExisting = async () => {
-    const id = manualId.trim();
-    if (!/^[0-9a-f-]{20,}$/i.test(id)) {
-      toast.error("That does not look like an agent id (the UUID at the end of its OS URL).");
+  const saveExisting = async () => {
+    if (!isAgentId(manualId)) {
+      toast.error(t("badAgentId"));
       return;
     }
+    setSaving(true);
     try {
-      await update({ agentId: id });
-      toast.success("Agent saved. Run setup to give it the recruitment tools.");
-      setManualId("");
-      await load();
+      if (await update({ agentId: manualId.trim() })) {
+        toast.success(t("agentSaved"));
+        setManualId("");
+      }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save");
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Setup runs as the signed-in admin; the platform refuses anyone else.
-  const ready = !!status;
-  const osAgentUrl = agentId
+  const osAgent = agentId
     ? `${config.osUrl()}/platform/${encodeURIComponent(tenantKey)}/${encodeURIComponent(agentId)}`
     : "";
 
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      <section className={CARD}>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <Sparkles className="size-4 text-[#0058cc]" /> The agent
-        </h3>
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <section aria-labelledby="cos-agent" className={card}>
+        <h2 id="cos-agent" className="text-sm font-semibold text-gray-900">
+          {t("agent")}
+        </h2>
+        {error ? (
+          <p role="alert" className="text-destructive mt-3 text-sm">
+            {apiErrorMessage(error)}
+          </p>
+        ) : null}
         <dl className="mt-3 divide-y divide-gray-100 text-sm">
-          <Row label="Status">
-            {agentId ? (
-              <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                <CheckCircle2 className="size-4" /> Set up
-                {settings.setupCompletedAt ? (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {new Date(settings.setupCompletedAt).toLocaleDateString()}
-                  </span>
-                ) : null}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-amber-700">
-                <AlertTriangle className="size-4" /> Not set up yet
-              </span>
-            )}
+          <Row label={t("status")}>
+            {agentId
+              ? settings.setupCompletedAt
+                ? t("setUpOn", { date: formatDate(settings.setupCompletedAt) })
+                : t("setUp")
+              : t("notSetUp")}
           </Row>
-          <Row label="Agent id">
+          <Row label={t("agentId")}>
             {agentId ? (
-              <code className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] break-all text-gray-700">
-                {agentId}
-              </code>
+              <code className="font-mono text-xs break-all text-gray-700">{agentId}</code>
             ) : (
               "—"
             )}
-            {status?.pinnedByEnv ? (
-              <span className="text-muted-foreground ml-2 text-xs">
-                pinned by NEXT_PUBLIC_DEFAULT_AGENT_ID
-              </span>
-            ) : null}
           </Row>
-          <Row label="Tool server">
+          <Row label={t("toolServer")}>
             {settings.mcpServerId ? (
-              <>
-                MCP server <code className="font-mono text-[11px]">#{settings.mcpServerId}</code> →{" "}
-                <code className="font-mono text-[11px] break-all">
-                  {status?.appUrl ?? ""}/api/mcp/{tenantKey}
-                </code>
-              </>
+              <span className="break-all">
+                {t("server", { id: settings.mcpServerId, url: toolEndpoint(tenantKey) })}
+              </span>
             ) : (
-              "Not registered"
+              t("notRegistered")
             )}
           </Row>
         </dl>
-        {osAgentUrl ? (
+        {agentId ? (
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               variant="outline"
               size="sm"
               render={
                 <a
-                  href={osAgentUrl}
+                  href={osAgent}
                   target="_blank"
                   rel="noreferrer noopener"
-                  aria-label="Tune in the Agentic OS"
+                  aria-label={t("tune")}
                 />
               }
             >
-              Tune in the Agentic OS <ExternalLink data-icon="inline-end" />
+              {t("tune")} <ExternalLink aria-hidden />
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              render={<Link href={`/platform/${encodeURIComponent(tenantKey)}`} />}
-            >
-              Open the conversation
+            <Button variant="outline" size="sm" render={<Link href={href()} />}>
+              {t("openConversation")}
             </Button>
           </div>
         ) : null}
-        <p className="text-muted-foreground mt-3 text-[11px] leading-5">
-          Prompts, LLM, memory, datasets, guardrails and analytics for the agent live in the OS
-          (Agent settings). Re-running setup refreshes its system prompt and tool wiring and keeps
-          everything else.
-        </p>
+        <p className="text-muted-foreground mt-3 text-xs">{t("tuneHint")}</p>
       </section>
 
-      <section className={CARD}>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <Wand2 className="size-4 text-[#0058cc]" /> Set up or re-sync
-        </h3>
-        {statusError ? (
-          <p className="mt-3 flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {statusError}
+      <section aria-labelledby="cos-setup" className={card}>
+        <h2 id="cos-setup" className="text-sm font-semibold text-gray-900">
+          {agentId ? t("resyncTitle") : t("setUpTitle")}
+        </h2>
+        {check === "checking" ? (
+          <p className="text-muted-foreground mt-3 text-sm">{ts("checking")}</p>
+        ) : (
+          <p className="mt-3 flex items-start gap-2 text-sm text-gray-700">
+            {check === "reachable" ? (
+              <CircleCheck className="mt-0.5 size-4 shrink-0 text-gray-500" aria-hidden />
+            ) : (
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-gray-500" aria-hidden />
+            )}
+            {check === "reachable" ? ts("reachable") : ts("unreachable")}
           </p>
-        ) : null}
-        {status ? (
-          <ul className="mt-3 grid gap-1.5 text-sm">
-            <Check ok={status.appUrl.startsWith("https://")}>
-              Public URL: <code className="font-mono text-xs">{status.appUrl}</code>
-              {!status.appUrl.startsWith("https://") ? (
-                <span className="text-muted-foreground">
-                  {" "}
-                  — the platform must reach this app over https; set NEXT_PUBLIC_APP_URL in
-                  production.
-                </span>
-              ) : null}
-            </Check>
-          </ul>
-        ) : !statusError ? (
-          <p className="text-muted-foreground mt-3 text-sm">Checking the server…</p>
-        ) : null}
+        )}
         <div className="mt-4 grid gap-1.5">
-          <Label htmlFor="cos-institution">
-            Institution name (used in the agent&apos;s prompt and on landing pages)
-          </Label>
+          <Label htmlFor="cos-settings-institution">{ts("institution")}</Label>
           <Input
-            id="cos-institution"
-            value={institution}
+            id="cos-settings-institution"
+            value={name}
             onChange={(e) => setInstitution(e.target.value)}
-            placeholder="Northfield University"
+            disabled={!canRun}
             className="h-9"
           />
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            className="ibl-button-primary"
-            size="sm"
-            disabled={busy || !ready || !isAdmin}
-            onClick={() => void run()}
-          >
-            {busy ? (
-              <Spinner data-icon="inline-start" />
-            ) : agentId ? (
-              <RefreshCw data-icon="inline-start" />
-            ) : (
-              <Wand2 data-icon="inline-start" />
-            )}
-            {agentId ? "Re-sync the agent" : `Set up the ${VOCAB.chiefOfStaff}`}
-          </Button>
-        </div>
-        {log.length ? (
-          <ol className="text-muted-foreground mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs leading-5">
-            {log.map((l, i) => (
-              <li key={i}>{l}</li>
-            ))}
-          </ol>
+        {agentId ? (
+          <p className="text-muted-foreground mt-3 text-xs">{t("resyncWarning")}</p>
         ) : null}
+        <Button
+          className="ibl-button-primary mt-3"
+          size="sm"
+          disabled={busy || !canRun}
+          onClick={() => void setUp()}
+        >
+          {busy ? (
+            <Spinner size="sm" className="size-4 text-current" />
+          ) : agentId ? (
+            <RefreshCw aria-hidden />
+          ) : (
+            <Wand2 aria-hidden />
+          )}
+          {agentId ? t("resync") : ts("setUp")}
+        </Button>
+        <div className="mt-3">
+          <SetupLog lines={lines} failure={failure} />
+        </div>
         <details className="mt-4">
           <summary className="text-muted-foreground cursor-pointer text-xs">
-            Use an agent you already have instead
+            {t("useExisting")}
           </summary>
           <div className="mt-2 flex items-center gap-2">
             <Input
+              aria-label={t("existingLabel")}
               value={manualId}
               onChange={(e) => setManualId(e.target.value)}
-              placeholder="Agent id (UUID from its OS URL)"
+              placeholder={t("existingPlaceholder")}
+              disabled={!canRun}
               className="h-8 font-mono text-xs"
             />
             <Button
               variant="outline"
               size="sm"
-              disabled={isSaving || !manualId.trim()}
-              onClick={() => void useExisting()}
+              disabled={saving || !canRun || !manualId.trim()}
+              onClick={() => void saveExisting()}
             >
-              Save
+              {t("saveAgent")}
             </Button>
           </div>
         </details>
       </section>
 
-      <section className={`${CARD} p-0 xl:col-span-2`}>
+      <section aria-labelledby="cos-tools" className={`${card} p-0 xl:col-span-2`}>
         <div className="border-b border-gray-100 px-4 py-3">
-          <h3 className="text-sm font-semibold text-gray-900">What the agent can do</h3>
+          <h2 id="cos-tools" className="text-sm font-semibold text-gray-900">
+            {t("tools")}
+          </h2>
           <p className="text-muted-foreground mt-0.5 text-xs">
-            {settings.toolsAccess === "crm-user"
-              ? "Every tool acts with the CRM User role"
-              : "Every tool acts as the admin who last ran setup"}
-            , against the same records the app shows. None of them deletes or merges anything.
+            {settings.toolsAccess === "crm-user" ? t("actsAsRole") : t("actsAsAdmin")}
           </p>
         </div>
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-[#fafbfc]">
-              <TableHead>Tool</TableHead>
-              <TableHead>What it does</TableHead>
-              <TableHead>Kind</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {RECRUIT_TOOLS.map((t) => (
-              <TableRow key={t.name}>
-                <TableCell className="py-2 align-top font-mono text-xs whitespace-nowrap text-gray-900">
-                  {t.name}
-                </TableCell>
-                <TableCell className="text-muted-foreground py-2 text-xs whitespace-normal">
-                  {t.description.split(". ")[0]}.
-                </TableCell>
-                <TableCell className="py-2 align-top text-xs whitespace-nowrap">
-                  {t.annotations?.readOnlyHint ? (
-                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">read</span>
-                  ) : (
-                    <span className="rounded-full bg-[#eef6fc] px-2 py-0.5 text-[#0058cc]">
-                      write
-                    </span>
-                  )}
-                </TableCell>
-              </TableRow>
+        <table className="w-full text-left text-xs">
+          <thead className="bg-[#fafbfc] text-gray-600">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">
+                {t("tool")}
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">
+                {t("does")}
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">
+                {t("kind")}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {RECRUIT_TOOLS.map((tool) => (
+              <tr key={tool.name}>
+                <td className="px-4 py-2 align-top font-mono whitespace-nowrap text-gray-900">
+                  {tool.name}
+                </td>
+                <td className="text-muted-foreground px-4 py-2">{firstSentence(tool)}</td>
+                <td className="px-4 py-2 align-top whitespace-nowrap text-gray-700">
+                  {tool.annotations?.readOnlyHint ? t("reads") : t("writes")}
+                </td>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
       </section>
     </div>
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-2 py-2">
       <dt className="text-muted-foreground pt-0.5 text-xs font-medium">{label}</dt>
       <dd className="min-w-0 text-sm text-gray-900">{children}</dd>
     </div>
-  );
-}
-
-function Check({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-  return (
-    <li className="flex items-start gap-2">
-      {ok ? (
-        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-      ) : (
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
-      )}
-      <span className={ok ? "text-gray-700" : "text-gray-900"}>{children}</span>
-    </li>
   );
 }

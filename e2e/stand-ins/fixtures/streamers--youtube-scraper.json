@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "type": "video",
+      "id": "EXAMPLEvid1",
+      "title": "Senior year vlog: picking a nursing school in Chicago",
+      "url": "https://www.youtube.com/watch?v=EXAMPLEvid1",
+      "text": "Touring nursing programs around Chicago and talking through how I'm choosing where to apply for fall 2027.",
+      "date": "2026-11-10T00:00:00.000Z",
+      "viewCount": 1520,
+      "likes": 96,
+      "commentsCount": 2,
+      "channelName": "Riley P.",
+      "channelUrl": "https://www.youtube.com/@example-riley",
+      "channelId": "UCexample000000000000001"
+    }
+  ],
+  "profiles": {
+    "example-riley": [
+      {
+        "type": "video",
+        "id": "EXAMPLEvid1",
+        "title": "Senior year vlog: picking a nursing school in Chicago",
+        "url": "https://www.youtube.com/watch?v=EXAMPLEvid1",
+        "text": "Touring nursing programs around Chicago and talking through how I'm choosing where to apply for fall 2027.",
+        "date": "2026-11-10T00:00:00.000Z",
+        "viewCount": 1520,
+        "likes": 96,
+        "commentsCount": 2,
+        "channelName": "Riley P.",
+        "channelUrl": "https://www.youtube.com/@example-riley",
+        "channelId": "UCexample000000000000001",
+        "channelDescription": "Senior at a Chicago high school. Vlogging my way to nursing school.",
+        "channelLocation": "United States",
+        "channelDescriptionLinks": [{ "text": "My blog", "url": "https://example.com/riley" }],
+        "numberOfSubscribers": 840
+      }
+    ]
+  }
+}

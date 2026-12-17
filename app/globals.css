@@ -86,7 +86,27 @@
   }
 }
 
+/* The SDK's phone sidebar is fixed to the viewport: it keeps clear of the notch and home bar (mob-05). */
+[data-sidebar="sidebar"][data-mobile="true"] {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
 /* Lucide's default stroke renders at the house 1.75; explicit widths stay. */
 .lucide[stroke-width="2"] {
   stroke-width: 1.75;
+}
+
+/* sonner's rich toast text, darkened to WCAG AA (4.5:1) on its own backgrounds. */
+html [data-sonner-toaster][data-sonner-theme="light"] {
+  --success-text: #007a29;
+  --error-text: #cc0000;
+  --info-text: #0866c4;
+  --warning-text: #a35400;
+}
+
+/* The SDK sidebar's New conversation reads #687482, 4.48:1 on its hover tint; recruit's row grey. */
+html button.text-\[\#687482\] {
+  color: #5f5f61;
 }

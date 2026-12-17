@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "type": "tweet",
+      "id": "1900000000000000001",
+      "url": "https://x.com/example_sam/status/1900000000000000001",
+      "text": "Finished my CNA course today. Next stop: nursing school in Chicago, applying for fall 2027!",
+      "createdAt": "Tue Nov 17 18:03:11 +0000 2026",
+      "lang": "en",
+      "likeCount": 18,
+      "replyCount": 2,
+      "retweetCount": 1,
+      "author": {
+        "type": "user",
+        "userName": "example_sam",
+        "name": "Sam T.",
+        "url": "https://x.com/example_sam",
+        "description": "Chicago | class of 2027 | future RN",
+        "location": "Chicago, IL",
+        "canDm": true
+      }
+    },
+    {
+      "type": "tweet",
+      "id": "1900000000000000002",
+      "url": "https://x.com/example_lee/status/1900000000000000002",
+      "text": "I'm 15 and I want to be a nurse, Chicago schools here I come",
+      "createdAt": "Thu Nov 19 22:15:40 +0000 2026",
+      "lang": "en",
+      "likeCount": 4,
+      "replyCount": 0,
+      "retweetCount": 0,
+      "author": {
+        "type": "user",
+        "userName": "example_lee",
+        "name": "Lee",
+        "url": "https://x.com/example_lee",
+        "description": "",
+        "location": "Chicago",
+        "canDm": false
+      }
+    }
+  ]
+}

@@ -1,32 +1,32 @@
 /**
- * ibl.ai CRM resource types — mirrors the Platform-scoped REST API at
+ * ibl.ai CRM resource types — mirrors the platform-scoped REST API at
  * `/dm/api/crm/` (see the `iblai-api-crm` skill and `@iblai/iblai-api`
  * `CrmService`). Person and Organization ids are UUID strings; everything
  * else is an integer.
  */
 
-import { ACTIVITY_LABELS, LIFECYCLE_LABELS, STATUS_LABELS } from "@/lib/recruit/vocabulary";
-
 export type LifecycleStage = "lead" | "qualified" | "opportunity" | "customer" | "churned";
 export type DealStatus = "open" | "won" | "lost";
 export type ActivityType = "call" | "meeting" | "email" | "note" | "task" | "lunch" | "deadline";
 
-/**
- * Option lists for pickers. The values are the CRM API's enum names; the
- * labels come from the recruitment vocabulary so the whole UI speaks
- * admissions (Inquiry, Visit, Enrolled…) while the wire format stays sales.
- */
-export const LIFECYCLE_STAGES: { value: LifecycleStage; label: string }[] = (
-  ["lead", "qualified", "opportunity", "customer", "churned"] as LifecycleStage[]
-).map((value) => ({ value, label: LIFECYCLE_LABELS[value] }));
+/** Picker values in the CRM API's names; their labels are the catalog's admissions words. */
+export const LIFECYCLE_STAGES: readonly LifecycleStage[] = [
+  "lead",
+  "qualified",
+  "opportunity",
+  "customer",
+  "churned",
+];
 
-export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = (
-  ["call", "meeting", "email", "note", "task", "lunch", "deadline"] as ActivityType[]
-).map((value) => ({ value, label: ACTIVITY_LABELS[value] }));
-
-export const DEAL_STATUSES: { value: DealStatus; label: string }[] = (
-  ["open", "won", "lost"] as DealStatus[]
-).map((value) => ({ value, label: STATUS_LABELS[value] }));
+export const ACTIVITY_TYPES: readonly ActivityType[] = [
+  "call",
+  "meeting",
+  "email",
+  "note",
+  "task",
+  "lunch",
+  "deadline",
+];
 
 export interface TagChip {
   id: number;
@@ -163,6 +163,8 @@ export interface Deal {
   lead_value?: string;
   currency?: string;
   status: DealStatus;
+  /** Open and unchanged for the funnel's `rotten_days` or more, as the platform counts it. */
+  is_stale?: boolean;
   lost_reason?: string;
   expected_close_date?: string | null;
   closed_at: string | null;
@@ -214,6 +216,8 @@ export interface Activity {
   done_at: string | null;
   deal?: number | null;
   person?: string | null;
+  /** One of `deal`, `person` or `organization` is required. */
+  organization?: string | null;
   owner?: number | null;
   reminder_at?: string | null;
   reminder_sent: boolean;
@@ -234,6 +238,7 @@ export type ActivityInput = Partial<
     | "is_done"
     | "deal"
     | "person"
+    | "organization"
     | "owner"
     | "reminder_at"
     | "metadata"
@@ -306,6 +311,8 @@ export interface PersonListParams extends ListParams {
   created_at__gte?: string;
   created_at__lte?: string;
   metadata__has_key?: string;
+  /** `false` lists the people a merge retired. */
+  active?: boolean;
 }
 
 export interface OrganizationListParams extends ListParams {
@@ -317,6 +324,8 @@ export interface OrganizationListParams extends ListParams {
 }
 
 export interface DealListParams extends ListParams {
+  /** Title or description contains the words. */
+  search?: string;
   status?: DealStatus;
   pipeline?: number;
   stage?: number;
@@ -338,9 +347,15 @@ export interface ActivityListParams extends ListParams {
   owner?: number;
   deal?: number;
   person?: string;
+  organization?: string;
   schedule_from__gte?: string;
   schedule_from__lte?: string;
   metadata__has_key?: string;
+  /** Title, comment or location contains the words. */
+  search?: string;
+  /** Created in this window (`YYYY-MM-DD`, inclusive). */
+  start_date?: string;
+  end_date?: string;
 }
 
 export interface TagListParams extends ListParams {
@@ -355,11 +370,43 @@ export interface PipelineListParams extends ListParams {
   code?: string;
   name?: string;
   is_default?: boolean;
+  /** Name or code contains the words. */
+  search?: string;
 }
 
 export interface LeadSourceListParams extends ListParams {
   code?: string;
   name?: string;
+  /** Name or code contains the words. */
+  search?: string;
+}
+
+/** `GET /deals/board/`: the list filters and search, one funnel, `limit` cards a stage (1–200). */
+export interface DealBoardParams extends Omit<DealListParams, "page" | "page_size" | "ordering"> {
+  pipeline?: number;
+  limit?: number;
+}
+
+/** One stage of the board: the platform's count and totals, and its newest `limit` deals. */
+export interface DealBoardStage {
+  stage: PipelineStage;
+  count: number;
+  /** Decimal strings. */
+  total_value: string;
+  weighted_value: string;
+  has_more: boolean;
+  deals: Deal[];
+}
+
+export interface DealBoard {
+  pipeline: Pipeline;
+  limit: number;
+  stages: DealBoardStage[];
+}
+
+/** `/members/?query=`: username or name contains the words. */
+export interface MemberListParams extends ListParams {
+  query?: string;
 }
 
 /** Shape of an API error as normalized by the CRM slice. */
@@ -369,17 +416,7 @@ export interface CrmApiError {
   data?: unknown;
 }
 
-/** A platform member, as `/members/` lists them (for owner pickers). */
-export interface PlatformMember {
-  id: number;
-  username: string;
-  /** Null unless the caller may list the platform's users. */
-  email?: string | null;
-  name?: string;
-  is_admin?: boolean;
-}
-
-/** `/members/` row: `id` is the user id `owner` takes. */
+/** `/members/` row: `id` is the user id `owner` takes; `email` is null unless the caller may list users. */
 export interface CrmMember {
   id: number;
   username: string | null;
@@ -453,7 +490,12 @@ export type WebFormInput = Partial<
   >
 >;
 
-/** A published form as `GET /orgs/<org>/web-forms/<slug>/` serves it: no routing, no targets. */
+/** `/web-forms/`: `search` over name and slug; ordered by name unless `ordering` says otherwise. */
+export interface WebFormListParams extends ListParams {
+  search?: string;
+}
+
+/** A published form as `GET /orgs/<platform>/web-forms/<slug>/` serves it: no routing, no targets. */
 export interface PublicWebForm {
   app: string;
   slug: string;
@@ -515,6 +557,8 @@ export interface CrmOverviewMonth {
 
 /** `GET /overview/`: the sections the caller may list. Money is decimal strings. */
 export interface CrmOverview {
+  /** The app scope the platform answered for: `recruit` once it keeps recruit's records apart. */
+  app?: string;
   persons?: { count: number };
   organizations?: { count: number };
   deals?: {

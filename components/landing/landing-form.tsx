@@ -1,72 +1,90 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { withApp } from "@/lib/crm/app";
-import config from "@/lib/iblai/config";
-import type { FormField, LandingPage, SubmissionIssue } from "@/lib/recruit/landing-pages";
-import { pickUtm, submissionOutcome } from "@/lib/recruit/landing-pages";
+import { useState, type CSSProperties, type FormEvent } from "react";
+import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { reportSignUp } from "@/components/landing/ad-tags";
+import type { FormField, LandingPage } from "@/lib/recruit/landing-pages";
+import {
+  CONSENT_KEY,
+  asksForTexts,
+  isConsentField,
+  pickUtm,
+  submissionOutcome,
+  type SubmissionIssue,
+} from "@/lib/recruit/sign-up";
+
+type Value = string | boolean;
 
 /**
- * The prospect-facing form. Plain controlled inputs (no SDK, no shadcn — this
- * bundle must stay tiny and work with no session), a honeypot, per-field
- * errors from the platform, and a success state that replaces the form. It
- * submits to the platform's public web-form endpoint, no credential.
- * `preview` renders without submitting (the in-app editor uses it).
+ * The visitor's form (FR-105): plain inputs posted from the browser to `action`, the platform's
+ * public route, with no credential, the honeypot, the utm tags and click ids, and the consent the page's
+ * system question records. The editor's `preview` and the community platform's `sample` send
+ * nothing.
  */
 export function LandingForm({
   page,
-  org,
+  action,
   accent,
   preview = false,
+  sample = false,
 }: {
   page: LandingPage;
-  org: string;
+  action: string;
   accent: string;
   preview?: boolean;
+  sample?: boolean;
 }) {
-  const [values, setValues] = useState<Record<string, string | boolean>>({});
+  const t = useTranslations("landing");
+  const [values, setValues] = useState<Record<string, Value>>({});
   const [website, setWebsite] = useState("");
   const [issues, setIssues] = useState<SubmissionIssue[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ title: string; message: string } | null>(null);
+  const [done, setDone] = useState(false);
+  const questions = page.fields.filter((f) => !isConsentField(f));
 
-  const issueFor = useMemo(() => new Map(issues.map((i) => [i.key, i.message])), [issues]);
-
-  const set = (key: string, v: string | boolean) => {
-    setValues((prev) => ({ ...prev, [key]: v }));
-    if (issueFor.has(key)) setIssues((prev) => prev.filter((i) => i.key !== key));
+  // Typing clears that question's message (pub-09).
+  const set = (key: string, value: Value) => {
+    setValues((v) => ({ ...v, [key]: value }));
+    setIssues((list) => list.filter((i) => i.key !== key));
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (preview) {
-      setDone({ title: page.successTitle ?? "Thanks", message: page.successMessage ?? "" });
+      setDone(true);
+      return;
+    }
+    if (sample) {
+      setError(t("sample"));
       return;
     }
     setBusy(true);
     setError("");
+    // Giving an email on the page is consent to email (constitution VII).
+    const emailed = questions.some((f) => f.type === "email" && String(values[f.key] ?? "").trim());
+    const consent = emailed && page.fields.some(isConsentField) ? { [CONSENT_KEY]: true } : {};
     try {
-      const utm = pickUtm(new URLSearchParams(window.location.search));
-      const res = await fetch(
-        withApp(
-          `${config.dmUrl()}/api/crm/orgs/${encodeURIComponent(org)}/web-forms/${encodeURIComponent(page.slug)}/submissions/`,
-        ),
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ answers: values, website, utm, page_url: window.location.href }),
-        },
-      );
+      const res = await fetch(action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answers: { ...values, ...consent },
+          website,
+          utm: pickUtm(new URLSearchParams(window.location.search)),
+          page_url: window.location.href,
+        }),
+      });
       const outcome = submissionOutcome(res.status, await res.json().catch(() => null));
-      if (!outcome.ok) {
-        setIssues(outcome.issues);
-        setError(outcome.message);
-        return;
-      }
-      setDone({ title: page.successTitle || "Thanks", message: page.successMessage ?? "" });
+      setIssues(outcome.ok ? [] : outcome.issues);
+      if (outcome.ok) {
+        setDone(true);
+        // One lead, and only for answers the platform filed as new (pub-30).
+        reportSignUp(outcome.created);
+      } else setError(outcome.detail || t(outcome.error));
     } catch {
-      setError("We could not reach the server. Check your connection and try again.");
+      setError(t("offline"));
     } finally {
       setBusy(false);
     }
@@ -74,32 +92,31 @@ export function LandingForm({
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+      <div
+        aria-live="polite"
+        className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm"
+      >
         <div
           className="mx-auto flex size-12 items-center justify-center rounded-full text-white"
           style={{ backgroundColor: accent }}
           aria-hidden
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-6"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-          >
-            <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Check className="size-6" strokeWidth={2.2} />
         </div>
-        <h2 className="mt-4 text-xl font-semibold text-gray-900">{done.title}</h2>
-        <p className="mt-2 text-sm leading-6 text-gray-600">{done.message}</p>
+        <h2 className="mt-4 text-xl font-semibold text-gray-900">
+          {page.successTitle || t("thanks")}
+        </h2>
+        {page.successMessage ? (
+          <p className="mt-2 text-sm leading-6 text-gray-600">{page.successMessage}</p>
+        ) : null}
         {preview ? (
           <button
             type="button"
-            onClick={() => setDone(null)}
-            className="mt-6 text-sm font-medium underline-offset-4 hover:underline"
+            onClick={() => setDone(false)}
+            className="mt-6 text-sm font-medium underline underline-offset-4"
             style={{ color: accent }}
           >
-            Back to the form (preview)
+            {t("backToForm")}
           </button>
         ) : null}
       </div>
@@ -110,25 +127,25 @@ export function LandingForm({
     <form
       onSubmit={(e) => void submit(e)}
       noValidate
-      className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8"
       aria-label={page.title}
+      className="relative rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8"
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        {page.fields.map((f) => (
-          <Field
+        {questions.map((f) => (
+          <Question
             key={f.key}
             field={f}
             value={values[f.key]}
-            error={issueFor.get(f.key)}
+            error={issues.find((i) => i.key === f.key)?.message}
             accent={accent}
             onChange={(v) => set(f.key, v)}
           />
         ))}
       </div>
-      {/* Honeypot — hidden from people, filled by bots. */}
-      <div className="absolute top-auto -left-[9999px] h-px w-px overflow-hidden" aria-hidden>
+      {/* The honeypot: hidden from people, filled by bots (pub-15). */}
+      <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden>
         <label>
-          Website
+          {t("website")}
           <input
             type="text"
             name="website"
@@ -140,7 +157,7 @@ export function LandingForm({
         </label>
       </div>
       {error ? (
-        <p role="alert" className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <p role="alert" className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">
           {error}
         </p>
       ) : null}
@@ -150,17 +167,36 @@ export function LandingForm({
         className="mt-6 inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-base font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-60"
         style={{ backgroundColor: accent }}
       >
-        {busy ? "Sending…" : page.ctaLabel || "Request information"}
+        {busy ? t("sending") : page.ctaLabel || t("submit")}
       </button>
-      <p className="mt-3 text-center text-[11px] leading-5 text-gray-500">
-        We use what you share only to contact you about admissions. Message and data rates may apply
-        to texts; reply STOP to opt out.
+      <p className="mt-3 text-center text-xs leading-5 text-gray-600">
+        {asksForTexts(page) ? `${t("privacy")} ${t("texts")}` : t("privacy")}
       </p>
     </form>
   );
 }
 
-function Field({
+// The public read carries no mapping: the standard questions are known by their keys.
+const AUTOFILL: Record<string, string> = {
+  first_name: "given-name",
+  last_name: "family-name",
+  name: "name",
+  email: "email",
+  phone: "tel",
+  city: "address-level2",
+  state: "address-level1",
+  country: "country-name",
+};
+const WIDE = new Set(["school", "program"]);
+const INPUT_TYPES: Partial<Record<FormField["type"], string>> = {
+  email: "email",
+  tel: "tel",
+  number: "number",
+  date: "date",
+};
+
+/** One question: its label, a red * when required, its help or its message (pub-05, pub-06). */
+function Question({
   field,
   value,
   error,
@@ -168,140 +204,102 @@ function Field({
   onChange,
 }: {
   field: FormField;
-  value: string | boolean | undefined;
+  value: Value | undefined;
   error?: string;
   accent: string;
-  onChange: (v: string | boolean) => void;
+  onChange: (value: Value) => void;
 }) {
+  const t = useTranslations("landing");
   const id = `lp-${field.key}`;
-  const kind = fieldKind(field);
-  const wide =
-    field.type === "textarea" ||
-    field.type === "checkbox" ||
-    kind === "school" ||
-    kind === "program";
-  const base =
-    "mt-1.5 block w-full rounded-lg border bg-white px-3 py-2.5 text-[15px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2";
-  const border = error ? "border-rose-400 focus:ring-rose-200" : "border-gray-300";
-  const ring = { ["--tw-ring-color" as string]: `${accent}55` } as React.CSSProperties;
+  const note = error ? `${id}-error` : field.help ? `${id}-help` : undefined;
+  const star = field.required ? (
+    <span className="ml-0.5 text-rose-700" aria-hidden>
+      *
+    </span>
+  ) : null;
+  const hint = error ? (
+    <p id={note} className="mt-1 text-xs text-rose-700">
+      {error}
+    </p>
+  ) : field.help ? (
+    <p id={note} className="mt-1 text-xs text-gray-600">
+      {field.help}
+    </p>
+  ) : null;
+  const common = {
+    id,
+    required: field.required,
+    "aria-invalid": !!error,
+    "aria-describedby": note,
+    // A question still being written (the editor's preview) is named all the same.
+    ...(!field.label.trim() && { "aria-label": t("untitled") }),
+  };
 
   if (field.type === "checkbox") {
     return (
-      <label className="flex items-start gap-3 sm:col-span-2" htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          checked={value === true}
-          onChange={(e) => onChange(e.target.checked)}
-          className="mt-1 size-4 rounded border-gray-300"
-          style={{ accentColor: accent }}
-        />
-        <span className="text-sm leading-6 text-gray-700">
-          {field.label}
-          {field.help ? <span className="block text-xs text-gray-500">{field.help}</span> : null}
-        </span>
-      </label>
+      <div className="sm:col-span-2">
+        <label htmlFor={id} className="flex items-start gap-3">
+          <input
+            {...common}
+            type="checkbox"
+            checked={value === true}
+            onChange={(e) => onChange(e.target.checked)}
+            className="mt-1 size-4 rounded border-gray-300"
+            style={{ accentColor: accent }}
+          />
+          <span className="text-sm leading-6 text-gray-700">
+            {field.label}
+            {star}
+          </span>
+        </label>
+        {hint}
+      </div>
     );
   }
 
+  const text = typeof value === "string" ? value : "";
+  const control = {
+    ...common,
+    value: text,
+    className: `mt-1.5 block w-full rounded-lg border bg-white px-3 py-2.5 text-[15px] text-gray-900 placeholder:text-gray-500 focus:ring-2 focus:outline-none ${error ? "border-rose-500" : "border-gray-300"}`,
+    style: { "--tw-ring-color": `${accent}55` } as CSSProperties,
+  };
   return (
-    <div className={wide ? "sm:col-span-2" : undefined}>
+    <div className={field.type === "textarea" || WIDE.has(field.key) ? "sm:col-span-2" : undefined}>
       <label htmlFor={id} className="block text-sm font-medium text-gray-800">
         {field.label}
-        {field.required ? <span className="ml-0.5 text-rose-600">*</span> : null}
+        {star}
       </label>
       {field.type === "textarea" ? (
         <textarea
-          id={id}
+          {...control}
           rows={3}
-          required={field.required}
           placeholder={field.placeholder}
-          value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
-          className={`${base} ${border}`}
-          style={ring}
-          aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
         />
       ) : field.type === "select" ? (
-        <select
-          id={id}
-          required={field.required}
-          value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${base} ${border}`}
-          style={ring}
-          aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
-        >
-          <option value="">{field.placeholder || "Choose…"}</option>
-          {(field.options ?? []).map((o) => (
-            <option key={o} value={o}>
-              {o}
+        <select {...control} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{field.placeholder || t("choose")}</option>
+          {(field.options ?? []).map((option) => (
+            <option key={option} value={option}>
+              {option}
             </option>
           ))}
         </select>
       ) : (
         <input
-          id={id}
-          type={
-            field.type === "tel"
-              ? "tel"
-              : field.type === "email"
-                ? "email"
-                : field.type === "number"
-                  ? "number"
-                  : field.type === "date"
-                    ? "date"
-                    : "text"
-          }
+          {...control}
+          type={INPUT_TYPES[field.type] ?? "text"}
           inputMode={field.type === "tel" ? "tel" : field.type === "number" ? "decimal" : undefined}
-          autoComplete={autoCompleteFor(field)}
-          required={field.required}
+          autoComplete={
+            AUTOFILL[field.key] ??
+            (field.type === "email" ? "email" : field.type === "tel" ? "tel" : undefined)
+          }
           placeholder={field.placeholder}
-          value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
-          className={`${base} ${border}`}
-          style={ring}
-          aria-invalid={!!error}
-          aria-describedby={error ? `${id}-error` : undefined}
         />
       )}
-      {error ? (
-        <p id={`${id}-error`} className="mt-1 text-xs text-rose-600">
-          {error}
-        </p>
-      ) : field.help ? (
-        <p className="mt-1 text-xs text-gray-500">{field.help}</p>
-      ) : null}
+      {hint}
     </div>
   );
-}
-
-/** The mapping, or on the public page (which gets none) the key the default fields share with it. */
-function fieldKind(field: FormField): string {
-  return field.mapTo ?? field.key;
-}
-
-function autoCompleteFor(field: FormField): string | undefined {
-  switch (fieldKind(field)) {
-    case "first_name":
-      return "given-name";
-    case "last_name":
-      return "family-name";
-    case "name":
-      return "name";
-    case "email":
-      return "email";
-    case "phone":
-      return "tel";
-    case "city":
-      return "address-level2";
-    case "state":
-      return "address-level1";
-    case "country":
-      return "country-name";
-    default:
-      return field.type === "email" ? "email" : field.type === "tel" ? "tel" : undefined;
-  }
 }
