@@ -18,6 +18,8 @@ One agent your whole admissions team talks to, and one that answers prospective 
 
 **Live:** [recruit.iblai.me](https://recruit.iblai.me) · no published native builds yet
 
+**Tutorial:** [Make a landing page for a university](docs/university-landing-page.md) · [the live example](https://recruit.iblai.me/p/searchcraft/fall-2027-undergraduate-admissions)
+
 [Why ibl.ai/recruit](#why-iblairecruit) · [Features](#features) · [Quick Start](#quick-start) · [Gates](#gates) · [Deployment](#deployment) · [Native apps](#native-apps) · [Architecture](#architecture)
 
 </div>
@@ -188,6 +190,7 @@ Releases: the version moves one step at a time, in `package.json` and the shell'
 ## Resources
 
 - [Documentation](https://ibl.ai/docs)
+- [Make a landing page for a university](docs/university-landing-page.md), step by step with screenshots, and [the page it makes](https://recruit.iblai.me/p/searchcraft/fall-2027-undergraduate-admissions)
 - [Quickstart](specs/001-bootstrap-recruit/quickstart.md), proving a change: the gates, the probes, the Chrome pass, the shells
 - [The tool endpoints](specs/001-bootstrap-recruit/contracts/tool-endpoints.md) · [the public side](specs/001-bootstrap-recruit/contracts/public-side.md): the agents' tools and keys; landing pages, the chat, the launcher and the content policy
 - [Agentic OS](https://github.com/iblai/os) · [CRM](https://github.com/iblai/crm), the sibling apps
