@@ -13,6 +13,8 @@ import {
 } from "@/lib/mcp/protocol";
 import { RECRUIT_MCP_INFO, RECRUIT_TOOLS, type ToolContext } from "@/lib/mcp/tools";
 import { SCOPE_MISSING } from "@/lib/crm/app";
+import { FINDING_ACTORS } from "@/lib/recruit/connectors";
+import { PLATFORMS, lookGuide } from "@/lib/recruit/found";
 import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
 import { fakePlatform, json, toolContext, type Row } from "./lib/mcp/fake-platform";
 
@@ -314,6 +316,19 @@ describe("the Chief of Staff's endpoint", () => {
       expect(t.description.split(". ")[0]).not.toMatch(/\b(e\.g|i\.e)$/);
       // "The school", never the first recruit's "the university"; a school type may be a university.
       expect(t.description).not.toMatch(/the universit|(?<!community )organization|tenant/i);
+    }
+  });
+
+  it("keeps every description within what a model takes, and the finding tool's tells how to look", () => {
+    for (const t of RECRUIT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(1024);
+    const { description } = RECRUIT_TOOLS.find((t) => t.name === "shortlist_found_students")!;
+    expect(description).toMatch(/^Propose people found /);
+    expect(description).not.toMatch(/students/i);
+    expect(description).toContain("50 results at most a call, public posts only");
+    expect(description).toContain(lookGuide(PLATFORMS));
+    for (const actor of FINDING_ACTORS) {
+      expect(description).not.toContain(actor);
+      expect(description).not.toContain(actor.replace("/", "--"));
     }
   });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHANNELS,
+  PLATFORMS,
   channelTag,
   cleanCandidate,
   cleanProfile,
@@ -10,6 +12,7 @@ import {
   foundPerson,
   handleOf,
   hasBasis,
+  lookGuide,
   namesHandle,
   postOn,
   profileUrl,
@@ -17,6 +20,7 @@ import {
   uniqueIdOf,
   webLink,
 } from "@/lib/recruit/found";
+import { FINDING_ACTORS } from "@/lib/recruit/connectors";
 import { contactRefusal, followUpOf } from "@/lib/recruit/follow-ups";
 
 const maya = {
@@ -423,5 +427,30 @@ describe("a reviewed or expired shortlist", () => {
       proposed: 0,
       people: [],
     });
+  });
+});
+
+describe("the look guide", () => {
+  it("has a line for each channel, and none names a scraper", () => {
+    const named = FINDING_ACTORS.flatMap((actor) => [actor, actor.replace("/", "--")]);
+    for (const p of PLATFORMS) {
+      expect(CHANNELS[p].look.length).toBeGreaterThan(10);
+      for (const name of named) expect(CHANNELS[p].look).not.toContain(name);
+      expect(CHANNELS[p].look).not.toContain("--");
+    }
+    expect(CHANNELS.reddit.look).toBe(
+      "a named community's public listing; its scraper cannot search",
+    );
+  });
+
+  it("gives the lines of the channels asked for, in their order, each under its label", () => {
+    expect(lookGuide(["reddit", "instagram"])).toBe(
+      "Reddit: a named community's public listing; its scraper cannot search. Instagram: public hashtags and places.",
+    );
+    expect(lookGuide(["youtube"])).toBe(
+      "YouTube: videos found by search, then their comments, whose authors are the handles.",
+    );
+    expect(lookGuide(["x"])).toBe("X: search terms, near a place when one is asked for.");
+    expect(lookGuide([])).toBe("");
   });
 });

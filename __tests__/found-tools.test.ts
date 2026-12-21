@@ -88,7 +88,7 @@ describe("shortlist_found_students", () => {
     expect(made()).toEqual([
       {
         type: "task",
-        title: "Students found: Nursing students in Ohio",
+        title: "People found: Nursing students in Ohio",
         comment: "1 found on r/nursing, for a person to pick who is kept.",
         organization: holder.id,
         is_done: false,

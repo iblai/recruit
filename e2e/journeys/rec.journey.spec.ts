@@ -21,6 +21,7 @@ import {
   prospectOf,
   seeSettings,
   settingsOf,
+  toolless,
   type Platform,
 } from "../fixtures/agents";
 import {
@@ -1146,36 +1147,11 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     // Setup asks the endpoint as the page does; here the request is cut.
     test.use({ allowedConsoleErrors: [/\/api\/mcp\//] });
 
-    /** A new Recruit set up while its endpoint can't be reached; answers what puts the platform's own back. */
-    async function toolless(page: Page) {
-      const institution = `E2E Institution ${run}`;
-      const restore = await change(crm, {
-        studentAgentId: null,
-        studentMcpServerId: null,
-        studentSetupCompletedAt: null,
-        studentVoice: null,
-        institutionName: null,
-      });
-      try {
-        await page.route(new RegExp(`^${esc(APP_URL)}/api/mcp/`), (route) => route.abort());
-        await visit(page, recruitUrl(org));
-        await setupCard(page).getByLabel("Name of the school").fill(institution);
-        await setupCard(page).getByRole("button", { name: "Set up Recruit", exact: true }).click();
-        await expect(toast(page, "Recruit is set up")).toBeVisible({ timeout: 180_000 });
-        const agentId = (await settingsOf(crm)).studentAgentId;
-        if (!agentId) throw new Error("Setup saved no Recruit");
-        return { agentId, institution, restore };
-      } catch (e) {
-        await restore();
-        throw e;
-      }
-    }
-
     test("rec-23: when recruit's endpoint can't be reached over https Recruit is still made, answering from its sources, and the header reads “Answers questions only…”", async ({
       page,
     }) => {
       const platform = await platformOf(page, org);
-      const made = await toolless(page);
+      const made = await toolless(page, crm, org, `E2E Institution ${run}`);
       try {
         await expect(main(page).getByText(TOOLS_OFF, { exact: true })).toBeVisible();
         await expect(setupLog(page)).toContainText(NO_TOOLS);
@@ -1194,7 +1170,7 @@ test.describe("Journey 14: Recruit's page — setup", () => {
       page,
     }) => {
       const platform = await platformOf(page, org);
-      const made = await toolless(page);
+      const made = await toolless(page, crm, org, `E2E Institution ${run}`);
       try {
         const prompt = String((await platform.agent(made.agentId)).system_prompt ?? "");
         expect(prompt).toBe(studentPrompt(made.institution, "", null));

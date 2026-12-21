@@ -38,6 +38,34 @@
       "upVotes": 8,
       "createdAt": "2026-11-14T16:05:00.000Z",
       "dataType": "post"
+    },
+    {
+      "id": "t3_ex0004",
+      "parsedId": "ex0004",
+      "url": "https://www.reddit.com/r/chicago/comments/ex0004/bookkeeping_course_for_a_shop_owner/",
+      "username": "example_omar",
+      "title": "Bookkeeping course for a shop owner?",
+      "body": "I own a bike repair shop in Pilsen and I want to take a bookkeeping course, so I can stop paying someone for the basics. Has anyone taken one in Chicago?",
+      "communityName": "r/chicago",
+      "parsedCommunityName": "chicago",
+      "numberOfComments": 3,
+      "upVotes": 6,
+      "createdAt": "2026-11-17T18:20:00.000Z",
+      "dataType": "post"
+    },
+    {
+      "id": "t3_ex0005",
+      "parsedId": "ex0005",
+      "url": "https://www.reddit.com/r/chicago/comments/ex0005/online_bookkeeping_classes/",
+      "username": "example_tess",
+      "title": "Online bookkeeping classes?",
+      "body": "Since my multiple sclerosis diagnosis I run my craft shop from home in Chicago, and I'm asking about bookkeeping courses I could take online in the evenings.",
+      "communityName": "r/chicago",
+      "parsedCommunityName": "chicago",
+      "numberOfComments": 3,
+      "upVotes": 6,
+      "createdAt": "2026-11-16T20:45:00.000Z",
+      "dataType": "post"
     }
   ],
   "profiles": {

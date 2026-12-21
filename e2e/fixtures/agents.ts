@@ -7,7 +7,7 @@ import { readRecruitSettings, type RecruitSettings } from "../../lib/recruit/org
 import { pageBranding } from "../../lib/recruit/public-page";
 import type { PublicSettings } from "../../lib/security/policy";
 import type { Crm } from "./crm";
-import { APP_HOST, home } from "./session";
+import { APP_HOST, APP_URL, home, visit } from "./session";
 
 /**
  * The agents' side of the journeys: the platform's routes beyond the CRM as the admin's session
@@ -381,4 +381,35 @@ export function mailSent(): { to: string; subject: string; body: string }[] {
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line) as { to: string; subject: string; body: string });
+}
+
+/**
+ * Sets Recruit up while its tool endpoint can't be reached, as at an address the platform can't
+ * call (rec-16, rec-23, prm-06); answers the agent, the school's name and what puts the settings back.
+ */
+export async function toolless(page: Page, crm: Crm, platform: string, institution: string) {
+  const restore = await change(crm, {
+    studentAgentId: null,
+    studentMcpServerId: null,
+    studentSetupCompletedAt: null,
+    studentVoice: null,
+    institutionName: null,
+  });
+  try {
+    const endpoint = `${APP_URL}/api/mcp/`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await page.route(new RegExp(`^${endpoint}`), (route) => route.abort());
+    await visit(page, `${APP_HOST}${home(platform)}/recruit`);
+    const card = page.locator("#main-content").getByRole("region", { name: "Set up Recruit" });
+    await card.getByLabel("Name of the school").fill(institution);
+    await card.getByRole("button", { name: "Set up Recruit", exact: true }).click();
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "Recruit is set up" }),
+    ).toBeVisible({ timeout: 180_000 });
+    const agentId = (await settingsOf(crm)).studentAgentId;
+    if (!agentId) throw new Error("Setup saved no Recruit");
+    return { agentId, institution, restore };
+  } catch (e) {
+    await restore();
+    throw e;
+  }
 }

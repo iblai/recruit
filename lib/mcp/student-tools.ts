@@ -52,7 +52,8 @@ const CONVERSATION: JsonSchema = {
   type: "string",
   maxLength: 64,
   pattern: "^[A-Za-z0-9-]{8,64}$",
-  description: "The `conversation` value from the context metadata, exactly as given.",
+  description:
+    "Always pass this: the `conversation` value from the context metadata, exactly as given.",
 };
 
 /** Who a chat's record goes to: the program's counselor, else `fallback`, else the handoff person (FR-136). */

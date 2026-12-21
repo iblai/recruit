@@ -127,6 +127,22 @@ describe("Recruit's endpoint", () => {
     for (const t of STUDENT_TOOLS) expect(t.description).not.toMatch(/the universit/i);
   });
 
+  it("keeps every description within what a model takes, and says to always pass the conversation", () => {
+    const taking: string[] = [];
+    for (const t of STUDENT_TOOLS) {
+      expect(t.description.length).toBeLessThanOrEqual(1024);
+      const conversation = (t.inputSchema.properties as Row | undefined)?.conversation as
+        | Row
+        | undefined;
+      if (!conversation) continue;
+      taking.push(t.name);
+      expect(conversation.description).toBe(
+        "Always pass this: the `conversation` value from the context metadata, exactly as given.",
+      );
+    }
+    expect(taking).toEqual(["book_visit", "save_inquiry", "request_counselor"]);
+  });
+
   it("does nothing for a key the platform refuses, or no key, and refuses the community platform", async () => {
     const fake = platform({
       fail: (s) => (s.path.endsWith("/overview/") ? json({ detail: "No." }, 403) : undefined),

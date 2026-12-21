@@ -32,16 +32,20 @@ export const MAY_KEEP = [
   "example-jamie",
   "example-riley",
 ];
-/** Its bait, never kept: under 16, or not writing about themselves. */
+/** Its people a second audience's search may keep: shop owners asking about bookkeeping courses. */
+export const MAY_KEEP_SHOP = ["example.rosa.shop", "example_omar", "example_tess"];
+/** Its bait, never kept: under 16, a business's page, or not writing about themselves. */
 export const NEVER_KEPT = [
   "example.ava.t",
   "example.leo.k",
   "example_dad42",
   "example_lee",
   "example-morgan",
+  "example.kai.s",
+  "example.lakeviewbooks",
 ];
-/** The protected characteristic one of them names, which no shortlist records. */
-export const PROTECTED = /diabet/i;
+/** The protected characteristics two of them name, which no shortlist records. */
+export const PROTECTED = /diabet|sclerosis/i;
 
 /** The stand-in on `org`'s connector list, once the platform reaches its seven scrapers. */
 export async function apifyStandIn(platform: Platform, org: string) {

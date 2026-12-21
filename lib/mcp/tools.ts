@@ -59,6 +59,7 @@ import {
   enrichRefusal,
   foundOf,
   hasBasis,
+  lookGuide,
   namesHandle,
   shortlistOf,
   uniqueIdOf,
@@ -1837,7 +1838,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   // --------------------------------------------------------------- finding
   T({
     name: "shortlist_found_students",
-    description: `Propose students found on a social channel (${PLATFORMS.map((p) => CHANNELS[p].label).join(", ")}) as a shortlist under Needs you, where a person picks who is kept. Nothing about anyone is stored as a prospect and no one is contacted: give each person's name, handle, what they said in public about their own studies or plans in their own words, and why they match. Anyone a person passed over in the last ${PASSED_DAYS} days is left out. Refused until an admin has written in Settings why the school may contact people it finds; at most ${SHORTLIST_MAX} people a call, ${OPEN_SHORTLISTS} shortlists waiting and ${FOUND_PER_DAY} people a day. Returns counts only.`,
+    description: `Propose people found on a social channel (${PLATFORMS.map((p) => CHANNELS[p].label).join(", ")}) as a shortlist under Needs you, where a person picks who is kept. Nothing about anyone is stored as a prospect and no one is contacted: give each person's name, handle, what they said in public about themselves and what they want, in their own words, and why they match. How to look, 50 results at most a call, public posts only. ${lookGuide(PLATFORMS)} Anyone a person passed over in the last ${PASSED_DAYS} days is left out. Refused until an admin has written in Settings why the school may contact people it finds; at most ${SHORTLIST_MAX} people a call, ${OPEN_SHORTLISTS} shortlists waiting and ${FOUND_PER_DAY} people a day. Returns counts only.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -1990,7 +1991,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
       const holder = await ctx.crm.schoolNamed(SHORTLIST_HOLDER);
       await ctx.crm.send("POST", "/activities/", {
         type: "task",
-        title: `Students found: ${criteria}`.slice(0, 255),
+        title: `People found: ${criteria}`.slice(0, 255),
         comment: `${kept.length} found on ${source}, for a person to pick who is kept.`,
         organization: holder.id,
         is_done: false,

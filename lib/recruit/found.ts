@@ -18,6 +18,8 @@ interface Channel {
   dm: boolean;
   /** Query parameters a post's address keeps: a YouTube comment is `watch?v=…&lc=…`. */
   query?: readonly string[];
+  /** How to look there, for the look guide; it names no scraper. */
+  look: string;
 }
 
 /** The channels a student can be found on: what a handle looks like there, and where its links live. */
@@ -28,6 +30,7 @@ export const CHANNELS: Record<FoundPlatform, Channel> = {
     handle: /^[a-z0-9._]{1,30}$/,
     profile: (handle) => `https://www.instagram.com/${handle}/`,
     dm: true,
+    look: "public hashtags and places",
   },
   reddit: {
     label: "Reddit",
@@ -35,6 +38,7 @@ export const CHANNELS: Record<FoundPlatform, Channel> = {
     handle: /^[a-z0-9_-]{3,20}$/,
     profile: (handle) => `https://www.reddit.com/user/${handle}/`,
     dm: true,
+    look: "a named community's public listing; its scraper cannot search",
   },
   x: {
     label: "X",
@@ -49,6 +53,7 @@ export const CHANNELS: Record<FoundPlatform, Channel> = {
     handle: /^[a-z0-9_]{1,15}$/,
     profile: (handle) => `https://x.com/${handle}`,
     dm: true,
+    look: "search terms, near a place when one is asked for",
   },
   youtube: {
     label: "YouTube",
@@ -57,10 +62,15 @@ export const CHANNELS: Record<FoundPlatform, Channel> = {
     profile: (handle) => `https://www.youtube.com/@${encodeURIComponent(handle)}`,
     dm: false,
     query: ["v", "lc"],
+    look: "videos found by search, then their comments, whose authors are the handles",
   },
 };
 
 export const PLATFORMS = Object.keys(CHANNELS) as FoundPlatform[];
+
+/** The look guide for `platforms`, in their order: each channel's line under its label. */
+export const lookGuide = (platforms: readonly FoundPlatform[]) =>
+  platforms.map((p) => `${CHANNELS[p].label}: ${CHANNELS[p].look}.`).join(" ");
 
 /** The tag a kept student carries, in recruit and in the CRM app. */
 export const channelTag = (platform: FoundPlatform) => `Found on ${CHANNELS[platform].label}`;
