@@ -7,41 +7,54 @@
 import type { Activity, Person, PersonInput } from "@/lib/crm/types";
 import messages from "@/messages/en.json";
 
-export type FoundPlatform = "instagram" | "reddit" | "x" | "youtube";
+export type FoundPlatform = "instagram" | "reddit" | "x" | "youtube" | "web";
 
 interface Channel {
   label: string;
+  /** Whether a person is known by a handle there. */
+  handles: boolean;
   hosts: readonly string[];
   handle: RegExp;
   profile: (handle: string) => string;
   /** Whether someone can be written to privately there. */
   dm: boolean;
+  /** Whether a kept person's profile can be read there. */
+  enrich: boolean;
   /** Query parameters a post's address keeps: a YouTube comment is `watch?v=…&lc=…`. */
   query?: readonly string[];
   /** How to look there, for the look guide; it names no scraper. */
   look: string;
+  /** The tag a kept person carries, in recruit and in the CRM app. */
+  tag: string;
 }
 
 /** The channels a student can be found on: what a handle looks like there, and where its links live. */
 export const CHANNELS: Record<FoundPlatform, Channel> = {
   instagram: {
     label: "Instagram",
+    handles: true,
     hosts: ["www.instagram.com", "instagram.com"],
     handle: /^[a-z0-9._]{1,30}$/,
     profile: (handle) => `https://www.instagram.com/${handle}/`,
     dm: true,
+    enrich: true,
     look: "public hashtags and places",
+    tag: "Found on Instagram",
   },
   reddit: {
     label: "Reddit",
+    handles: true,
     hosts: ["www.reddit.com", "reddit.com", "old.reddit.com"],
     handle: /^[a-z0-9_-]{3,20}$/,
     profile: (handle) => `https://www.reddit.com/user/${handle}/`,
     dm: true,
+    enrich: true,
     look: "a named community's public listing; its scraper cannot search",
+    tag: "Found on Reddit",
   },
   x: {
     label: "X",
+    handles: true,
     hosts: [
       "x.com",
       "www.x.com",
@@ -53,16 +66,33 @@ export const CHANNELS: Record<FoundPlatform, Channel> = {
     handle: /^[a-z0-9_]{1,15}$/,
     profile: (handle) => `https://x.com/${handle}`,
     dm: true,
+    enrich: true,
     look: "search terms, near a place when one is asked for",
+    tag: "Found on X",
   },
   youtube: {
     label: "YouTube",
+    handles: true,
     hosts: ["www.youtube.com", "youtube.com", "m.youtube.com"],
     handle: /^[\p{L}\p{N}._-]{3,30}$/u,
     profile: (handle) => `https://www.youtube.com/@${encodeURIComponent(handle)}`,
     dm: false,
+    enrich: true,
     query: ["v", "lc"],
     look: "videos found by search, then their comments, whose authors are the handles",
+    tag: "Found on YouTube",
+  },
+  web: {
+    label: "Web",
+    handles: false,
+    hosts: [],
+    // Nothing is a handle there: a person is a name and the page they wrote on.
+    handle: /(?!)/,
+    profile: () => "",
+    dm: false,
+    enrich: false,
+    look: "search for pages where such people write, then read each page you keep someone from, 20 at most; never search for one person",
+    tag: "Found on the Web",
   },
 };
 
@@ -73,7 +103,7 @@ export const lookGuide = (platforms: readonly FoundPlatform[]) =>
   platforms.map((p) => `${CHANNELS[p].label}: ${CHANNELS[p].look}.`).join(" ");
 
 /** The tag a kept student carries, in recruit and in the CRM app. */
-export const channelTag = (platform: FoundPlatform) => `Found on ${CHANNELS[platform].label}`;
+export const channelTag = (platform: FoundPlatform) => CHANNELS[platform].tag;
 /** How long the handles of people a reviewer passed over keep them out of new shortlists. */
 export const PASSED_DAYS = 90;
 /** People in one shortlist. */
@@ -373,6 +403,9 @@ export function readWith(platform: FoundPlatform, url: string, handle: string): 
       return `apidojo--twitter-user-scraper with twitterHandles ["${handle}","${handle}","${handle}","${handle}","${handle}"] and maxItems 5`;
     case "youtube":
       return `streamers--youtube-scraper with startUrls [{"url": "${url}"}] and maxResults 1`;
+    case "web":
+      // No profile is read for someone found on the Web.
+      return "";
   }
 }
 

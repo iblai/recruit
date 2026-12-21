@@ -21,6 +21,8 @@ const PUBLIC_KEYS = [
   "NEXT_PUBLIC_ENABLE_GRAVATAR_ON_PROFILE_PIC",
   "NEXT_PUBLIC_DEFAULT_CURRENCY",
   "NEXT_PUBLIC_DEFAULT_AGENT_ID",
+  "NEXT_PUBLIC_APIFY_MCP_URL",
+  "NEXT_PUBLIC_FIRECRAWL_MCP_URL",
 ];
 
 async function loadConfig(values: Record<string, string> = {}) {
@@ -132,6 +134,23 @@ describe("the SIS's address (spec 003, R7)", () => {
   it("is NEXT_PUBLIC_SIS_URL without trailing slashes", async () => {
     const config = await loadConfig({ NEXT_PUBLIC_SIS_URL: "https://sis.iblai.me//" });
     expect(config.sisUrl()).toBe("https://sis.iblai.me");
+  });
+});
+
+describe("the channels' connector addresses (spec 007)", () => {
+  it("are Apify's and Firecrawl's own unless the build names others", async () => {
+    const config = await loadConfig();
+    expect(config.apifyMcpUrl()).toBe("https://mcp.apify.com");
+    expect(config.firecrawlMcpUrl()).toBe("https://mcp.firecrawl.dev/v2/mcp");
+  });
+
+  it("follow the build's configuration, without trailing slashes", async () => {
+    const config = await loadConfig({
+      NEXT_PUBLIC_APIFY_MCP_URL: "https://stand-ins.example.edu/apify/",
+      NEXT_PUBLIC_FIRECRAWL_MCP_URL: "https://stand-ins.example.edu/firecrawl//",
+    });
+    expect(config.apifyMcpUrl()).toBe("https://stand-ins.example.edu/apify");
+    expect(config.firecrawlMcpUrl()).toBe("https://stand-ins.example.edu/firecrawl");
   });
 });
 

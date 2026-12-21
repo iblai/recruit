@@ -141,6 +141,8 @@ Everything but `NEXT_PUBLIC_APP_URL` is optional against hosted `iblai.app`; the
 | `NEXT_PUBLIC_DEFAULT_CURRENCY`     | `USD`                    | The currency preselected on a new application                                                                                                       |
 | `NEXT_PUBLIC_ENABLE_RBAC`          | `false`                  | The SDK's role-based checks in the shell's footer, the account dialog and Users & roles                                                             |
 | `NEXT_PUBLIC_SUPPORT_EMAIL`        | `support@ibl.ai`         | The support address the out-of-credits notice and the chat offer                                                                                    |
+| `NEXT_PUBLIC_APIFY_MCP_URL`        | Apify's own              | The connector the four social channels look through; set only to point a test build at a stand-in                                                   |
+| `NEXT_PUBLIC_FIRECRAWL_MCP_URL`    | Firecrawl's own          | The Web channel's connector; set only to point a test build at a stand-in                                                                           |
 
 ---
 

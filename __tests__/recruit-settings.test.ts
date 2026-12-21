@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   brandingProblems,
+  channelOn,
+  channelServerId,
   cleanOrigins,
   readRecruitSettings,
   readableAccent,
@@ -114,6 +116,50 @@ describe("a write to recruit's settings", () => {
         apps: { recruit: { institutionName: "Northfield", logoUrl: null, metaPixelId: null } },
       },
     });
+  });
+});
+
+describe("the channels' switches and connectors (spec 007)", () => {
+  const all = ["instagram", "reddit", "x", "youtube", "web"] as const;
+
+  it("reads the four social channels on and the Web off until an admin moves a switch", () => {
+    for (const settings of [{}, { channels: {} }])
+      expect(all.map((p) => channelOn(settings, p))).toEqual([true, true, true, true, false]);
+  });
+
+  it("reads each switch as it was set, and a channel absent from the setting at its first position", () => {
+    const settings = { channels: { reddit: false, web: true } };
+    expect(all.map((p) => channelOn(settings, p))).toEqual([true, false, true, true, true]);
+    // Public metadata an admin could have written anything into.
+    const odd = { channels: { reddit: "off", web: 1 } } as never;
+    expect(all.map((p) => channelOn(odd, p))).toEqual([true, true, true, true, false]);
+    expect(channelOn({ channels: "all" } as never, "web")).toBe(false);
+  });
+
+  it("reads the connector recruit saved for a channel, or none", () => {
+    const settings = { channelServerIds: { reddit: 12, web: 15 } };
+    expect(channelServerId(settings, "reddit")).toBe(12);
+    expect(channelServerId(settings, "web")).toBe(15);
+    expect(channelServerId(settings, "x")).toBeUndefined();
+    expect(channelServerId({}, "reddit")).toBeUndefined();
+    for (const bad of ["12", 0, -3, 1.5, null])
+      expect(
+        channelServerId({ channelServerIds: { reddit: bad } } as never, "reddit"),
+      ).toBeUndefined();
+  });
+
+  it("is written and read back as every other key is, and unset with null", () => {
+    expect(recruitWrite({ channels: { web: true }, channelServerIds: { web: 15 } })).toEqual({
+      metadata: { apps: { recruit: { channels: { web: true }, channelServerIds: { web: 15 } } } },
+    });
+    expect(recruitWrite({ channels: null })).toEqual({
+      metadata: { apps: { recruit: { channels: null } } },
+    });
+    const read = readRecruitSettings({
+      apps: { recruit: { channels: { x: false }, channelServerIds: { x: 9 } } },
+    });
+    expect(channelOn(read, "x")).toBe(false);
+    expect(channelServerId(read, "x")).toBe(9);
   });
 });
 

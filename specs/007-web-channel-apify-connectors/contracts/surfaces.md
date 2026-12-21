@@ -118,6 +118,7 @@ Not catalog keys: written into records by recruit's code, beside feature 001's o
 
 | Where | Text |
 | --- | --- |
+| a channel connector's name and description, which the platform's own connector list shows | ibl.ai/recruit · <label>, and "Finds people on <label> for the Chief of Staff. Made by ibl.ai/recruit." |
 | the tag on a kept person, in recruit and in the CRM app, and the title of the CRM app's note | Found on the Web, the channel's own `tag` (data-model): its label alone would give "Found on Web" |
 | the CRM app's note | Found on the Web by Recruit: “<words>” <page> |
 | what a tool answers when an email or a text is refused | They were found on the Web: they are never written to. |

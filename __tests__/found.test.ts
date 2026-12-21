@@ -17,6 +17,7 @@ import {
   namesHandle,
   postOn,
   profileUrl,
+  readWith,
   shortlistOf,
   uniqueIdOf,
   webLink,
@@ -428,6 +429,51 @@ describe("a reviewed or expired shortlist", () => {
       proposed: 0,
       people: [],
     });
+  });
+});
+
+describe("the five channels (spec 007)", () => {
+  it("lists Web last, beside the four social channels", () => {
+    expect(PLATFORMS).toEqual(["instagram", "reddit", "x", "youtube", "web"]);
+  });
+
+  it("has each channel say for itself whether it has handles, takes a message and can be enriched, and its tag", () => {
+    const facts = Object.fromEntries(
+      PLATFORMS.map((p) => {
+        const { label, handles, dm, enrich, tag } = CHANNELS[p];
+        return [p, { label, handles, dm, enrich, tag }];
+      }),
+    );
+    const social = { handles: true, dm: true, enrich: true };
+    expect(facts).toEqual({
+      instagram: { label: "Instagram", ...social, tag: "Found on Instagram" },
+      reddit: { label: "Reddit", ...social, tag: "Found on Reddit" },
+      x: { label: "X", ...social, tag: "Found on X" },
+      youtube: {
+        label: "YouTube",
+        handles: true,
+        dm: false,
+        enrich: true,
+        tag: "Found on YouTube",
+      },
+      web: { label: "Web", handles: false, dm: false, enrich: false, tag: "Found on the Web" },
+    });
+    for (const p of PLATFORMS) expect(channelTag(p)).toBe(CHANNELS[p].tag);
+  });
+
+  it("gives Web no hosts or profile of its own, and no handle is ever one there", () => {
+    expect(CHANNELS.web.hosts).toEqual([]);
+    expect(profileUrl("web", "anyone")).toBe("");
+    expect(readWith("web", "https://forum.example.com/t/1", "anyone")).toBe("");
+    for (const raw of ["maya.park_27", "@maya", "u/maya_p", "a", "", null])
+      expect(handleOf("web", raw)).toBe("");
+  });
+
+  it("ends the look guide for all five with Web's line", () => {
+    expect(CHANNELS.web.look).toBe(
+      "search for pages where such people write, then read each page you keep someone from, 20 at most; never search for one person",
+    );
+    expect(lookGuide(PLATFORMS).endsWith(`Web: ${CHANNELS.web.look}.`)).toBe(true);
   });
 });
 

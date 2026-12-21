@@ -2,6 +2,7 @@
  * Recruit's settings: `apps.recruit` in the platform's public metadata (data-model.md). Pure;
  * written by admins, read by the pages, the tool endpoints and the public side.
  */
+import type { FoundPlatform } from "@/lib/recruit/found";
 
 export interface RecruitSettings {
   /** The Chief of Staff (`unique_id`), saved as soon as it is made. */
@@ -30,6 +31,10 @@ export interface RecruitSettings {
   handoffCounselorId?: number | null;
   /** Why the school may contact students it finds in public; finding is off until it is written. */
   foundBasis?: string;
+  /** Each finding channel's switch; see `channelOn` for a channel that was never moved. */
+  channels?: Partial<Record<FoundPlatform, boolean>>;
+  /** The connector recruit made for each channel, by its id on the platform. */
+  channelServerIds?: Partial<Record<FoundPlatform, number>>;
   /** Drafts the agents may write in 24 hours; 50 when unset. */
   dailyDrafts?: number;
   /** The school's IANA time zone; no default (research R11). */
@@ -60,6 +65,21 @@ export function readRecruitSettings(metadata: unknown): RecruitSettings {
   const mine = (metadata as { apps?: Record<string, unknown> } | null | undefined)?.apps?.recruit;
   if (!mine || typeof mine !== "object") return {};
   return Object.fromEntries(Object.entries(mine).filter(([, v]) => v !== null)) as RecruitSettings;
+}
+
+/** Whether a channel's switch is on: never moved, the four social channels are and the Web isn't (FR-C12). */
+export function channelOn(settings: Pick<RecruitSettings, "channels">, channel: FoundPlatform) {
+  const set = (settings.channels as Record<string, unknown> | undefined)?.[channel];
+  return typeof set === "boolean" ? set : channel !== "web";
+}
+
+/** The connector recruit saved for a channel; undefined when it made none. */
+export function channelServerId(
+  settings: Pick<RecruitSettings, "channelServerIds">,
+  channel: FoundPlatform,
+) {
+  const id = (settings.channelServerIds as Record<string, unknown> | undefined)?.[channel];
+  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : undefined;
 }
 
 /** The origins among `list` that are safe to name in a header: `https://host`, or localhost. */

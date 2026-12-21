@@ -156,13 +156,28 @@ describe("shortlist_found_students", () => {
       listed_twice: 1,
       already_waiting: 1,
       refused: {
-        "The channel is one of: instagram, reddit, x, youtube.": 1,
+        "The channel is one of: instagram, reddit, x, youtube, web.": 1,
         '"said" is missing.': 1,
       },
     });
     const kept = made()[0].metadata.shortlist.people;
     expect(kept).toEqual([expect.not.objectContaining({ on_file: expect.anything() })]);
     expect(JSON.stringify(kept)).not.toMatch(/evil|m@x\.edu/);
+  });
+
+  it("refuses a person found on the Web for want of a handle", async () => {
+    const { call, made } = await platform();
+    const page = {
+      name: "Rosa Alvarez",
+      platform: "web",
+      post_url: "https://forum.example.com/t/bookkeeping-courses",
+      said: "I run a small shop and want a bookkeeping course.",
+      why: "Asks about bookkeeping courses.",
+    };
+    expect(text(await call({ people: [page] }))).toBe(
+      'Nothing saved: nobody could be kept. {"shortlisted":0,"already_on_file":0,"listed_twice":0,"already_waiting":0,"passed_over_recently":0,"refused":{"The handle is not a handle on Web.":1}}',
+    );
+    expect(made()).toEqual([]);
   });
 
   it("marks someone already on file by the exact handle, and keeps them in the list", async () => {

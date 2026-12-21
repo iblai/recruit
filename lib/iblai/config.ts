@@ -28,6 +28,8 @@ const env = {
   NEXT_PUBLIC_DEFAULT_CURRENCY: process.env.NEXT_PUBLIC_DEFAULT_CURRENCY,
   NEXT_PUBLIC_DEFAULT_AGENT_ID: process.env.NEXT_PUBLIC_DEFAULT_AGENT_ID,
   NEXT_PUBLIC_AGENT_TURNS: process.env.NEXT_PUBLIC_AGENT_TURNS,
+  NEXT_PUBLIC_APIFY_MCP_URL: process.env.NEXT_PUBLIC_APIFY_MCP_URL,
+  NEXT_PUBLIC_FIRECRAWL_MCP_URL: process.env.NEXT_PUBLIC_FIRECRAWL_MCP_URL,
 };
 
 /** The build-time value when it isn't empty, else the fallback. */
@@ -77,6 +79,12 @@ const config = {
   defaultAgentId: () => getEnv("NEXT_PUBLIC_DEFAULT_AGENT_ID"),
   /** Agent turns from the browser (send, enrich, draft); "off" while the platform's probe fails. */
   agentTurns: () => getEnv("NEXT_PUBLIC_AGENT_TURNS") !== "off",
+  /** Apify's connector, which the four social channels' addresses are built on. */
+  apifyMcpUrl: () =>
+    getEnv("NEXT_PUBLIC_APIFY_MCP_URL", "https://mcp.apify.com").replace(/\/+$/, ""),
+  /** Firecrawl's connector, the Web channel's address. */
+  firecrawlMcpUrl: () =>
+    getEnv("NEXT_PUBLIC_FIRECRAWL_MCP_URL", "https://mcp.firecrawl.dev/v2/mcp").replace(/\/+$/, ""),
 };
 
 export default config;

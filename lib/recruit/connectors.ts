@@ -1,23 +1,99 @@
 /**
- * What recruit says about a connector on the Chief of Staff (reference: Channels): its name and
- * host, never its address (some carry a token), and whether an Apify one is limited to the
- * scrapers finding students uses. Pure.
+ * Recruit's connector for each channel (reference: Channels): the tools it names, its address and
+ * name, the length the platform's field holds, when the platform's check passes, and which
+ * connectors on the Chief of Staff are recruit's own. Below it, what the card as it is today says
+ * about an Apify connector: its name and host, never its address (some carry a token). Pure.
  */
+import config from "@/lib/iblai/config";
+import { CHANNELS, PLATFORMS, type FoundPlatform } from "@/lib/recruit/found";
 
 export const APIFY_HOST = "mcp.apify.com";
+export const FIRECRAWL_HOST = "mcp.firecrawl.dev";
 
-/** The scrapers finding students uses; the connector is limited to them. */
-export const FINDING_ACTORS = [
-  "apify/instagram-scraper",
-  "apify/instagram-hashtag-scraper",
-  "trudax/reddit-scraper-lite",
-  "apidojo/tweet-scraper",
-  "apidojo/twitter-user-scraper",
-  "streamers/youtube-scraper",
-  "streamers/youtube-comments-scraper",
-];
+/** What the platform's connector address holds. */
+export const ADDRESS_MAX = 200;
 
-/** Apify's server with only those scrapers as tools: `tools` replaces its default set, which can run any Actor. */
+interface ChannelConnector {
+  /** The scrapers its address names; none when the connector offers its own tools. */
+  actors: readonly string[];
+  /** The tools the platform's check must list for the channel to read on. */
+  needs: readonly string[];
+}
+
+// The platform lists an Apify scraper with its `/` written `--`.
+const listed = (actors: readonly string[]) => actors.map((actor) => actor.replace("/", "--"));
+const apify = (...actors: string[]): ChannelConnector => ({ actors, needs: listed(actors) });
+
+/** Each channel's connector: only that channel's tools, so no address nears the platform's length. */
+export const CHANNEL_CONNECTORS: Record<FoundPlatform, ChannelConnector> = {
+  instagram: apify("apify/instagram-scraper", "apify/instagram-hashtag-scraper"),
+  reddit: apify("trudax/reddit-scraper-lite"),
+  x: apify("apidojo/tweet-scraper", "apidojo/twitter-user-scraper"),
+  youtube: apify("streamers/youtube-scraper", "streamers/youtube-comments-scraper"),
+  web: { actors: [], needs: ["firecrawl_search", "firecrawl_scrape"] },
+};
+
+/** The seven scrapers finding uses, across the four social channels. */
+export const FINDING_ACTORS = PLATFORMS.flatMap((p) => CHANNEL_CONNECTORS[p].actors);
+
+/** A channel's address: Apify's with `tools`, which replaces its default set; Firecrawl's for the Web. */
+export function connectorAddress(channel: FoundPlatform): string {
+  const { actors } = CHANNEL_CONNECTORS[channel];
+  return actors.length
+    ? `${config.apifyMcpUrl()}?tools=${actors.join(",")}`
+    : config.firecrawlMcpUrl();
+}
+
+/** Whether the platform's field holds `address`. */
+export const fitsAddress = (address: string) => address.length <= ADDRESS_MAX;
+
+/** A channel connector's name: the platform keys an agent's connectors by name. */
+export const connectorName = (channel: FoundPlatform) =>
+  `ibl.ai/recruit · ${CHANNELS[channel].label}`;
+
+/** What recruit sends to make a channel's connector; the Web's takes a key only once one is added. */
+export function connectorBody(channel: FoundPlatform, keyed = false) {
+  const social = CHANNEL_CONNECTORS[channel].actors.length > 0;
+  return {
+    name: connectorName(channel),
+    description: `Finds people on ${CHANNELS[channel].label} for the Chief of Staff. Made by ibl.ai/recruit.`,
+    url: connectorAddress(channel),
+    transport: "streamable_http",
+    auth_type: social || keyed ? "token" : "none",
+    auth_scope: "platform",
+    is_enabled: true,
+    is_featured: false,
+  };
+}
+
+/** The tools a channel needs that the platform's list lacks. */
+export const missingTools = (channel: FoundPlatform, tools: readonly string[]) =>
+  CHANNEL_CONNECTORS[channel].needs.filter((tool) => !tools.includes(tool));
+
+/** Whether the platform's check passed: it lists the channel's own tools, not only what Apify adds. */
+export const checkPasses = (channel: FoundPlatform, tools: readonly string[]) =>
+  missingTools(channel, tools).length === 0;
+
+/** The connector ids recruit saved, one a channel. */
+export type ChannelServerIds = Partial<Record<FoundPlatform, number>>;
+
+/** Whether recruit made this connector: only an id it saved says so. */
+export const isOurs = (id: number, ids: ChannelServerIds) => Object.values(ids).includes(id);
+
+/** Whether `row` is an Apify or Firecrawl connector recruit didn't make: named on the card, never changed. */
+export function notOurs(row: { id: number; url?: string }, ids: ChannelServerIds): boolean {
+  if (isOurs(row.id, ids)) return false;
+  const address = row.url ?? "";
+  if (!URL.canParse(address)) return false;
+  const { host } = new URL(address);
+  if (host === APIFY_HOST || host === FIRECRAWL_HOST) return true;
+  // A build pointed at stand-ins shares one host among them: there the address tells.
+  return [config.apifyMcpUrl(), config.firecrawlMcpUrl()].some(
+    (base) => address === base || address.startsWith(`${base}?`) || address.startsWith(`${base}/`),
+  );
+}
+
+/** Apify's server with all seven scrapers as tools: the address the card shows today. */
 export const FINDING_CONNECTOR_URL = `https://${APIFY_HOST}?tools=${FINDING_ACTORS.join(",")}`;
 
 export interface Connector {

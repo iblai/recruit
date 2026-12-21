@@ -159,6 +159,7 @@ describe("where students are talking (score-08)", () => {
       { platform: "reddit", label: "Reddit", proposed: 3, kept: 2 },
       { platform: "x", label: "X", proposed: 1, kept: 0 },
       { platform: "youtube", label: "YouTube", proposed: 0, kept: 0 },
+      { platform: "web", label: "Web", proposed: 0, kept: 0 },
     ]);
     expect(places).toEqual([
       { label: "r/StudentNurse", proposed: 7, kept: 2 },

@@ -455,6 +455,7 @@ test.describe("Journey 29: Scoreboard — where students are talking", () => {
       reddit: [2, 0],
       x: [1, 1],
       youtube: [0, 0],
+      web: [0, 0],
     };
     await expectRows(
       "Channel",

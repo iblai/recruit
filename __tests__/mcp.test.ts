@@ -322,7 +322,10 @@ describe("the Chief of Staff's endpoint", () => {
   it("keeps every description within what a model takes, and the finding tool's tells how to look", () => {
     for (const t of RECRUIT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(1024);
     const { description } = RECRUIT_TOOLS.find((t) => t.name === "shortlist_found_students")!;
-    expect(description).toMatch(/^Propose people found /);
+    expect(description).toMatch(
+      /^Propose people found on a channel as a shortlist under Needs you, where a person picks who is kept\. /,
+    );
+    expect(description).toHaveLength(984);
     expect(description).not.toMatch(/students/i);
     expect(description).toContain("50 results at most a call, public posts only");
     expect(description).toContain(lookGuide(PLATFORMS));
