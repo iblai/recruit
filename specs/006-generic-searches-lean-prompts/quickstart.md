@@ -61,7 +61,7 @@ record a journey makes is `E2E`-prefixed and swept, and every search it saves is
 | Admin | Run setup again for Recruit; read its instructions | no tool named | prm-02 |
 | CRM User; a visitor | ask each agent "What can you do?" | each answers with what its tools do | prm-03 |
 | CRM User | "Who should we write to today?" | who is due, one draft queued each, nothing sent | prm-04 |
-| a visitor | ask Recruit to sign up for an `E2E` visit day | booked, and told so; the sign-up's record holds the conversation it came from; the confirmation waits under Needs you | prm-05 |
+| a visitor | ask Recruit to sign up for an `E2E` visit day | booked, and told so; the sign-up's record holds the conversation it came from; its confirmation is due at the next outreach run, as for a sign-up on the page | prm-05 |
 | Admin, then a visitor | set Recruit up with its tool endpoint out of reach, as feature 001's rec-16 does (the `toolless` fixture); the same question to Recruit | its instructions are the same text as with tools; it says it can't sign anyone up here and points to the page's form | prm-06 |
 | reading; then the platform | the two agents' instructions, the shortlist tool's description and the new search's request | how to look on each channel is in the last two and not in the first | prm-07 |
 | script | put the old instructions back on the Chief of Staff, as an agent not yet re-synced has, from the fixture that keeps feature 001's text | it answers the brief as before; Re-sync warns that it replaces the instructions, then does | prm-08 |

@@ -28,6 +28,7 @@ import {
 import { APP, APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import { formatNumber } from "../../lib/crm/format";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
+import { RECRUIT_TOOLS } from "../../lib/mcp/tools";
 import { eventMessage, foundLine, sendLink, withLine } from "../../lib/recruit/follow-ups";
 import { dmLine } from "../../lib/recruit/found";
 import type { PageEvent } from "../../lib/recruit/landing-pages";
@@ -388,8 +389,12 @@ test.describe("Journey 16: Outreach — who is due", () => {
   }) => {
     const agent = await chiefOf(page, crm, org);
     expect(await platform.prompts(agent)).toContain("Who should we write to today?");
-    expect(String((await platform.agent(agent)).system_prompt ?? "")).toContain(
-      'For "who should we write to" or a scheduled outreach run, call list_outreach_due',
+    // Its instructions name no tool: the one that decides who is due says so itself.
+    expect(String((await platform.agent(agent)).system_prompt ?? "")).not.toContain(
+      "list_outreach_due",
+    );
+    expect(RECRUIT_TOOLS.find((t) => t.name === "list_outreach_due")!.description).toMatch(
+      /^Who is due a message today, on which channel and why/,
     );
     // The tool a member's question reaches answers with the key the agent holds.
     expect(Array.isArray((await outreachDue()).due)).toBe(true);

@@ -8,8 +8,6 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
-import { RECRUIT_TOOLS } from "@/lib/mcp/tools";
-import { STUDENT_TOOLS } from "@/lib/mcp/student-tools";
 import {
   AgentSetupError,
   SetupRefusal,
@@ -43,8 +41,8 @@ export function useAgentSetup() {
     };
     try {
       return agent === "chief"
-        ? await setupChiefOfStaff({ ...common, tools: RECRUIT_TOOLS })
-        : await setupRecruit({ ...common, tools: STUDENT_TOOLS, voice: input.voice ?? "" });
+        ? await setupChiefOfStaff(common)
+        : await setupRecruit({ ...common, voice: input.voice ?? "" });
     } catch (e) {
       const step = e instanceof AgentSetupError ? e.step : "read";
       const reason = e instanceof AgentSetupError ? e.reason : e;

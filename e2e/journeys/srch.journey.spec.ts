@@ -20,6 +20,7 @@ import {
   prospectOf,
   type Platform,
 } from "../fixtures/agents";
+import { askChief, openChief } from "../fixtures/chats";
 import {
   BASIS,
   MAY_KEEP,
@@ -682,6 +683,45 @@ test.describe("Journey 40: the list past the platform's first page", () => {
       for (const a of await shortlistsSince(crm, since))
         await crm.call("DELETE", `/activities/${a.id}/`);
       await dropSearch(platform, agent, search);
+      await restore();
+      await restoreConnectors();
+    }
+  });
+});
+
+test.describe("Journey 40: asked in the chat", () => {
+  test("srch-09: asked in the chat to find people who aren’t students, the Chief of Staff confirms who to look for and where before it looks, and asks for no program or class year", async ({
+    page,
+    pageAs,
+  }) => {
+    test.setTimeout(600_000);
+    expect(
+      HTTPS,
+      "the platform calls recruit's tools over https: run against an https APP_HOST",
+    ).toBe(true);
+    const agent = await chiefOf(page, crm, org);
+    const platform = await platformOf(page, org);
+    const standIn = await apifyStandIn(platform, org);
+    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
+      ...new Set([...held, standIn.id]),
+    ]);
+    const restore = await change(crm, { foundBasis: BASIS });
+    const since = Date.now();
+    try {
+      const member = await pageAs("member");
+      await landOnHome(member);
+      await openChief(member, org, agent);
+      const asked = await askChief(
+        member,
+        "Find shop owners who are asking about bookkeeping courses.",
+      );
+      // It asks where to look before it looks, and for nothing a student's search needed.
+      expect(asked).toContain("?");
+      expect(asked).not.toMatch(/class year|class of \d|which program|what program/i);
+      expect(await shortlistsSince(crm, since)).toEqual([]);
+    } finally {
+      for (const a of await shortlistsSince(crm, since))
+        await crm.call("DELETE", `/activities/${a.id}/`);
       await restore();
       await restoreConnectors();
     }

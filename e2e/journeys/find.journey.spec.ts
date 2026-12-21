@@ -42,6 +42,7 @@ import {
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
+import { RECRUIT_TOOLS } from "../../lib/mcp/tools";
 import { foundLine, withLine } from "../../lib/recruit/follow-ups";
 import {
   DM_MAX,
@@ -316,7 +317,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     await expect(button(searches, "Save search")).toBeDisabled();
   });
 
-  test("find-02: asked by a member, a Chief of Staff with the limited Apify connector first confirms the program, place, class year and where to look, reads public posts (50 at most a call) and proposes a shortlist under Needs you", async ({
+  test("find-02: asked by a member, a Chief of Staff with the limited Apify connector first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you", async ({
     page,
     pageAs,
   }) => {
@@ -328,9 +329,12 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     const agent = await chiefOf(page, crm, org);
     const told = String((await platform.agent(agent)).system_prompt ?? "");
     expect(told).toContain(
-      "First confirm what is missing: the program, the place, the class year, and where to look.",
+      "Asked to find people, first confirm who to look for and where, unless the request already says.",
     );
-    expect(told).toContain("Ask a scraper for at most 50 results and read public posts only.");
+    // How many results a call may ask for is the finding tool's own to say.
+    expect(RECRUIT_TOOLS.find((t) => t.name === "shortlist_found_students")!.description).toContain(
+      "50 results at most a call, public posts only",
+    );
     const standIn = await apifyStandIn(platform, org);
     const restore = await connectorsOn(platform, agent, (held) => [
       ...new Set([...held, standIn.id]),

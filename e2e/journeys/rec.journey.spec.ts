@@ -1173,10 +1173,9 @@ test.describe("Journey 14: Recruit's page — setup", () => {
       const made = await toolless(page, crm, org, `E2E Institution ${run}`);
       try {
         const prompt = String((await platform.agent(made.agentId)).system_prompt ?? "");
-        expect(prompt).toBe(studentPrompt(made.institution, "", null));
-        expect(prompt).toContain(
-          "Here you cannot sign anyone up, save their details or bring in a counselor yourself, so never say that you did",
-        );
+        // One text, with its tools connected or not.
+        expect(prompt).toBe(studentPrompt(made.institution, ""));
+        expect(prompt).toContain("When you have none, say that you cannot do it here");
         expect(prompt).toContain("point the person to the form on the page they are on");
         expect(prompt).toContain("give the admissions office's contact");
         for (const tool of STUDENT_TOOLS) expect(prompt).not.toContain(tool.name);
