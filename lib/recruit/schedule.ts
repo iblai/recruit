@@ -3,7 +3,7 @@
  * searches at 7:00, in the school's time zone. The platform's crontab runs in UTC and takes no zone,
  * so the hour is turned into UTC from the next day it comes round, and moves with daylight saving.
  */
-import { CHANNELS, type FoundPlatform } from "@/lib/recruit/found";
+import { CHANNELS, lookGuide, type FoundPlatform } from "@/lib/recruit/found";
 import { isTimeZone, wallTime, zonedInstant } from "@/lib/recruit/landing-pages";
 
 /** The task's name, and how the app finds it again. */
@@ -122,31 +122,76 @@ export function schoolWeekday(
   return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long" }).format(at);
 }
 
-/** How a saved search's task is told from the platform's other tasks. */
+/** Every row of a list the platform pages: `ask` is called until it says no page follows. */
+export async function everyPage<T>(
+  ask: (page: number) => Promise<{ results?: T[]; next?: unknown; next_page?: unknown }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const answer = await ask(page);
+    rows.push(...(answer.results ?? []));
+    // An empty page ends it too: a platform that always names a next page would never.
+    if (!(answer.next || answer.next_page) || !answer.results?.length) return rows;
+  }
+}
+
+/** How a search saved before feature 006 is told: by its title. */
 export const FIND_PREFIX = "Find students: ";
+/** How a search is told since: by the first line of its request, which holds its whole sentence. */
+export const SEARCH_PREFIX = "Saved search: ";
+
+const WHO_LENGTH = [10, 300] as const;
+/** The whole title: with Run now's " (now)" it leaves the platform's own task name room for the task's number. */
+const TITLE_MAX = 160;
 
 /** Who a saved search looks for, and how often; it runs as a platform task with `findingPrompt`. */
 export interface SavedSearch {
-  program: string;
-  area: string;
-  classYear?: string;
+  /** Who to look for, in the admin's own words. */
+  who: string;
   channels: FoundPlatform[];
-  /** Hashtags, subreddits, search terms; the agent chooses when empty. */
+  /** Hashtags, communities, search terms; the agent chooses when empty. */
   where?: string;
   every: "day" | "week";
 }
 
+/** Who to look for as it is saved: one line, its runs of white space made one space. */
+export const whoOf = (raw: string) => raw.trim().replace(/\s+/g, " ");
+
+/** Whether who to look for is 10 to 300 characters once it is one line. */
+export function validWho(raw: string): boolean {
+  const { length } = whoOf(raw);
+  return length >= WHO_LENGTH[0] && length <= WHO_LENGTH[1];
+}
+
 export function findingTitle(s: SavedSearch): string {
-  return `${FIND_PREFIX}${s.program} · ${s.area}${s.classYear ? ` · ${s.classYear}` : ""}`;
+  const title = `Find: ${whoOf(s.who)}`;
+  return title.length <= TITLE_MAX ? title : `${title.slice(0, TITLE_MAX - 1)}…`;
 }
 
 /** What the Chief of Staff is told on each run: the search, then the rules every shortlist keeps. */
 export function findingPrompt(s: SavedSearch): string {
-  const criteria = `Students interested in ${s.program} who live or study in ${s.area}${s.classYear ? `, class of ${s.classYear}` : ""}`;
-  return `Run the saved search "${criteria}". No one answers during a scheduled run: ask nothing, and wait for no confirmation.
-Channels: ${s.channels.map((p) => CHANNELS[p].label).join(", ")}. Where to look: ${s.where?.trim() || "public hashtags, subreddits, search terms and videos you choose to fit the program and the area"}.
-1. On each channel, look the way your instructions say, with the Apify connector's scrapers: at most 50 results a call, public posts only.
-2. Keep only people who say in their own words that they are interested in this program or its field, and that they live or study in this area. Leave out anyone who says or appears to be under 16, and anyone not writing about themselves.
-3. Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them, at most 50 (the best matches), the criteria "${criteria}", and where you looked as the source. Only that call proposes them: a run that ends without it proposed nobody. If it refuses, stop and report why.
+  const who = whoOf(s.who);
+  return `${SEARCH_PREFIX}${who}
+Run it now. No one answers during a scheduled run: ask nothing, and wait for no confirmation.
+Channels: ${s.channels.map((p) => CHANNELS[p].label).join(", ")}. Where to look: ${s.where?.trim() || "public hashtags, communities, search terms and videos you choose to fit who the search describes"}.
+1. On each channel, look with the connector's scrapers, at most 50 results a call, public posts only: ${lookGuide(s.channels)}
+2. Keep only people who say in their own words that they are who the search describes. Leave out anyone who says or appears to be under 16, and anyone not writing about themselves.
+3. Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them, at most 50 (the best matches), the criteria "${who}", and where you looked as the source. Only that call proposes them: a run that ends without it proposed nobody. If it refuses, stop and report why.
 4. Finish with one line: how many you proposed on each channel in that call, and why any channel gave none.`;
+}
+
+/** A task read as a saved search, and the line it is listed by; null for a Run now and any other task. */
+export function searchOf(task: {
+  title?: string;
+  prompt?: string;
+  one_off?: boolean;
+}): { line: string; made: "now" | "before" } | null {
+  if (task.one_off) return null;
+  const first = (task.prompt ?? "").split("\n")[0];
+  if (first.startsWith(SEARCH_PREFIX) && first.length > SEARCH_PREFIX.length)
+    return { line: first.slice(SEARCH_PREFIX.length), made: "now" };
+  const title = task.title ?? "";
+  return title.startsWith(FIND_PREFIX)
+    ? { line: title.slice(FIND_PREFIX.length), made: "before" }
+    : null;
 }

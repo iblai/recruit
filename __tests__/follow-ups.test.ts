@@ -12,9 +12,10 @@ import {
   foundLine,
   handoffOf,
   sendLink,
+  shownDraft,
   withLine,
 } from "@/lib/recruit/follow-ups";
-import { dmLine } from "@/lib/recruit/found";
+import { DM_MAX, dmLine, lineBefore } from "@/lib/recruit/found";
 import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
@@ -203,6 +204,40 @@ describe("the words recruit writes", () => {
     expect(withLine(once, line)).toBe(once);
     expect(withLine(`${line}\n\nHi Ada,`, line).split(line)).toHaveLength(2);
     expect(withLine("Hi.", "")).toBe("Hi.");
+  });
+
+  it("takes the closing line as it read before away, wherever it stands, and puts the new one once", () => {
+    const line = dmLine("Northfield", "instagram");
+    const before = lineBefore(line);
+    const now = `Hi Maya, saw your post about nursing.\n\n${line}`;
+    expect(withLine(`Hi Maya, saw your post about nursing.\n\n${before}`, line)).toBe(now);
+    const middle = withLine(`Hi Maya,\n\n${before}\n\nsaw your post about nursing.`, line);
+    expect(middle.endsWith(`\n\n${line}`)).toBe(true);
+    expect(middle).not.toContain("admissions team");
+    expect(middle.split(line)).toHaveLength(2);
+    // Both at once, as a draft opened and saved halfway would hold.
+    expect(withLine(`Hi.\n\n${before}\n\n${line}`, line)).toBe(`Hi.\n\n${line}`);
+    expect(withLine(now, line)).toBe(now);
+    // Another school's line, or another channel's, is someone's own words.
+    const other = lineBefore(dmLine("Southfield", "instagram"));
+    expect(withLine(`Hi.\n\n${other}`, line)).toBe(`Hi.\n\n${other}\n\n${line}`);
+    // An email's line has no earlier wording.
+    const mail = foundLine("Northfield", "a fair list", "1 Main St");
+    expect(withLine(`Hi.\n\n${before}`, mail)).toBe(`Hi.\n\n${before}\n\n${mail}`);
+    expect(withLine(before, "")).toBe(before);
+    // The 900 characters a first message may have count the line.
+    expect(withLine("x".repeat(DM_MAX - line.length - 2), line)).toHaveLength(DM_MAX);
+  });
+
+  it("shows a stored draft with the earlier line replaced, and any other draft as it is stored", () => {
+    const line = dmLine("Northfield", "reddit");
+    const before = lineBefore(line);
+    expect(shownDraft(`Hi Sam.\n\n${before}`, line)).toBe(`Hi Sam.\n\n${line}`);
+    for (const stored of ["Hi Sam.", `Hi Sam.\n\n${line}`, "", `${line}\n\nHi Sam.`])
+      expect(shownDraft(stored, line)).toBe(stored);
+    expect(shownDraft(`Hi Sam.\n\n${before}`, "")).toBe(`Hi Sam.\n\n${before}`);
+    const mail = foundLine("Northfield", "a fair list", "1 Main St");
+    expect(shownDraft(`Hi Sam.\n\n${before}`, mail)).toBe(`Hi Sam.\n\n${before}`);
   });
 
   it("opens the person's own mail or messages with the text filled in", () => {

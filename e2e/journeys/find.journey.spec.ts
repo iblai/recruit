@@ -163,7 +163,7 @@ async function filed(criteria: string) {
 /** Review on a shortlist under Needs you. */
 async function review(page: Page, criteria: string) {
   await visit(page, needsUrl(org));
-  await button(item(region(page, /^Students found · /), criteria), "Review").click();
+  await button(item(region(page, /^People found · /), criteria), "Review").click();
   const dialog = page.getByRole("dialog", { name: criteria });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -312,7 +312,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
         { exact: true },
       ),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(searches.getByLabel("Program", { exact: true })).toBeDisabled();
+    await expect(searches.getByLabel("Who to look for", { exact: true })).toBeDisabled();
     await expect(button(searches, "Save search")).toBeDisabled();
   });
 
@@ -350,7 +350,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
       const [list] = await shortlisted(since);
       await visit(member, needsUrl(org));
       await expect(
-        item(region(member, /^Students found · /), shortlistOf(list)!.criteria),
+        item(region(member, /^People found · /), shortlistOf(list)!.criteria),
       ).toBeVisible();
     } finally {
       await restore();
@@ -381,7 +381,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     }
   });
 
-  test("find-04: from search results the agent keeps only people who say in their own words that they want the program and the area, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic", async ({
+  test("find-04: from search results the agent keeps only people who say in their own words that they are who the request describes, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic", async ({
     page,
   }) => {
     test.setTimeout(900_000);
@@ -1115,7 +1115,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
       });
       expect(queued.isError, queued.text).toBe(false);
       const institution = await institutionOf(crm, org);
-      const line = `This is the admissions team at ${institution}. We saw your public post on Instagram. If you would rather not hear from us, say so and we will not message you again.`;
+      const line = `This is the recruiter team at ${institution}. We saw your public post on Instagram. If you would rather not hear from us, say so and we will not message you again.`;
       const draft = await crm.call<Activity>("GET", `/activities/${queued.data.id}/`);
       expect(draft.comment).toBe(withLine(body, line));
       expect(draft.comment!.length).toBeLessThanOrEqual(DM_MAX);

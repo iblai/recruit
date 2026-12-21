@@ -144,7 +144,7 @@ const open = async (kind: string) =>
   ).count;
 
 test.describe("Journey 15: Needs you — the lists", () => {
-  test("need-01: Needs you, with its count in the sidebar, lists Students found, Handed to a person, Messages to send and Pages to approve, each with “· N”", async ({
+  test("need-01: Needs you, with its count in the sidebar, lists People found, Handed to a person, Messages to send and Pages to approve, each with “· N”", async ({
     page,
   }) => {
     const person = await prospectOf(crm, name("Waiting"), {
@@ -171,7 +171,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
       timeout: 60_000,
     });
     for (const [title, count] of [
-      ["Students found", found],
+      ["People found", found],
       ["Handed to a person", handed],
       ["Messages to send", drafts],
       ["Pages to approve", pages],
@@ -211,7 +211,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
         "E2E: no handoffs today.",
         { timeout: 60_000 },
       );
-      await expect(region(page, /^Students found · /).getByRole("alert")).toHaveCount(0);
+      await expect(region(page, /^People found · /).getByRole("alert")).toHaveCount(0);
       await expect(region(page, /^Messages to send · /).getByRole("alert")).toHaveCount(0);
       await expect(main(page).getByRole("heading", { name: "Nothing needs you" })).toHaveCount(0);
     });
@@ -231,7 +231,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     });
   });
 
-  test("need-05: with nothing waiting it reads “Nothing needs you” / “Students found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.”", async ({
+  test("need-05: with nothing waiting it reads “Nothing needs you” / “People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.”", async ({
     page,
   }) => {
     await page.route(/\/api\/crm\/activities\/\?/, (route) =>
@@ -246,7 +246,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     });
     await expect(
       main(page).getByText(
-        "Students found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
+        "People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
       ),
     ).toBeVisible();
   });
@@ -271,7 +271,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     await expect(item(handed, mine.title)).toBeVisible();
     await expect(item(handed, nobody.title)).toBeVisible();
     await expect(item(handed, theirs.title)).toHaveCount(0);
-    await expect(item(region(member, /^Students found · /), criteria)).toBeVisible();
+    await expect(item(region(member, /^People found · /), criteria)).toBeVisible();
     await visit(page, needsUrl(org));
     for (const title of [mine.title, theirs.title, nobody.title])
       await expect(item(region(page, /^Handed to a person · /), title)).toBeVisible();
@@ -335,11 +335,11 @@ test.describe("Journey 15: Needs you — the lists", () => {
     });
     await page.clock.install();
     await page.goto(needsUrl(org));
-    await expect(region(page, "Students found · 2")).toBeVisible({ timeout: 60_000 });
+    await expect(region(page, "People found · 2")).toBeVisible({ timeout: 60_000 });
     await expect(needsYouRow(page)).toHaveAccessibleName("Needs you, 6 waiting");
     each = 3;
     await page.clock.fastForward("01:00");
-    await expect(region(page, "Students found · 3")).toBeVisible({ timeout: 30_000 });
+    await expect(region(page, "People found · 3")).toBeVisible({ timeout: 30_000 });
     await expect(region(page, "Handed to a person · 3")).toBeVisible();
     await expect(needsYouRow(page)).toHaveAccessibleName("Needs you, 9 waiting", {
       timeout: 30_000,
@@ -560,7 +560,7 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
   }) => {
     const criteria = await shortlist();
     await visit(page, needsUrl(org));
-    const row = item(region(page, /^Students found · /), criteria);
+    const row = item(region(page, /^People found · /), criteria);
     await expect(row).toContainText(/Instagram #nursing · 2 people · \d+ (second|minute)s? ago/);
     await expect(row.getByRole("button", { name: "Review", exact: true })).toBeVisible();
   });

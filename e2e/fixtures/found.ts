@@ -1,7 +1,20 @@
 import { expect, type Browser } from "@playwright/test";
 import type { Activity, Paginated, Person, Tag } from "../../lib/crm/types";
 import { APIFY_HOST, FINDING_ACTORS } from "../../lib/recruit/connectors";
-import { foundPerson, type FoundCandidate } from "../../lib/recruit/found";
+import {
+  CHANNELS,
+  foundPerson,
+  type FoundCandidate,
+  type FoundPlatform,
+} from "../../lib/recruit/found";
+import {
+  dailyAt,
+  findingPrompt,
+  findingTitle,
+  rightAway,
+  weeklyAt,
+  type SavedSearch,
+} from "../../lib/recruit/schedule";
 import type { Platform } from "./agents";
 import { crmOf, type Crm } from "./crm";
 import { landOnHome } from "./session";
@@ -216,4 +229,103 @@ export async function sweepFound(browser: Browser, marker: string, prefix: strin
   } finally {
     await context.close();
   }
+}
+
+/** A year on: a search saved by script is switched on, so it is listed, and never comes round in a pass. */
+const yearOn = () => new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
+/** `search` as Save search saves it, starting a year on; `enabled` false for one switched off (srch-14). */
+export function saveSearch(
+  platform: Platform,
+  agent: string,
+  search: SavedSearch,
+  zone: string,
+  enabled = true,
+) {
+  const { crontab } = search.every === "day" ? dailyAt(7, zone) : weeklyAt(7, 1, zone);
+  const title = findingTitle(search);
+  return platform.addTask({
+    mentor: agent,
+    title,
+    prompt: findingPrompt(search),
+    task: {
+      name: `${title} ${new Date().toISOString()}`,
+      crontab,
+      enabled,
+      one_off: false,
+      start_time: yearOn(),
+    },
+  });
+}
+
+/** Removes the tasks of a title, Run now's one-off included. */
+export async function dropTasks(platform: Platform, agent: string, title: string) {
+  for (const task of [
+    ...(await platform.tasks(agent, title)),
+    ...(await platform.tasks(agent, `${title} (now)`)),
+  ])
+    await platform.dropTask(task.id);
+}
+
+/** Removes a saved search's tasks. */
+export const dropSearch = (platform: Platform, agent: string, search: SavedSearch) =>
+  dropTasks(platform, agent, findingTitle(search));
+
+/** A task Run now spent: it ran once, and the platform switched it off. */
+export function spentRunNow(platform: Platform, agent: string, search: SavedSearch) {
+  const title = `${findingTitle(search)} (now)`;
+  const { crontab, start_time } = rightAway();
+  return platform.addTask({
+    mentor: agent,
+    title,
+    prompt: findingPrompt(search),
+    task: {
+      name: `${title} ${new Date().toISOString()}`,
+      crontab,
+      enabled: false,
+      one_off: true,
+      start_time,
+    },
+  });
+}
+
+/** A search as feature 001 saved it, before who to look for. */
+export interface OldSearch {
+  program: string;
+  area: string;
+  classYear?: string;
+  channels: FoundPlatform[];
+  where?: string;
+}
+
+/** Its title, as feature 001 wrote it. */
+export const oldTitle = (s: OldSearch) =>
+  `Find students: ${s.program} · ${s.area}${s.classYear ? ` · ${s.classYear}` : ""}`;
+
+/** Its request, word for word from e87690b's `findingPrompt`: `schedule.ts` no longer builds it. */
+export function oldPrompt(s: OldSearch): string {
+  const criteria = `Students interested in ${s.program} who live or study in ${s.area}${s.classYear ? `, class of ${s.classYear}` : ""}`;
+  return `Run the saved search "${criteria}". No one answers during a scheduled run: ask nothing, and wait for no confirmation.
+Channels: ${s.channels.map((p) => CHANNELS[p].label).join(", ")}. Where to look: ${s.where?.trim() || "public hashtags, subreddits, search terms and videos you choose to fit the program and the area"}.
+1. On each channel, look the way your instructions say, with the Apify connector's scrapers: at most 50 results a call, public posts only.
+2. Keep only people who say in their own words that they are interested in this program or its field, and that they live or study in this area. Leave out anyone who says or appears to be under 16, and anyone not writing about themselves.
+3. Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them, at most 50 (the best matches), the criteria "${criteria}", and where you looked as the source. Only that call proposes them: a run that ends without it proposed nobody. If it refuses, stop and report why.
+4. Finish with one line: how many you proposed on each channel in that call, and why any channel gave none.`;
+}
+
+/** A search saved before feature 006, every Monday at 7:00, starting a year on. */
+export function oldSearch(platform: Platform, agent: string, search: OldSearch, zone: string) {
+  const title = oldTitle(search);
+  return platform.addTask({
+    mentor: agent,
+    title,
+    prompt: oldPrompt(search),
+    task: {
+      name: `${title} ${new Date().toISOString()}`,
+      crontab: weeklyAt(7, 1, zone).crontab,
+      enabled: true,
+      one_off: false,
+      start_time: yearOn(),
+    },
+  });
 }

@@ -1,16 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   useCreatePeriodicAgentMutation,
   useDeletePeriodicAgentMutation,
-  useGetPeriodicAgentsQuery,
+  useLazyGetPeriodicAgentsQuery,
 } from "@iblai/iblai-js/data-layer";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SimpleSelect } from "@/components/crm/simple-select";
@@ -20,14 +19,17 @@ import { apiErrorMessage } from "@/lib/crm/errors";
 import { CHANNELS, PLATFORMS } from "@/lib/recruit/found";
 import { isTimeZone } from "@/lib/recruit/landing-pages";
 import {
-  FIND_PREFIX,
   dailyAt,
+  everyPage,
   findingPrompt,
   findingTitle,
   rightAway,
   schoolTime,
   schoolWeekday,
+  searchOf,
+  validWho,
   weeklyAt,
+  whoOf,
   type Crontab,
   type SavedSearch,
   type Schedule,
@@ -35,14 +37,7 @@ import {
 
 const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4";
 
-const BLANK: SavedSearch = {
-  program: "",
-  area: "",
-  classYear: "",
-  channels: [...PLATFORMS],
-  where: "",
-  every: "week",
-};
+const BLANK: SavedSearch = { who: "", channels: [...PLATFORMS], where: "", every: "week" };
 
 /** The scheduler's task names are unique (200 characters at most): the time makes each one its own. */
 const taskName = (title: string) => `${title.slice(0, 170)} ${new Date().toISOString()}`;
@@ -56,8 +51,9 @@ interface Task {
 }
 
 /**
- * Settings → Schedule's saved searches (FR-194, sched-07 to sched-12): searches the Chief of Staff
- * runs on the school's clock, each a platform task; every run ends in a shortlist a person reviews.
+ * Settings → Schedule's saved searches (FR-194, sched-07 to sched-12, srch-01 to srch-15): searches
+ * the Chief of Staff runs on the school's clock, each a platform task; every run ends in a shortlist
+ * a person reviews.
  */
 export function SavedSearches({
   agentId,
@@ -70,28 +66,50 @@ export function SavedSearches({
 }) {
   const t = useTranslations("savedSearches");
   const { tenantKey, username, isAdmin } = useSession();
-  // The generated argument types leave out `userId`; the platform's path needs it.
-  const identity = { org: tenantKey, userId: username } as { org: string; userId: string };
-  // ponytail: one page of the agent's tasks; Run now's spent one-offs count against it.
-  const tasks = useGetPeriodicAgentsQuery(
-    { ...identity, mentorId: agentId, pageSize: 100 },
-    { skip: !tenantKey || !username || !agentId },
-  );
+  const [ask] = useLazyGetPeriodicAgentsQuery();
   const [create] = useCreatePeriodicAgentMutation();
   const [remove] = useDeletePeriodicAgentMutation();
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [failure, setFailure] = useState<unknown>(null);
   const [form, setForm] = useState<SavedSearch>(BLANK);
   const [busy, setBusy] = useState(false);
   useHoldsEdits(changedFrom(BLANK, form));
-  const searches = ((tasks.data?.results ?? []) as unknown as Task[]).filter(
-    (task) => task.title.startsWith(FIND_PREFIX) && !task.one_off,
+  // The generated argument types leave out `userId`; the platform's path needs it.
+  const identity = { org: tenantKey, userId: username } as { org: string; userId: string };
+
+  /** Every page of the Chief of Staff's tasks the platform's own filters keep. */
+  const every = useCallback(
+    (filter: Record<string, unknown>) =>
+      everyPage<Task>((page) =>
+        ask(
+          { org: tenantKey, userId: username, mentorId: agentId, page, ...filter } as never,
+          false,
+        ).unwrap(),
+      ),
+    [ask, tenantKey, username, agentId],
   );
+  // Enabled leaves out what Run now spent; both kinds of search hold these words in their request.
+  const reload = useCallback(async () => {
+    try {
+      setTasks(await every({ enabled: true, search: "saved search" }));
+      setFailure(null);
+    } catch (error) {
+      setTasks([]);
+      setFailure(error);
+    }
+  }, [every]);
+  useEffect(() => {
+    if (tenantKey && username && agentId) void reload();
+  }, [tenantKey, username, agentId, reload]);
+
+  const searches = tasks.flatMap((task) => {
+    const read = searchOf(task);
+    return read ? [{ task, line: read.line }] : [];
+  });
   const zoned = isTimeZone(timeZone);
   const can = isAdmin && basis && !busy;
-  const valid =
-    !!form.program.trim() &&
-    !!form.area.trim() &&
-    form.channels.length > 0 &&
-    (!form.classYear || /^(19|20)\d\d$/.test(form.classYear));
+  const typed = !!form.who.trim();
+  const valid = validWho(form.who) && form.channels.length > 0;
 
   const schedule = (title: string, prompt: string, when: Schedule, once: boolean) =>
     create({
@@ -110,14 +128,15 @@ export function SavedSearches({
       } as never,
     }).unwrap();
 
-  // The platform answers a delete with no body, which the SDK reports as a failure: whether the task is gone decides.
-  const drop = async (id: number) => {
-    await remove({ id, ...identity } as never)
+  // The platform answers a delete with no body, which the SDK reports as a failure: whether the
+  // platform still has a task of that title, on or off, decides.
+  const drop = async (task: Task) => {
+    await remove({ id: task.id, ...identity } as never)
       .unwrap()
       .catch(() => undefined);
-    const { data } = await tasks.refetch();
-    if (((data?.results ?? []) as unknown as Task[]).some((task) => task.id === id))
+    if ((await every({ title: task.title })).some((left) => left.id === task.id))
       throw new Error(t("stillThere"));
+    await reload();
   };
 
   const act = async (work: () => Promise<unknown>, done: string) => {
@@ -136,12 +155,7 @@ export function SavedSearches({
     // 7:00 on the school's clock, never a guess (sched-13).
     if (!zoned) return toast.error(t("noZone"));
     return act(async () => {
-      const s = {
-        ...form,
-        program: form.program.trim(),
-        area: form.area.trim(),
-        where: form.where?.trim(),
-      };
+      const s = { ...form, who: whoOf(form.who), where: form.where?.trim() };
       await schedule(
         findingTitle(s),
         findingPrompt(s),
@@ -149,6 +163,7 @@ export function SavedSearches({
         false,
       );
       setForm(BLANK);
+      await reload();
     }, t("saved"));
   };
 
@@ -166,22 +181,20 @@ export function SavedSearches({
       </h2>
       <p className="text-sm text-gray-600">{t("body")}</p>
       {basis ? null : <p className="text-xs text-gray-600">{t("needBasis")}</p>}
-      {tasks.error ? (
+      {failure ? (
         <p role="alert" className="text-destructive text-sm">
-          {apiErrorMessage(tasks.error)}
+          {apiErrorMessage(failure)}
         </p>
       ) : null}
       {searches.length ? (
         <ul className="divide-y divide-gray-100 border-y border-gray-100">
-          {searches.map((task) => (
+          {searches.map(({ task, line }) => (
             <li
               key={task.id}
               className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
             >
               <div className="min-w-0">
-                <div className="break-words text-gray-900">
-                  {task.title.slice(FIND_PREFIX.length)}
-                </div>
+                <div className="break-words text-gray-900">{line}</div>
                 <div className="text-xs text-gray-600">{when(task)}</div>
               </div>
               <div className="flex gap-2">
@@ -202,7 +215,7 @@ export function SavedSearches({
                   size="sm"
                   variant="ghost"
                   disabled={!isAdmin || busy}
-                  onClick={() => void act(() => drop(task.id), t("deleted"))}
+                  onClick={() => void act(() => drop(task), t("deleted"))}
                 >
                   {t("delete")}
                 </Button>
@@ -211,39 +224,29 @@ export function SavedSearches({
           ))}
         </ul>
       ) : null}
+      <div className="grid gap-1.5">
+        <Label htmlFor="search-who">{t("who")}</Label>
+        <Textarea
+          id="search-who"
+          rows={2}
+          value={form.who}
+          onChange={(e) => setForm({ ...form, who: e.target.value })}
+          disabled={!can}
+          aria-describedby="search-who-hint"
+          aria-invalid={typed && !validWho(form.who)}
+        />
+        <p
+          id="search-who-hint"
+          className={
+            typed && !validWho(form.who)
+              ? "text-destructive text-xs"
+              : "text-muted-foreground text-xs"
+          }
+        >
+          {typed && !validWho(form.who) ? t("whoLength") : t("whoHint")}
+        </p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="search-program">{t("program")}</Label>
-          <Input
-            id="search-program"
-            maxLength={120}
-            value={form.program}
-            onChange={(e) => setForm({ ...form, program: e.target.value })}
-            disabled={!can}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="search-area">{t("area")}</Label>
-          <Input
-            id="search-area"
-            maxLength={80}
-            placeholder={t("areaExample")}
-            value={form.area}
-            onChange={(e) => setForm({ ...form, area: e.target.value })}
-            disabled={!can}
-          />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="search-year">{t("classYear")}</Label>
-          <Input
-            id="search-year"
-            inputMode="numeric"
-            maxLength={4}
-            value={form.classYear}
-            onChange={(e) => setForm({ ...form, classYear: e.target.value.trim() })}
-            disabled={!can}
-          />
-        </div>
         <div className="grid gap-1.5">
           <Label htmlFor="search-every">{t("every")}</Label>
           <SimpleSelect

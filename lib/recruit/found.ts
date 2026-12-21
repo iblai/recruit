@@ -459,7 +459,14 @@ export function foundPerson(
   };
 }
 
-/** The line at the foot of the one message to a student found on a social channel (FR-197). */
+const TEAM = "This is the recruiter team at ";
+const TEAM_BEFORE = "This is the admissions team at ";
+
+/** The line at the foot of the one message to someone found on a social channel (FR-197). */
 export function dmLine(institution: string, platform: FoundPlatform): string {
-  return `This is the admissions team at ${institution}. We saw your public post on ${CHANNELS[platform].label}. If you would rather not hear from us, say so and we will not message you again.`;
+  return `${TEAM}${institution}. We saw your public post on ${CHANNELS[platform].label}. If you would rather not hear from us, say so and we will not message you again.`;
 }
+
+/** A closing line as it read before feature 006; "" for a line that had no earlier wording. */
+export const lineBefore = (line: string) =>
+  line.startsWith(TEAM) ? `${TEAM_BEFORE}${line.slice(TEAM.length)}` : "";

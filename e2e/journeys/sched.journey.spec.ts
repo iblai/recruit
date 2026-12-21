@@ -29,18 +29,18 @@ import {
   PROTECTED,
   apifyStandIn,
   connectorsOn,
+  dropSearch,
+  saveSearch,
   shortlistsSince,
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import { PLATFORMS, shortlistOf } from "../../lib/recruit/found";
 import {
-  FIND_PREFIX,
   OUTREACH_PROMPT,
   OUTREACH_TASK,
   dailyAt,
   findingPrompt,
   findingTitle,
-  weeklyAt,
   type SavedSearch,
 } from "../../lib/recruit/schedule";
 
@@ -325,49 +325,16 @@ const searches = (page: Page) => region(page, "Saved searches");
 const item = (list: Locator, text: string) => list.getByRole("listitem").filter({ hasText: text });
 const button = (scope: Locator, label: string) =>
   scope.getByRole("button", { name: label, exact: true });
-/** How a saved search is listed: its title after the prefix. */
-const line = (search: SavedSearch) => findingTitle(search).slice(FIND_PREFIX.length);
-
-/** A saved search of the run's own, on all four channels. */
+/** A saved search of the run's own, on all four channels; it is listed by its own words. */
 const searchFor = (every: SavedSearch["every"] = "week"): SavedSearch => ({
-  program: `E2E Nursing ${run}-${++serial}`,
-  area: "Chicago",
-  classYear: "2027",
+  who: `E2E people in Chicago who want to study nursing ${run}-${++serial}`,
   channels: [...PLATFORMS],
   where: "#nursingschool on Instagram, r/chicago on Reddit",
   every,
 });
 
-/** `search` as Save search saves it, but switched off: only what a test runs happens. */
-function saveSearch(platform: Platform, agent: string, search: SavedSearch, zone: string) {
-  const { crontab, start_time } = search.every === "day" ? dailyAt(7, zone) : weeklyAt(7, 1, zone);
-  const title = findingTitle(search);
-  return platform.addTask({
-    mentor: agent,
-    title,
-    prompt: findingPrompt(search),
-    task: {
-      name: `${title} ${new Date().toISOString()}`,
-      crontab,
-      enabled: false,
-      one_off: false,
-      start_time,
-    },
-  });
-}
-
-/** Removes a saved search's tasks, Run now's one-off included. */
-async function dropSearch(platform: Platform, agent: string, search: SavedSearch) {
-  const title = findingTitle(search);
-  for (const task of [
-    ...(await platform.tasks(agent, title)),
-    ...(await platform.tasks(agent, `${title} (now)`)),
-  ])
-    await platform.dropTask(task.id);
-}
-
 test.describe("Journey 25: Settings → Schedule — saved searches", () => {
-  test("sched-07: with a basis, Program, Area, an optional Class year, How often, Channels (all four by default) and an optional “Where to look” save a search: “<program> · <area> · <year>” is listed with its schedule, and “Search saved”", async ({
+  test("sched-07: with a basis, Who to look for, How often, Channels (all four by default) and an optional “Where to look” save a search: it is listed by its own words with its schedule, and “Search saved”", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
@@ -378,9 +345,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     try {
       await visit(page, scheduleUrl(org));
       const form = searches(page);
-      await form.getByLabel("Program", { exact: true }).fill(search.program);
-      await form.getByLabel("Area", { exact: true }).fill(search.area);
-      await form.getByLabel("Class year (optional)", { exact: true }).fill(search.classYear!);
+      await form.getByLabel("Who to look for", { exact: true }).fill(search.who);
       await form.getByRole("combobox", { name: "How often" }).click();
       await expect(page.getByRole("option")).toHaveText([
         "Every Monday at 7:00",
@@ -403,7 +368,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
         task: { crontab: dailyAt(7, zone).crontab, enabled: true, one_off: false },
       });
       await expect(toast(page, "Search saved")).toBeVisible({ timeout: 30_000 });
-      await expect(item(form, line(search))).toContainText("Every day at 7:00 AM", {
+      await expect(item(form, search.who)).toContainText("Every day at 7:00 AM", {
         timeout: 30_000,
       });
       expect(await platform.tasks(agent, findingTitle(search))).toHaveLength(1);
@@ -426,12 +391,12 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
       await visit(page, scheduleUrl(org));
       const form = searches(page);
       await expect(form.getByText(NEED_BASIS, { exact: true })).toBeVisible({ timeout: 30_000 });
-      for (const label of ["Program", "Area", "Class year (optional)", "Where to look (optional)"])
+      for (const label of ["Who to look for", "Where to look (optional)"])
         await expect(form.getByLabel(label, { exact: true })).toBeDisabled();
       await expect(form.getByRole("combobox", { name: "How often" })).toBeDisabled();
       await expect(form.getByRole("checkbox", { name: "Instagram", exact: true })).toBeDisabled();
       await expect(button(form, "Save search")).toBeDisabled();
-      await expect(button(item(form, line(search)), "Run now")).toBeDisabled({ timeout: 30_000 });
+      await expect(button(item(form, search.who), "Run now")).toBeDisabled({ timeout: 30_000 });
     } finally {
       await dropSearch(platform, agent, search);
       await restore();
@@ -461,7 +426,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     try {
       await saveSearch(platform, agent, search, zone);
       await visit(page, scheduleUrl(org));
-      await button(item(searches(page), line(search)), "Run now").click();
+      await button(item(searches(page), search.who), "Run now").click();
       await expect.poll(() => posted.length, { timeout: 30_000 }).toBeGreaterThan(0);
       const sent = posted[0];
       expect(sent).toMatchObject({
@@ -484,7 +449,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
       await expect(toast(page, STARTED)).toBeVisible({ timeout: 30_000 });
       expect(await platform.tasks(agent, `${findingTitle(search)} (now)`)).toHaveLength(1);
       // A run is not a search of its own.
-      await expect(item(searches(page), line(search))).toHaveCount(1);
+      await expect(item(searches(page), search.who)).toHaveCount(1);
     } finally {
       await dropSearch(platform, agent, search);
       await restore();
@@ -507,9 +472,9 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
         await saveSearch(platform, agent, gone, zone);
         await saveSearch(platform, agent, kept, zone);
         await visit(page, scheduleUrl(org));
-        await button(item(searches(page), line(gone)), "Delete").click();
+        await button(item(searches(page), gone.who), "Delete").click();
         await expect(toast(page, "Search deleted")).toBeVisible({ timeout: 30_000 });
-        await expect(item(searches(page), line(gone))).toHaveCount(0);
+        await expect(item(searches(page), gone.who)).toHaveCount(0);
         expect(await platform.tasks(agent, findingTitle(gone))).toEqual([]);
 
         // The platform refuses the next one (a 403, which the SDK does not retry).
@@ -518,9 +483,9 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
             ? route.fulfill({ status: 403, json: { detail: "E2E: not now." } })
             : route.continue(),
         );
-        await button(item(searches(page), line(kept)), "Delete").click();
+        await button(item(searches(page), kept.who), "Delete").click();
         await expect(toast(page, "That didn’t work")).toBeVisible({ timeout: 30_000 });
-        await expect(item(searches(page), line(kept))).toHaveCount(1);
+        await expect(item(searches(page), kept.who)).toHaveCount(1);
         expect(await platform.tasks(agent, findingTitle(kept))).toHaveLength(1);
       } finally {
         await dropSearch(platform, agent, gone);
@@ -548,9 +513,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     const restore = await change(crm, { timeZone: zone, foundBasis: BASIS });
     // Words the stand-in's posts answer; anything older under its title goes first.
     const search: SavedSearch = {
-      program: "Nursing",
-      area: "Chicago",
-      classYear: "2027",
+      who: "People in Chicago who say they want to study nursing",
       channels: ["instagram", "reddit"],
       where: "#nursingschool on Instagram, r/chicago on Reddit",
       every: "week",
@@ -562,7 +525,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
       expect(findingPrompt(search)).toContain("at most 50 results a call, public posts only");
       // Its time, now: Run now hands the platform the search's own prompt.
       await visit(page, scheduleUrl(org));
-      await button(item(searches(page), line(search)), "Run now").click();
+      await button(item(searches(page), search.who), "Run now").click();
       await expect(toast(page, STARTED)).toBeVisible({ timeout: 30_000 });
       const [once] = await platform.tasks(agent, `${findingTitle(search)} (now)`);
       const report = async () => {
@@ -578,9 +541,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
       const lists = await shortlistsSince(crm, since);
       expect(lists, `the run's report: ${await report()}`).toHaveLength(1);
       const list = shortlistOf(lists[0])!;
-      expect(list.criteria).toBe(
-        "Students interested in Nursing who live or study in Chicago, class of 2027",
-      );
+      expect(list.criteria).toBe(search.who);
       expect(list.people.length).toBeGreaterThan(0);
       for (const p of list.people) {
         expect(search.channels).toContain(p.platform);
@@ -647,7 +608,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
           { exact: true },
         ),
       ).toBeVisible();
-      await expect(item(searches(page), line(search))).toContainText(
+      await expect(item(searches(page), search.who)).toContainText(
         `Every Monday at ${7 + shift}:00 AM`,
         { timeout: 30_000 },
       );

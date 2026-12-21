@@ -995,11 +995,11 @@
         "/api/mcp/[tenantKey]/recruit"
       ],
       "checkpoints": {
-        "need-01": "Needs you, with its count in the sidebar, lists Students found, Handed to a person, Messages to send and Pages to approve, each with · N",
+        "need-01": "Needs you, with its count in the sidebar, lists People found, Handed to a person, Messages to send and Pages to approve, each with · N",
         "need-02": "while the page loads the SDK spinner shows alone",
         "need-03": "a list that fails to load shows the platform's message in its place, the others theirs",
         "need-04": "a pages list that fails to load shows the platform's message in its place",
-        "need-05": "with nothing waiting it reads Nothing needs you / Students found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
+        "need-05": "with nothing waiting it reads Nothing needs you / People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
         "need-06": {
           "description": "a counselor sees their own and unassigned items and every shortlist; an admin in Admin mode sees everyone's",
           "status": "pending"
@@ -1088,7 +1088,7 @@
         "sched-04": "Schedule shows the platform's own task list for the Chief of Staff, with Schedule Task and each task's run logs",
         "sched-05": "Drafts a day saves a whole number from 1 to 500 with Saved, under its hint",
         "sched-06": "a CRM Manager who is not an admin is offered no Schedule tab; `?tab=schedule` opens Funnels",
-        "sched-07": "with a basis, Program, Area, an optional Class year, How often, Channels (all four by default) and an optional Where to look save a search: <program> · <area> · <year> is listed with its schedule, and Search saved",
+        "sched-07": "with a basis, Who to look for, How often, Channels (all four by default) and an optional Where to look save a search: it is listed by its own words with its schedule, and Search saved",
         "sched-08": "with no basis, No search runs until an admin writes, under Connectors, why the school may contact people it finds. shows and the form is disabled",
         "sched-09": "Run now says It starts within a minute; who it finds waits under Needs you.",
         "sched-10": "Delete on a saved search takes it away with Search deleted, or says That didn’t work",
@@ -1130,7 +1130,7 @@
         "find-01": "with no basis written finding is off: Connectors says so, saved searches are disabled, and the tools refuse Nothing saved. An admin must first write…",
         "find-02": "asked by a member, a Chief of Staff with the limited Apify connector first confirms the program, place, class year and where to look, reads public posts (50 at most a call) and proposes a shortlist under Needs you",
         "find-03": "with no such connector the Chief of Staff says so",
-        "find-04": "from search results the agent keeps only people who say in their own words that they want the program and the area, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic",
+        "find-04": "from search results the agent keeps only people who say in their own words that they are who the request describes, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic",
         "find-05": "a shortlist holds 1 to 50 people, five wait at once at most, 200 are proposed a day at most, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links are refused and counted",
         "find-06": "someone passed over in the last 90 days, already waiting, or listed twice is left out and counted",
         "find-07": "a handle already on file shows Already on file, a link, in review and can't be ticked",
@@ -1290,6 +1290,30 @@
         "sw-09": "a second tab holding unsaved changes or a running request stays after the switch and says “You switched to {platform} in another tab.” with Go, which opens the new platform’s Home",
         "sw-10": "once that tab’s changes are saved or discarded and its requests have ended, it follows to the new platform’s Home by itself",
         "sw-11": "a save from that tab on the old platform fails where they acted with the switch message, and nothing is sent"
+      }
+    },
+    "srch": {
+      "file": "e2e/journeys/srch.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]"
+      ],
+      "checkpoints": {
+        "srch-01": "Who to look for (10 to 300 characters), How often, Channels and an optional Where to look save a search, listed by its own words with its schedule: Search saved",
+        "srch-02": "the form asks for no program, area or class year, and Who to look for carries its hint",
+        "srch-03": "under 10 or over 300 characters, Save search is disabled and Say who to look for in 10 to 300 characters takes the hint’s place; nothing pasted is cut, and an empty field keeps its hint",
+        "srch-04": "at a saved search’s time the Chief of Staff looks on each chosen channel for people who are who the search describes, proposes one shortlist whose criteria are the search’s own words, and reports per channel",
+        "srch-05": "a search for customers and a search for students run over the same posts keep the same rules: only people writing about themselves, nobody under 16, nobody picked by a protected characteristic",
+        "srch-06": "a search saved before this feature, with a program, an area and a class year, is still listed by its old line, and Run now and Delete work on it",
+        "srch-07": "Saved searches speaks of people: The Chief of Staff looks for people on these schedules, and each run’s shortlist waits under Needs you for a person.",
+        "srch-08": "Needs you lists a shortlist from any search under People found, and its review is titled with the search’s own words",
+        "srch-10": "the one first message to a person kept from any search closes with This is the recruiter team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.",
+        "srch-11": "a first message drafted before this feature and still waiting shows the new line once in its review’s Message field, in what is copied and in what is saved as sent, and closing the review untouched asks nothing",
+        "srch-12": "with more tasks than one page of the platform’s list, spent Run nows and more than thirty saved searches among them, every saved search is listed and no spent Run now is",
+        "srch-13": "Delete on a saved search past the list’s first page says Search deleted only once the platform answers that it no longer has it; a delete the platform refuses says That didn’t work and the search stays listed",
+        "srch-14": "a saved search that is turned off on the platform isn’t listed under Saved searches, and still shows in the platform’s task list below, where it can be deleted",
+        "srch-15": "a sentence of 300 characters is listed whole, its run’s shortlist carries it whole, and the platform’s own task list shows it cut short with …"
       }
     }
   }

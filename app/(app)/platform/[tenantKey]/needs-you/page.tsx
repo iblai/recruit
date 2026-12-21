@@ -74,7 +74,7 @@ export default function NeedsYouPage() {
           <div className="grid gap-6">
             <Group
               kind="shortlist"
-              title={t("studentsFound")}
+              title={t("peopleFound")}
               query={shortlists}
               page={page.shortlist}
               onPage={turnPage}

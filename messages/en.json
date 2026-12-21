@@ -1744,8 +1744,8 @@
   "needsYou": {
     "description": "What the agents prepared, waiting for a person",
     "empty": "Nothing needs you",
-    "emptyBody": "Students found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
-    "studentsFound": "Students found",
+    "emptyBody": "People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
+    "peopleFound": "People found",
     "handoffs": "Handed to a person",
     "followUps": "Messages to send",
     "pages": "Pages to approve",
@@ -1999,7 +1999,7 @@
     "whereKept": "Kept"
   },
   "shortlist": {
-    "title": "Students found",
+    "title": "People found",
     "hint": "Tick who to keep. Nothing is kept about anyone else.",
     "where": "Where the agent looked",
     "basis": "Why the school may write",
@@ -2046,7 +2046,7 @@
   },
   "savedSearches": {
     "title": "Saved searches",
-    "body": "The Chief of Staff looks for students on these schedules, and each run’s shortlist waits under Needs you for a person.",
+    "body": "The Chief of Staff looks for people on these schedules, and each run’s shortlist waits under Needs you for a person.",
     "needBasis": "No search runs until an admin writes, under Connectors, why the school may contact people it finds.",
     "noZone": "Set the school’s time zone in Settings → Schedule first.",
     "stillThere": "The search is still there.",
@@ -2058,10 +2058,9 @@
     "daily": "Every day at {time}",
     "runNow": "Run now",
     "delete": "Delete",
-    "program": "Program",
-    "area": "Area",
-    "areaExample": "Queens, New York",
-    "classYear": "Class year (optional)",
+    "who": "Who to look for",
+    "whoHint": "Say who they are and what they want, in a sentence: “Adults in Ohio thinking of going back to school for nursing”, or “Shop owners in Austin asking about bookkeeping courses”.",
+    "whoLength": "Say who to look for in 10 to 300 characters",
     "every": "How often",
     "everyWeek": "Every Monday at 7:00",
     "everyDay": "Every day at 7:00",

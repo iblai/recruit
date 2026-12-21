@@ -30,6 +30,7 @@ import {
   contactProblem,
   followUpOf,
   sendLink,
+  shownDraft,
   withLine,
 } from "@/lib/recruit/follow-ups";
 import { CHANNELS, DM_MAX, foundOf } from "@/lib/recruit/found";
@@ -79,12 +80,24 @@ export function FollowUpDialog({
     const record = activity?.metadata?.follow_up as FollowUpRecord | undefined;
     setUnknown(!!record?.approved || !!record?.unknown);
   }, [activity]);
+  const stored = activity?.comment ?? "";
+  const channel = (activity ? followUpOf(activity)?.channel : undefined) ?? "email";
+  // Asked again here: consent can change between the draft and the send (out-23).
+  // Someone the school found always gets the line saying who writes and how to stop (FR-178).
+  const added = person ? addedLine(person, channel, branding.name, settings.mailingAddress) : "";
+  const line = added ?? "";
+  // The text is whole once the person and recruit's settings are read (FR-178).
+  const whole = !!person && !settingsLoading;
+  // A draft queued with the closing line as it read before shows the line it gets now (srch-11).
+  const shown = whole ? shownDraft(stored, line) : stored;
+  useEffect(() => {
+    setBody((current) => (current === stored ? shown : current));
+  }, [stored, shown]);
   useHoldsEdits(
-    !!activity && (subject !== (activity.title ?? "") || body !== (activity.comment ?? "")),
+    !!activity && (subject !== (activity.title ?? "") || (body !== stored && body !== shown)),
   );
 
   if (!activity) return null;
-  const channel = followUpOf(activity)?.channel ?? "email";
   const found = person ? foundOf(person) : null;
   const dm = channel === "dm" && found?.platform && found.handle ? found : null;
   const to =
@@ -95,10 +108,6 @@ export function FollowUpDialog({
         : channel === "text"
           ? (person?.contact_numbers?.[0] ?? "")
           : "";
-  // Asked again here: consent can change between the draft and the send (out-23).
-  // Someone the school found always gets the line saying who writes and how to stop (FR-178).
-  const added = person ? addedLine(person, channel, branding.name, settings.mailingAddress) : "";
-  const line = added ?? "";
   const blocked = person ? contactProblem(person, channel) : null;
   const refusal = blocked
     ? tc(blocked, { channel: found?.platform ? CHANNELS[found.platform].label : "" })
@@ -106,8 +115,6 @@ export function FollowUpDialog({
       ? t("left.noPostal")
       : "";
   const text = withLine(body, line);
-  // The text is whole once the person and recruit's settings are read (FR-178).
-  const whole = !!person && !settingsLoading;
   const tooLong = !!dm && text.length > DM_MAX;
   const window = sendCheck(settings);
   const via =
@@ -280,7 +287,7 @@ export function FollowUpDialog({
             variant={via && !unknown ? "outline" : undefined}
             className={via && !unknown ? undefined : "ibl-button-primary"}
             onClick={() => void markSent()}
-            disabled={done.isLoading || sending || !!refusal || tooLong}
+            disabled={!whole || done.isLoading || sending || !!refusal || tooLong}
           >
             {t("markSent")}
           </Button>

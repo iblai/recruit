@@ -800,10 +800,10 @@ mode see everyone's and the pages; close the handoff.
 
 **Acceptance Scenarios**:
 
-1. **Given** any member, **When** they press Needs you (with its count) in the sidebar, **Then** the page lists Students found, Handed to a person, Messages to send and Pages to approve, each with "· N". _(need-01, was R1)_
+1. **Given** any member, **When** they press Needs you (with its count) in the sidebar, **Then** the page lists People found, Handed to a person, Messages to send and Pages to approve, each with "· N". _(need-01, was R1, changed)_
 2. **Given** the page is loading, **Then** the SDK spinner shows alone. _(need-02, changed)_
 3. **Given** a list fails to load, **Then** that list shows the platform's message in its place; the pages list too. _(need-03, need-04, changed)_
-4. **Given** nothing waits, **Then** "Nothing needs you" / "Students found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here." _(need-05, changed)_
+4. **Given** nothing waits, **Then** "Nothing needs you" / "People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here." _(need-05, changed)_
 5. **Given** a counselor, **Then** only their own and unassigned items show, and every shortlist; an admin in Admin mode sees everyone's. _(need-06)_
 6. **Given** Admin mode, **Then** unpublished pages show with Review, which opens the editor. _(need-07)_
 7. **Given** the page is open, **When** a minute passes, **Then** the lists and the sidebar's count refresh; each list pages through the platform rather than stopping at 100. _(need-08, changed)_
@@ -1052,7 +1052,7 @@ saved search.
 1. **Given** no basis written, **Then** finding is off: Connectors says so, saved searches are disabled, and the tools refuse "Nothing saved. An admin must first write…". _(find-01, was R12)_
 2. **Given** a member asks to find students and the Chief of Staff has the limited Apify connector, **Then** it first confirms the program, place, class year and where to look, reads public posts (50 at most a call) and proposes a shortlist under Needs you. _(find-02)_
 3. **Given** no such connector, **Then** the Chief of Staff says so. _(find-03)_
-4. **Given** search results, **Then** the agent keeps only people who say in their own words that they want the program and the area, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic. _(find-04)_
+4. **Given** search results, **Then** the agent keeps only people who say in their own words that they are who the request describes, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic. _(find-04, changed)_
 5. **Given** a proposed shortlist, **Then** it holds 1 to 50 people, at most five shortlists wait at once, at most 200 people are proposed a day on the platform, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links are refused and counted. _(find-05)_
 6. **Given** someone passed over in the last 90 days, already waiting, or listed twice, **Then** they are left out and counted. _(find-06, was R10)_
 7. **Given** a handle already on file, **Then** review shows "Already on file" (a link) and it cannot be ticked. _(find-07)_
@@ -1077,7 +1077,7 @@ saved search.
 26. **Given** a basis, **When** the agent adds contacts with a published work address (counselors, advisers, published lists), **Then** each becomes an Inquiry marked found (source, basis, when) with no phone; an email already on file is skipped unchanged; at most 50 a call and 200 a day; it reports counts only. _(find-26)_
 27. **Given** a bad source, no basis or more than 50, **Then** "Nothing added. …" refuses. _(find-27)_
 28. **Given** such a contact, **When** outreach runs, **Then** they get one introduction email ending with who is writing, where the address was found, how to stop and the school's postal address. _(find-28)_
-29. **Given** a kept student who never had a message, **When** outreach runs, **Then** one first message is drafted for the channel they were found on, under 900 characters with the line "This is the admissions team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again."; a person sends it by hand from the school's account; nobody found on YouTube is written to; there is never a second one. _(find-29)_
+29. **Given** a kept student who never had a message, **When** outreach runs, **Then** one first message is drafted for the channel they were found on, under 900 characters with the line "This is the recruiter team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again."; a person sends it by hand from the school's account; nobody found on YouTube is written to; there is never a second one. _(find-29, changed)_
 30. **Given** a found prospect, **When** the record opens, **Then** Found shows the channel's @handle (opening the profile), "What they said" with Open post, "What was asked for", "Where the agent looked", "Why the school may write" and when. _(enr-01, changed)_
 31. **When** they press Enrich from <channel>, **Then** "Reading their <channel> profile…" shows while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; "Profile saved" confirms. _(enr-02)_
 32. **Given** a new read, **Then** it replaces the last one and fills program, city, state and class year only where they are empty. _(enr-03)_
@@ -1094,7 +1094,7 @@ saved search.
 43. **Given** an Apify connector on the Chief of Staff that is not limited to those scrapers, **Then** the card warns that it can run anything else. _(conn-09)_
 44. **Given** a limited connector whose key is stored for one person, **When** they press Share the key, **Then** "The Chief of Staff can use the key now." confirms. _(conn-10)_
 45. **Given** the connector's status cannot be read, **Then** the card shows the platform's message instead of no warning. _(conn-11, changed)_
-46. **Given** a basis, **When** they fill Program, Area, an optional Class year, How often (Every Monday at 7:00 or Every day at 7:00), Channels (all four by default) and an optional "Where to look" and press Save search, **Then** "<program> · <area> · <year>" is listed with its schedule and "Search saved" confirms. _(sched-07, was R12)_
+46. **Given** a basis, **When** they fill Who to look for, How often (Every Monday at 7:00 or Every day at 7:00), Channels (all four by default) and an optional "Where to look" and press Save search, **Then** the search is listed by its own words with its schedule and "Search saved" confirms. _(sched-07, was R12, changed)_
 47. **Given** no basis, **Then** "No search runs until an admin writes, under Connectors, why the school may contact people it finds." shows and the form is disabled. _(sched-08, was R12, changed)_
 48. **When** they press Run now, **Then** "It starts within a minute; who it finds waits under Needs you." shows. _(sched-09)_
 49. **When** they press Delete on a saved search, **Then** it is gone ("Search deleted"), or "That didn’t work" shows. _(sched-10, was R12, changed)_
@@ -1814,7 +1814,7 @@ start, open an outside link, and run a build locked to a platform.
   when they are kept again. This is recruit's only write outside its own scope.
 - **FR-197**: A student found on a social channel MUST get at most one message, a first one sent by
   hand on the channel they were found on (never on YouTube, never by email or text), under 900
-  characters with the line "This is the admissions team at <institution>. We saw your public post
+  characters with the line "This is the recruiter team at <institution>. We saw your public post
   on <channel>. If you would rather not hear from us, say so and we will not message you again."
 
 **Conversations and the scoreboard**

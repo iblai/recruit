@@ -12,6 +12,7 @@ import {
   foundPerson,
   handleOf,
   hasBasis,
+  lineBefore,
   lookGuide,
   namesHandle,
   postOn,
@@ -200,7 +201,7 @@ describe("a found person", () => {
 
   it("gets a line saying who writes, where they were seen, and how to stop", () => {
     expect(dmLine("Northfield University", "reddit")).toBe(
-      "This is the admissions team at Northfield University. We saw your public post on Reddit. If you would rather not hear from us, say so and we will not message you again.",
+      "This is the recruiter team at Northfield University. We saw your public post on Reddit. If you would rather not hear from us, say so and we will not message you again.",
     );
   });
 });
@@ -452,5 +453,23 @@ describe("the look guide", () => {
     );
     expect(lookGuide(["x"])).toBe("X: search terms, near a place when one is asked for.");
     expect(lookGuide([])).toBe("");
+  });
+});
+
+describe("the closing line as it read before", () => {
+  it("is the same line with the team's earlier name, for each channel", () => {
+    for (const p of PLATFORMS) {
+      const line = dmLine("Northfield University", p);
+      expect(line).toMatch(/^This is the recruiter team at Northfield University\. /);
+      expect(lineBefore(line)).toBe(
+        line.replace("This is the recruiter team at ", "This is the admissions team at "),
+      );
+    }
+  });
+
+  it("is nothing for a line that had no earlier wording", () => {
+    expect(lineBefore("")).toBe("");
+    expect(lineBefore("This message is from Northfield. We found your address…")).toBe("");
+    expect(lineBefore("PS: This is the recruiter team at Northfield.")).toBe("");
   });
 });
