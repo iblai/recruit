@@ -4,6 +4,7 @@ import {
   CHANNEL_CONNECTORS,
   FINDING_ACTORS,
   FINDING_CONNECTOR_URL,
+  attachedIds,
   checkPasses,
   connectorAddress,
   connectorBody,
@@ -13,6 +14,7 @@ import {
   isOurs,
   missingTools,
   notOurs,
+  onChannels,
 } from "@/lib/recruit/connectors";
 import { PLATFORMS } from "@/lib/recruit/found";
 
@@ -156,6 +158,27 @@ describe("each channel's connector (spec 007)", () => {
     expect(notOurs(row(16, "https://mail.example/mcp"), ids)).toBe(false);
     expect(notOurs(row(17, "not an address"), ids)).toBe(false);
     expect(notOurs(row(18), ids)).toBe(false);
+  });
+});
+
+describe("the channels that are on outside the card (FR-C11)", () => {
+  it("reads the connectors on an agent from ids or from rows, in a page or a plain list", () => {
+    expect(attachedIds([3, { id: 5, name: "Mail" }, "7", { name: "no id" }, null])).toEqual([3, 5]);
+    expect(attachedIds({ results: [{ id: 9 }, 11] })).toEqual([9, 11]);
+    for (const none of [undefined, null, "x", {}, { results: "x" }])
+      expect(attachedIds(none)).toEqual([]);
+  });
+
+  it("are those switched on whose connector recruit saved and the Chief of Staff holds", () => {
+    const settings = {
+      channels: { x: false, web: true },
+      channelServerIds: { instagram: 11, reddit: 12, x: 13, web: 15 },
+    };
+    // Instagram: on and attached. Reddit: on, not attached. X: attached, switched off.
+    // YouTube: on at first, with no connector. Web: switched on and attached.
+    expect(onChannels(settings, [11, 13, 15, 99])).toEqual(["instagram", "web"]);
+    expect(onChannels(settings, [])).toEqual([]);
+    expect(onChannels({}, [11, 12])).toEqual([]);
   });
 });
 

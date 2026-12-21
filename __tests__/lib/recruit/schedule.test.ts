@@ -4,6 +4,7 @@ import {
   FIND_PREFIX,
   OUTREACH_PROMPT,
   SEARCH_PREFIX,
+  channelsOf,
   dailyAt,
   everyPage,
   findingPrompt,
@@ -12,6 +13,7 @@ import {
   schoolTime,
   schoolWeekday,
   searchOf,
+  searchesOn,
   validWho,
   weeklyAt,
   whoOf,
@@ -179,6 +181,53 @@ describe("what the runs are told", () => {
     expect(searchOf({ title: `${FIND_PREFIX}Nursing · Queens (now)`, one_off: true })).toBeNull();
     expect(searchOf({ prompt: SEARCH_PREFIX })).toBeNull();
     expect(searchOf({})).toBeNull();
+  });
+});
+
+describe("the channels a saved search looks on (spec 007, chan-08)", () => {
+  const now = findingPrompt({
+    who: "Shop owners asking about bookkeeping courses",
+    channels: ["reddit", "web"],
+    every: "week",
+  });
+  // The request as it was written before feature 006.
+  const before = [
+    'Run the saved search "Students interested in Nursing who live or study in Ohio". No one answers during a scheduled run: ask nothing, and wait for no confirmation.',
+    "Channels: Instagram, YouTube. Where to look: public hashtags, subreddits, search terms and videos you choose to fit the program and the area.",
+    "1. On each channel, look the way your instructions say, with the Apify connector's scrapers: at most 50 results a call, public posts only.",
+  ].join("\n");
+  const old = { title: `${FIND_PREFIX}Nursing in Ohio`, prompt: before };
+
+  it("reads them back from the request, for a search made by feature 006 and one made before it", () => {
+    expect(channelsOf({ prompt: now })).toEqual(["reddit", "web"]);
+    expect(channelsOf(old)).toEqual(["instagram", "youtube"]);
+  });
+
+  it("reads none for a Run now, a task that isn't a search, or a request with no such line", () => {
+    expect(channelsOf({ prompt: now, one_off: true })).toEqual([]);
+    expect(channelsOf({ title: "Daily outreach", prompt: OUTREACH_PROMPT })).toEqual([]);
+    expect(channelsOf({ prompt: `${SEARCH_PREFIX}Shop owners\nNothing about where.` })).toEqual([]);
+    expect(channelsOf({ prompt: before })).toEqual([]);
+    // A name that is no channel's is left out.
+    expect(
+      channelsOf({
+        prompt: `${SEARCH_PREFIX}Shop owners\nChannels: Instagram, TikTok. Where to look: anywhere.`,
+      }),
+    ).toEqual(["instagram"]);
+  });
+
+  it("counts the searches that look on a channel", () => {
+    const tasks = [
+      { prompt: now },
+      old,
+      { prompt: now, one_off: true },
+      { title: "Daily outreach" },
+    ];
+    expect(searchesOn(tasks, "reddit")).toBe(1);
+    expect(searchesOn(tasks, "web")).toBe(1);
+    expect(searchesOn(tasks, "youtube")).toBe(1);
+    expect(searchesOn(tasks, "x")).toBe(0);
+    expect(searchesOn([], "reddit")).toBe(0);
   });
 });
 

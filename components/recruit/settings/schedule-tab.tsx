@@ -222,6 +222,7 @@ export function ScheduleTab() {
         agentId={agentId}
         basis={hasBasis(settings.foundBasis)}
         timeZone={settings.timeZone ?? ""}
+        settings={settings}
       />
       {/* The platform's task list fills a frame of its own height (sched-04). */}
       <div className="h-[36rem] overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">

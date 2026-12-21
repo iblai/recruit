@@ -1854,7 +1854,53 @@
       "keyShared": "The Chief of Staff can use the key now.",
       "save": "Save",
       "saved": "Saved",
-      "didntSave": "That didn’t save"
+      "didntSave": "That didn’t save",
+      "channels": {
+        "title": "Channels",
+        "on": "On · {n} tools",
+        "waiting": "Connect Apify to turn this on",
+        "rekey": "Replace the Apify key to turn this on",
+        "failing": "{channel} isn’t on: {why}",
+        "noTools": "the platform listed no tools",
+        "missingTools": "it doesn’t list {tools}",
+        "notKept": "the Chief of Staff’s connectors didn’t keep the change",
+        "offFailed": "{channel} wasn’t switched off: {why}",
+        "detached": "{channel} isn’t on: its connector isn’t on the Chief of Staff. Switch it off and on again.",
+        "leftOn": "{channel} was switched off, but its connector is on the Chief of Staff. Switch it off to take it off.",
+        "turnedOn": "{channel} is on · {n} tools",
+        "turnedOff": "{channel} is off",
+        "tooLong": "{channel} can’t be turned on: its connector’s address is longer than the platform holds.",
+        "offAsk": "{n, plural, one {# saved search looks} other {# saved searches look}} on {channel}. They will keep running and skip it."
+      },
+      "apify": {
+        "key": "Apify API key",
+        "hint": "Your Apify API token, for Instagram, Reddit, X and YouTube. X’s scrapers need a paid Apify plan.",
+        "connect": "Connect Apify",
+        "connected": "Apify connected · {n} channels on",
+        "connectedState": "Apify connected",
+        "failed": "Apify isn’t connected: {why}",
+        "replace": "Replace key",
+        "disconnect": "Disconnect",
+        "replaceAsk": "Every channel will use the new key from now on.",
+        "replaced": "Apify key replaced",
+        "disconnectAsk": "Instagram, Reddit, X and YouTube will stop finding people until Apify is connected again. Web isn’t touched.",
+        "disconnected": "Apify disconnected"
+      },
+      "firecrawl": {
+        "key": "Firecrawl API key (optional)",
+        "hint": "Web works without a key, within a daily limit every school on the platform shares. A key gives the school its own.",
+        "add": "Add key",
+        "added": "Firecrawl key added",
+        "addedNote": "With a key, Firecrawl also gives the Chief of Staff tools that look people and companies up. It is told never to use them.",
+        "failed": "The key wasn’t added: {why}",
+        "replace": "Replace key",
+        "remove": "Remove key",
+        "replaced": "Firecrawl key replaced",
+        "removed": "Firecrawl key removed",
+        "removeFailed": "The key wasn’t removed: {why}"
+      },
+      "notOurs": "{name} wasn’t set up by recruit: remove it in the list below, then connect here",
+      "stray": "{name} was made but couldn’t be saved or removed: remove it in the list below, then try again."
     }
   },
   "agentFrame": {
@@ -2067,7 +2113,8 @@
     "channels": "Channels",
     "where": "Where to look (optional)",
     "whereHint": "Hashtags, subreddits or search terms. Left empty, the Chief of Staff chooses.",
-    "save": "Save search"
+    "save": "Save search",
+    "noChannel": "Turn a channel on in Settings → Connectors first."
   },
   "house": {
     "upgrade": {

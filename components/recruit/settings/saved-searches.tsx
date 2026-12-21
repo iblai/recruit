@@ -16,7 +16,10 @@ import { SimpleSelect } from "@/components/crm/simple-select";
 import { changedFrom, useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
-import { CHANNELS, PLATFORMS } from "@/lib/recruit/found";
+import { platformFetch } from "@/lib/iblai/platform";
+import { attachedIds, onChannels } from "@/lib/recruit/connectors";
+import { CHANNELS, type FoundPlatform } from "@/lib/recruit/found";
+import type { RecruitSettings } from "@/lib/recruit/org-settings";
 import { isTimeZone } from "@/lib/recruit/landing-pages";
 import {
   dailyAt,
@@ -37,7 +40,13 @@ import {
 
 const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4";
 
-const BLANK: SavedSearch = { who: "", channels: [...PLATFORMS], where: "", every: "week" };
+/** What the form holds: every channel that is on is ticked until it is unticked here. */
+const BLANK = {
+  who: "",
+  where: "",
+  every: "week" as SavedSearch["every"],
+  unticked: [] as FoundPlatform[],
+};
 
 /** The scheduler's task names are unique (200 characters at most): the time makes each one its own. */
 const taskName = (title: string) => `${title.slice(0, 170)} ${new Date().toISOString()}`;
@@ -53,16 +62,18 @@ interface Task {
 /**
  * Settings → Schedule's saved searches (FR-194, sched-07 to sched-12, srch-01 to srch-15): searches
  * the Chief of Staff runs on the school's clock, each a platform task; every run ends in a shortlist
- * a person reviews.
+ * a person reviews. It offers the channels that are on (chan-17).
  */
 export function SavedSearches({
   agentId,
   basis,
   timeZone,
+  settings,
 }: {
   agentId: string;
   basis: boolean;
   timeZone: string;
+  settings: RecruitSettings;
 }) {
   const t = useTranslations("savedSearches");
   const { tenantKey, username, isAdmin } = useSession();
@@ -71,8 +82,11 @@ export function SavedSearches({
   const [remove] = useDeletePeriodicAgentMutation();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
-  const [form, setForm] = useState<SavedSearch>(BLANK);
+  const [form, setForm] = useState(BLANK);
   const [busy, setBusy] = useState(false);
+  // The connectors on the Chief of Staff; null until the platform answered.
+  const [attached, setAttached] = useState<number[] | null>(null);
+  const [attachedFailure, setAttachedFailure] = useState<unknown>(null);
   useHoldsEdits(changedFrom(BLANK, form));
   // The generated argument types leave out `userId`; the platform's path needs it.
   const identity = { org: tenantKey, userId: username } as { org: string; userId: string };
@@ -101,6 +115,23 @@ export function SavedSearches({
   useEffect(() => {
     if (tenantKey && username && agentId) void reload();
   }, [tenantKey, username, agentId, reload]);
+  useEffect(() => {
+    if (!tenantKey || !username || !agentId) return;
+    let live = true;
+    const enc = encodeURIComponent;
+    platformFetch<{ mcp_servers?: unknown }>(
+      `/api/ai-mentor/orgs/${enc(tenantKey)}/users/${enc(username)}/mentors/${enc(agentId)}/settings/`,
+    )
+      .then((s) => live && setAttached(attachedIds(s.mcp_servers)))
+      // Not known is said: no channel is offered on a guess.
+      .catch((error: unknown) => live && setAttachedFailure(error));
+    return () => {
+      live = false;
+    };
+  }, [tenantKey, username, agentId]);
+
+  const on = onChannels(settings, attached ?? []);
+  const ticked = on.filter((p) => !form.unticked.includes(p));
 
   const searches = tasks.flatMap((task) => {
     const read = searchOf(task);
@@ -109,7 +140,7 @@ export function SavedSearches({
   const zoned = isTimeZone(timeZone);
   const can = isAdmin && basis && !busy;
   const typed = !!form.who.trim();
-  const valid = validWho(form.who) && form.channels.length > 0;
+  const valid = validWho(form.who) && ticked.length > 0;
 
   const schedule = (title: string, prompt: string, when: Schedule, once: boolean) =>
     create({
@@ -155,7 +186,12 @@ export function SavedSearches({
     // 7:00 on the school's clock, never a guess (sched-13).
     if (!zoned) return toast.error(t("noZone"));
     return act(async () => {
-      const s = { ...form, who: whoOf(form.who), where: form.where?.trim() };
+      const s: SavedSearch = {
+        who: whoOf(form.who),
+        channels: ticked,
+        where: form.where.trim(),
+        every: form.every,
+      };
       await schedule(
         findingTitle(s),
         findingPrompt(s),
@@ -181,9 +217,9 @@ export function SavedSearches({
       </h2>
       <p className="text-sm text-gray-600">{t("body")}</p>
       {basis ? null : <p className="text-xs text-gray-600">{t("needBasis")}</p>}
-      {failure ? (
+      {(failure ?? attachedFailure) ? (
         <p role="alert" className="text-destructive text-sm">
-          {apiErrorMessage(failure)}
+          {apiErrorMessage(failure ?? attachedFailure)}
         </p>
       ) : null}
       {searches.length ? (
@@ -264,15 +300,15 @@ export function SavedSearches({
       <fieldset className="grid gap-1.5">
         <legend className="mb-1.5 text-sm font-medium text-gray-900">{t("channels")}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {PLATFORMS.map((p) => (
+          {on.map((p) => (
             <label key={p} className="flex items-center gap-2 text-sm text-gray-700">
               <Checkbox
-                checked={form.channels.includes(p)}
+                checked={!form.unticked.includes(p)}
                 disabled={!can}
-                onCheckedChange={(on) =>
+                onCheckedChange={(yes) =>
                   setForm({
                     ...form,
-                    channels: on ? [...form.channels, p] : form.channels.filter((c) => c !== p),
+                    unticked: yes ? form.unticked.filter((c) => c !== p) : [...form.unticked, p],
                   })
                 }
               />
@@ -280,6 +316,9 @@ export function SavedSearches({
             </label>
           ))}
         </div>
+        {basis && attached && !on.length ? (
+          <p className="text-muted-foreground text-xs">{t("noChannel")}</p>
+        ) : null}
       </fieldset>
       <div className="grid gap-1.5">
         <Label htmlFor="search-where">{t("where")}</Label>

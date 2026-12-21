@@ -77,7 +77,7 @@ import {
   zonedInstant,
   type LandingPage,
 } from "@/lib/recruit/landing-pages";
-import { cleanOrigins } from "@/lib/recruit/org-settings";
+import { channelOn, cleanOrigins } from "@/lib/recruit/org-settings";
 import {
   MAX_DUE,
   OVERDUE_DAYS,
@@ -1946,6 +1946,13 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
       let alreadyWaiting = 0;
       let passedRecently = 0;
       for (const r of raw) {
+        // The switch is read first: a channel an admin turned off proposes nobody (FR-C15).
+        const asked = (r as { platform?: unknown } | null)?.platform;
+        const off = PLATFORMS.find((p) => p === asked && !channelOn(ctx.settings, p));
+        if (off) {
+          refuse(`${CHANNELS[off].label} is switched off in Settings → Connectors.`);
+          continue;
+        }
         const c = cleanCandidate(r);
         if (typeof c === "string") {
           refuse(c);

@@ -51,10 +51,15 @@ const passedOn = (days: number, passed: string[]) => {
   return { ...a, metadata: { ...a.metadata, passed } };
 };
 
-async function platform({ activities = [] as Row[], persons = [] as Row[], basis = BASIS } = {}) {
+async function platform({
+  activities = [] as Row[],
+  persons = [] as Row[],
+  basis = BASIS,
+  channels = undefined as Row | undefined,
+} = {}) {
   const fake = fakePlatform({
     now: NOW.toISOString(),
-    settings: { foundBasis: basis },
+    settings: { foundBasis: basis, ...(channels && { channels }) },
     activities,
     persons,
   });
@@ -165,8 +170,42 @@ describe("shortlist_found_students", () => {
     expect(JSON.stringify(kept)).not.toMatch(/evil|m@x\.edu/);
   });
 
+  it("refuses a person on a channel that is switched off, before their own checks, and keeps the others", async () => {
+    const { call, made } = await platform({ channels: { reddit: false } });
+    const r = out(
+      await call({
+        people: [
+          maya,
+          { ...maya, handle: "not a handle" },
+          { ...maya, platform: "instagram", handle: "maya.park" },
+        ],
+      }),
+    );
+    expect(r).toMatchObject({
+      shortlisted: 1,
+      refused: { "Reddit is switched off in Settings → Connectors.": 2 },
+    });
+    expect(made()[0].metadata.shortlist.people).toEqual([
+      expect.objectContaining({ platform: "instagram", handle: "maya.park" }),
+    ]);
+  });
+
+  it("reads the four social channels on and the Web off while no switch was ever moved", async () => {
+    const { call } = await platform();
+    const on = ["instagram", "reddit", "x", "youtube"].map((p, i) => ({
+      ...maya,
+      platform: p,
+      handle: `maya_p${i}`,
+    }));
+    const r = out(await call({ people: [...on, { ...maya, platform: "web" }] }));
+    expect(r).toMatchObject({
+      shortlisted: 4,
+      refused: { "Web is switched off in Settings → Connectors.": 1 },
+    });
+  });
+
   it("refuses a person found on the Web for want of a handle", async () => {
-    const { call, made } = await platform();
+    const { call, made } = await platform({ channels: { web: true } });
     const page = {
       name: "Rosa Alvarez",
       platform: "web",

@@ -6,6 +6,7 @@
  */
 import config from "@/lib/iblai/config";
 import { CHANNELS, PLATFORMS, type FoundPlatform } from "@/lib/recruit/found";
+import { channelOn, channelServerId, type RecruitSettings } from "@/lib/recruit/org-settings";
 
 export const APIFY_HOST = "mcp.apify.com";
 export const FIRECRAWL_HOST = "mcp.firecrawl.dev";
@@ -91,6 +92,28 @@ export function notOurs(row: { id: number; url?: string }, ids: ChannelServerIds
   return [config.apifyMcpUrl(), config.firecrawlMcpUrl()].some(
     (base) => address === base || address.startsWith(`${base}?`) || address.startsWith(`${base}/`),
   );
+}
+
+/** The connector ids on an agent, as its settings list them: ids, or rows that carry one. */
+export function attachedIds(servers: unknown): number[] {
+  const rows = Array.isArray(servers)
+    ? servers
+    : ((servers as { results?: unknown } | null)?.results ?? []);
+  return (Array.isArray(rows) ? rows : []).flatMap((row) => {
+    const id = row && typeof row === "object" ? (row as { id?: unknown }).id : row;
+    return typeof id === "number" ? [id] : [];
+  });
+}
+
+/** The channels that are on outside the card: switched on, with recruit's connector on the Chief of Staff (FR-C11). */
+export function onChannels(
+  settings: Pick<RecruitSettings, "channels" | "channelServerIds">,
+  attached: readonly number[],
+): FoundPlatform[] {
+  return PLATFORMS.filter((p) => {
+    const id = channelServerId(settings, p);
+    return channelOn(settings, p) && id !== undefined && attached.includes(id);
+  });
 }
 
 /** Apify's server with all seven scrapers as tools: the address the card shows today. */

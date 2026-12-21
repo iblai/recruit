@@ -3,7 +3,7 @@
  * searches at 7:00, in the school's time zone. The platform's crontab runs in UTC and takes no zone,
  * so the hour is turned into UTC from the next day it comes round, and moves with daylight saving.
  */
-import { CHANNELS, lookGuide, type FoundPlatform } from "@/lib/recruit/found";
+import { CHANNELS, PLATFORMS, lookGuide, type FoundPlatform } from "@/lib/recruit/found";
 import { isTimeZone, wallTime, zonedInstant } from "@/lib/recruit/landing-pages";
 
 /** The task's name, and how the app finds it again. */
@@ -195,3 +195,17 @@ export function searchOf(task: {
     ? { line: title.slice(FIND_PREFIX.length), made: "before" }
     : null;
 }
+
+type SearchTask = Parameters<typeof searchOf>[0];
+
+/** The channels a saved search looks on, read back from its request's `Channels:` line; none for any other task. */
+export function channelsOf(task: SearchTask): FoundPlatform[] {
+  if (!searchOf(task)) return [];
+  const line = (task.prompt ?? "").split("\n").find((l) => l.startsWith("Channels: "));
+  const named = line?.slice("Channels: ".length).split(". ")[0].split(", ") ?? [];
+  return PLATFORMS.filter((p) => named.includes(CHANNELS[p].label));
+}
+
+/** How many of `tasks` are saved searches that look on `channel` (chan-08). */
+export const searchesOn = (tasks: readonly SearchTask[], channel: FoundPlatform) =>
+  tasks.filter((task) => channelsOf(task).includes(channel)).length;
