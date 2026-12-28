@@ -116,3 +116,13 @@ behaviours that mattered most were settled by reading.
   record, which stays behind.
 - **Decision**: the move counts the opted-out people under the earlier name and refuses the
   platform when there is one (FR-M03, mov-06). The demo workspace has none.
+
+## R11. What reading the demo platform showed (2026-12-29)
+
+- `pnpm probe` and the move's dry run both stop at their first authenticated call: the platform
+  answers `401 Invalid token` to the token in `iblai.env`. The public metadata read before it
+  passed and the move reached its check, so the platform holds settings under the earlier name.
+  A dry run needs the maintainer's own credential (T027).
+- The probe's checks that need no credential pass for the new address: the platform answers
+  `https://finder.iblai.me` on the session and token routes and takes a chat frame from it. The
+  address itself answers 404 until the domain exists (T026).

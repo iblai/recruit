@@ -77,12 +77,12 @@ Both stories stand on it.
 
 ## Phase 5: Polish & cross-cutting
 
-- [ ] T024 Run the audit of contracts/names.md; anything it prints is fixed and the gates run again; then delete the copy made in T003
-- [ ] T025 Amend nothing further in the constitution; confirm its Sync Impact Report's follow-up list matches what this feature changed
+- [x] T024 Run the audit of contracts/names.md; anything it prints is fixed and the gates run again; then delete the copy made in T003
+- [x] T025 Amend nothing further in the constitution; confirm its Sync Impact Report's follow-up list matches what this feature changed
 - [ ] T026 (maintainer) Outside the repo: make `finder.iblai.me` and keep the earlier domain serving the same deployment; set `NEXT_PUBLIC_APP_URL`; rename the repository and rename or delete its remote branch that carries the earlier name; move the product page; remake the Windows test certificate; check `.env.local`
-- [ ] T027 (maintainer) For each platform that used the app before, right after the deploy: quickstart §3. The first real run proves research R3 and R4; a refusal there stops it and is reported. Then `pnpm seed:demo` on the demo platform and the tutorial's page made again by hand
+- [ ] T027 (maintainer) For each platform that used the app before, right after the deploy: quickstart §3. The first real run proves research R3 and R4; a refusal there stops it and is reported. Then `pnpm seed:demo` on the demo platform and the tutorial's page made again by hand. The token in `iblai.env` is refused today (research R11): the dry run was not driven in the session that built this
 - [ ] T028 (maintainer) Retake the tutorial's screenshots under `docs/images/` and look at the icons in `public/`, which no search reads
-- [ ] T029 Report what was verified for the knowledge base, under project `finder`: the maintainer's decisions of 2026-12-29, the two platform behaviours refuted by reading with their rechecks, the trap that hid the first one, and what the move's first run returned
+- [x] T029 Report what was verified for the knowledge base, under project `finder`: the maintainer's decisions of 2026-12-29, the two platform behaviours refuted by reading with their rechecks, the trap that hid the first one, and what the move's first run returned
 - [ ] T030 The Chrome pass of quickstart §4, through `claude --chrome`: `ren-01` to `ren-03`, `mov-03` to `mov-05`, every checkpoint whose words changed, and every sidebar page as an admin and as a member. Not possible in a session without the `claude-in-chrome` tools: the report says so
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
 - [ ] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
