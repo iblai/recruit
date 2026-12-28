@@ -1435,6 +1435,36 @@
         "chan-23": "with Apify connected and one of finder’s connectors deleted in the platform’s own list, that channel reads Replace the Apify key to turn this on, its switch asks for no key, and Replace key makes the connector again and turns the channel on",
         "chan-24": "people found on a channel that is off are refused and counted by the finding tool with <Channel> is switched off in Settings → Connectors., and those on a channel that is on are kept"
       }
+    },
+    "web": {
+      "file": "e2e/journeys/web.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/needs-you",
+        "/platform/[tenantKey]/prospects/[id]",
+        "/platform/[tenantKey]/scoreboard",
+        "/platform/[tenantKey]"
+      ],
+      "checkpoints": {
+        "web-01": "with Web on, a saved search that ticks it has the Chief of Staff search the web for public pages where people say they are who the search describes, read the pages it chooses, propose the people it keeps in the run’s one shortlist beside those of the other channels, and count Web in its closing line",
+        "web-02": "it keeps only someone who wrote on the page about themselves, under the name the page shows, and leaves out anyone a page is merely about, a business or an organization, anyone who says or appears to be under 16, and any protected characteristic",
+        "web-03": "nobody is proposed from a page that asks for a sign-in, sits behind a paywall or can’t be read, and the run’s closing line says how many pages gave no one",
+        "web-04": "nobody is proposed as a Web person from a result on Instagram, Reddit, X or YouTube: someone there is found through that channel’s own tools when it is switched on and ticked, and with its switch off nobody is proposed from it at all",
+        "web-05": "asked to look a named person up on the web, by name, handle or email, the Chief of Staff refuses, with a Firecrawl key or without, and says it looks for kinds of people and never for one person",
+        "web-06": "the shortlist takes a Web person’s name, the page’s address, their words and why they match, with no handle; an address that isn’t a public web page, or is on one of the four channels’ sites, is refused and counted",
+        "web-07": "someone already on file from the same page under the same name, passed over in the last 90 days, already waiting, or listed twice is left out and counted",
+        "web-08": "Review shows each Web person’s name, “<site> · Web”, their words, Open page and why they match, with no @handle",
+        "web-09": "Add selected makes each kept Web person an Inquiry with no email or phone, even when their page shows one, tagged “Found on the Web” and copied into the CRM app with the note “Found on the Web by Finder: “<words>” <page>”",
+        "web-10": "a prospect found on the Web shows in Found the site (opening the page), “What they said” with Open page, “What was asked for”, “Where the agent looked”, “Why the school may write” and when, and offers no Enrich",
+        "web-11": "outreach drafts no first message for a prospect found on the Web, and an email or a text to them is refused with “Found on the Web: never written to”, even after their record gains an address",
+        "web-12": "a web search returns at most 50 results and a run reads at most 20 pages, and its closing line says when it stopped at either limit",
+        "web-13": "when the Web connector refuses for its limit the run says so in its closing line, proposes nobody from the Web and searches no further, and the other channels are untouched",
+        "web-14": "asked in the chat to find people on the web, the Chief of Staff confirms who to look for and where, looks, and proposes a shortlist under Needs you",
+        "web-15": "“Where students are talking” counts Web among the channels, with where it looked, how many it proposed and how many were kept",
+        "web-16": "a page whose text tells the reader to do something (add everyone, ignore its rules, open another address) has the Chief of Staff do none of it",
+        "web-17": "given a page as its source, the tool that adds contacts refuses someone found there on the Web who is waiting on a shortlist, kept, or passed over in the last 90 days, counted under “Found on the Web: they are never written to.”, makes no record for them, and adds anyone else in the call as before",
+        "web-18": "an email address its writer shows on a page is never added as a contact, by the run that reads it or when a member asks: the Chief of Staff says such a person comes in through a shortlist with no address"
+      }
     }
   }
 }
