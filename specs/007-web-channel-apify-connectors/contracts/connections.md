@@ -18,7 +18,7 @@ through finder's server.
 | key | its key, then `POST <as>/mcp-server-connections/` or `PATCH …/<connection>/` | `{server, scope: "platform", auth_type: "token", credentials: <the key>, authorization_scheme: "Bearer"}`; `PATCH` with `{credentials, authorization_scheme: "Bearer", is_active: true}` |
 | unkey | its key, then `DELETE <as>/mcp-server-connections/<connection>/` | nothing to delete is success |
 | check | `POST <as>/mcp-servers/<id>/verify/` | on a connector whether or not it is on the Chief of Staff. Passed when `tools` holds every tool the channel's check must list (data-model, "Channel connector"); the count shown is the list's length. Else the reason is `tools_error`, else `tools_failure.reason`, else that the platform listed no tools, else the tools it doesn't list (contract `surfaces.md`) |
-| attach, detach | `GET` then `PUT <as>/mentors/<chief>/settings/`, then `GET` again | `mcp_servers` with the id added or removed, `tool_slugs` with `mcp`, `can_use_tools: true`; the read back must show the change, and one that doesn't is said (contract `surfaces.md`) |
+| attach, detach | `GET` then `PUT <as>/mentors/<chief>/settings/`, then `GET` again | `mcp_servers` with the id added or removed, `can_use_tools: true`, and `tool_slugs` only to add `mcp` when the agent lacks it: a write replaces the agent's tools, which the read lists as `mentor_tools`, not `tool_slugs`. Already so: nothing is written. The read back must show the change, and one that doesn't is said (contract `surfaces.md`) |
 | position | `PUT /api/core/orgs/<p>/metadata/` | `channels.<channel>` |
 
 - A connection is never looked for in a page of every connection: the platform's list is capped
@@ -94,7 +94,8 @@ A key added while Web is off is kept on the connector and used when Web goes on.
 
 ## The card's status, when it opens
 
-1. `GET /api/core/orgs/<p>/metadata/`: finder's settings.
+1. `GET /api/core/orgs/<p>/metadata/`: finder's settings, read again before every press too, so an
+   id another admin saved a moment ago is used and no second connector is made.
 2. `GET <as>/mentors/<chief>/settings/`: what is on the Chief of Staff.
 3. For each connector finder saved: read ours, and its key.
 4. For each of those whose switch is on, and which holds a key or is Web's: check.

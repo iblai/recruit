@@ -34,6 +34,7 @@ Below them, in place of the address, Copy and Share the key:
 | `channels.turnedOff` | {channel} is off | toast |
 | `channels.tooLong` | {channel} can’t be turned on: its connector’s address is longer than the platform holds. | where they pressed (FR-C07) |
 | `channels.offAsk` | {n} saved searches look on {channel}. They will keep running and skip it. | the confirmation before a channel goes off |
+| `channels.switchOff` | Switch {channel} off | that confirmation’s title and button |
 | `apify.key` | Apify API key | the field's label, masked |
 | `apify.hint` | Your Apify API token, for Instagram, Reddit, X and YouTube. X’s scrapers need a paid Apify plan. | under the field |
 | `apify.connect` | Connect Apify | the button |
@@ -45,6 +46,7 @@ Below them, in place of the address, Copy and Share the key:
 | `apify.replaced` | Apify key replaced | toast |
 | `apify.disconnectAsk` | Instagram, Reddit, X and YouTube will stop finding people until Apify is connected again. Web isn’t touched. | the confirmation before Disconnect |
 | `apify.disconnected` | Apify disconnected | toast |
+| `apify.disconnectFailed` | Apify wasn’t disconnected: {why} | where they pressed |
 | `firecrawl.key` | Firecrawl API key (optional) | the field's label, masked, under Web’s row |
 | `firecrawl.hint` | Web works without a key, within a daily limit every school on the platform shares. A key gives the school its own. | under the field |
 | `firecrawl.add` | Add key | the button |
@@ -68,9 +70,15 @@ platform's own connector list below the cards (conn-12).
   line the card's title starts on, and the switches end on the line the card's buttons end on.
 - The Apify key's field is above the rows and the Firecrawl key's is under Web's row. Both
   start on the line the rows start on.
-- A switch is disabled while its own calls run, and for anyone who isn't an admin in Admin mode.
+- Save stands under "Why the school may contact people it finds", which is all it saves: every
+  press on the channels acts at once.
+- Once Apify is connected its field goes; Replace key asks for the new key in its confirmation. The
+  Web's Replace key does the same, and Remove key acts at once.
+- Every switch and key is disabled while one press runs, since each changes the same list on the
+  Chief of Staff, and for anyone who isn't an admin in Admin mode.
 - The confirmation before a channel goes off (`channels.offAsk`) is the card's, and shows only
-  when at least one saved search looks there.
+  when at least one saved search looks there. A connector left on (`channels.leftOn`) is taken off
+  with no question: the searches already skip that channel.
 
 ## Settings → Schedule → Saved searches (feature 006's form)
 

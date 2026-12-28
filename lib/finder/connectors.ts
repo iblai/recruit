@@ -1,8 +1,7 @@
 /**
  * Finder's connector for each channel (reference: Channels): the tools it names, its address and
  * name, the length the platform's field holds, when the platform's check passes, and which
- * connectors on the Chief of Staff are finder's own. Below it, what the card as it is today says
- * about an Apify connector: its name and host, never its address (some carry a token). Pure.
+ * connectors on the Chief of Staff are finder's own, or could run anything on Apify. Pure.
  */
 import config from "@/lib/iblai/config";
 import { CHANNELS, PLATFORMS, type FoundPlatform } from "@/lib/finder/found";
@@ -81,17 +80,30 @@ export type ChannelServerIds = Partial<Record<FoundPlatform, number>>;
 /** Whether finder made this connector: only an id it saved says so. */
 export const isOurs = (id: number, ids: ChannelServerIds) => Object.values(ids).includes(id);
 
+/** Whether `address` is on `host`, or at `base`: a build pointed at stand-ins shares one host among them. */
+function isAt(address: string, host: string, base: string): boolean {
+  if (!URL.canParse(address)) return false;
+  return (
+    new URL(address).host === host ||
+    address === base ||
+    address.startsWith(`${base}?`) ||
+    address.startsWith(`${base}/`)
+  );
+}
+const atApify = (address: string) => isAt(address, APIFY_HOST, config.apifyMcpUrl());
+
 /** Whether `row` is an Apify or Firecrawl connector finder didn't make: named on the card, never changed. */
 export function notOurs(row: { id: number; url?: string }, ids: ChannelServerIds): boolean {
   if (isOurs(row.id, ids)) return false;
   const address = row.url ?? "";
-  if (!URL.canParse(address)) return false;
-  const { host } = new URL(address);
-  if (host === APIFY_HOST || host === FIRECRAWL_HOST) return true;
-  // A build pointed at stand-ins shares one host among them: there the address tells.
-  return [config.apifyMcpUrl(), config.firecrawlMcpUrl()].some(
-    (base) => address === base || address.startsWith(`${base}?`) || address.startsWith(`${base}/`),
-  );
+  return atApify(address) || isAt(address, FIRECRAWL_HOST, config.firecrawlMcpUrl());
+}
+
+/** Whether an Apify connector can run more than the scrapers finding uses (conn-09): a category, `call-actor` or any other Actor isn't finding. */
+export function runsAnything(address: string): boolean {
+  if (!atApify(address)) return false;
+  const tools = (new URL(address).searchParams.get("tools") ?? "").split(",").filter(Boolean);
+  return !tools.length || tools.some((tool) => !FINDING_ACTORS.includes(tool));
 }
 
 /** The connector ids on an agent, as its settings list them: ids, or rows that carry one. */
@@ -114,47 +126,4 @@ export function onChannels(
     const id = channelServerId(settings, p);
     return channelOn(settings, p) && id !== undefined && attached.includes(id);
   });
-}
-
-/** Apify's server with all seven scrapers as tools: the address the card shows today. */
-export const FINDING_CONNECTOR_URL = `https://${APIFY_HOST}?tools=${FINDING_ACTORS.join(",")}`;
-
-export interface Connector {
-  id: number;
-  name: string;
-  host: string;
-  /** For Apify: whether its address names only the scrapers finding uses; null for any other host. */
-  pinned: boolean | null;
-  /** For Apify: whether its key is stored for one person, so the platform never sends it; null for any other host. */
-  keyIgnored: boolean | null;
-}
-
-/** A connector as the platform lists it, reduced to what may be shown. */
-export function connectorOf(row: {
-  id: number;
-  name?: string;
-  url?: string;
-  auth_type?: string;
-  auth_scope?: string;
-  credentials?: unknown;
-}): Connector {
-  let url: URL | null = null;
-  try {
-    url = new URL(row.url ?? "");
-  } catch {
-    // An address that doesn't parse has no host to show.
-  }
-  const apify = url?.host === APIFY_HOST;
-  const tools = (url?.searchParams.get("tools") ?? "").split(",").filter(Boolean);
-  return {
-    id: row.id,
-    name: row.name ?? "",
-    host: url?.host ?? "",
-    // A category, `call-actor` or any other Actor (one that browses, or sends messages) isn't finding.
-    pinned: apify ? tools.length > 0 && tools.every((t) => FINDING_ACTORS.includes(t)) : null,
-    // The SDK saves an API-key connector with a `user` scope, where the platform never sends its key.
-    keyIgnored: apify
-      ? row.auth_type === "token" && !!row.credentials && row.auth_scope !== "platform"
-      : null,
-  };
 }

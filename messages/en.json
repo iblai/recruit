@@ -1838,20 +1838,13 @@
     "notAMailbox": "Choose the school’s mail connector, not finder’s own tools.",
     "finding": {
       "title": "Finding students",
-      "body": "The Chief of Staff can look for students who say in public that they want your programs, through an Apify connector limited to the scrapers below. A person reviews every shortlist.",
+      "body": "The Chief of Staff can look for students who say in public that they want your programs, on the channels switched on below. A person reviews every shortlist.",
       "basis": "Why the school may contact people it finds",
       "basisLength": "Write 10 to 300 characters, or leave it empty to turn finding off.",
       "basisHint": "Shown on every shortlist and saved with everyone kept.",
       "off": "Finding is off until this is written.",
-      "address": "Connector address (Apify, limited to the seven scrapers)",
-      "copy": "Copy",
-      "copied": "Copied",
-      "addressHint": "Add it as a connector on the Chief of Staff below. X’s scrapers need a paid Apify plan.",
       "statusFailed": "Finder couldn’t read the Chief of Staff’s connectors: {why}",
-      "open": "{name} can run anything on Apify, not only the scrapers. Replace its address with the one above.",
-      "keyIgnored": "{name} keeps its key for one person, so the Chief of Staff can’t use it.",
-      "shareKey": "Share the key",
-      "keyShared": "The Chief of Staff can use the key now.",
+      "open": "{name} can run anything on Apify, not only the scrapers.",
       "save": "Save",
       "saved": "Saved",
       "didntSave": "That didn’t save",
@@ -1870,6 +1863,7 @@
         "turnedOn": "{channel} is on · {n} tools",
         "turnedOff": "{channel} is off",
         "tooLong": "{channel} can’t be turned on: its connector’s address is longer than the platform holds.",
+        "switchOff": "Switch {channel} off",
         "offAsk": "{n, plural, one {# saved search looks} other {# saved searches look}} on {channel}. They will keep running and skip it."
       },
       "apify": {
@@ -1884,7 +1878,8 @@
         "replaceAsk": "Every channel will use the new key from now on.",
         "replaced": "Apify key replaced",
         "disconnectAsk": "Instagram, Reddit, X and YouTube will stop finding people until Apify is connected again. Web isn’t touched.",
-        "disconnected": "Apify disconnected"
+        "disconnected": "Apify disconnected",
+        "disconnectFailed": "Apify wasn’t disconnected: {why}"
       },
       "firecrawl": {
         "key": "Firecrawl API key (optional)",

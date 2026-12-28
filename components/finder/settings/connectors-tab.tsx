@@ -5,17 +5,15 @@ import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { McpTab } from "@iblai/iblai-js/web-containers/next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { AgentFrame } from "@/components/finder/agent-frame";
+import { FindingChannels } from "@/components/finder/settings/finding-channels";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
-import { platformFetch, rowsOf } from "@/lib/iblai/platform";
-import { FINDING_CONNECTOR_URL, connectorOf, type Connector } from "@/lib/finder/connectors";
 import { BASIS_LENGTH, hasBasis } from "@/lib/finder/found";
 import { NotAMailbox, mailConnectors, setupOutbox } from "@/lib/finder/outbox";
 import { useFinderSettings } from "@/lib/finder/use-finder-settings";
@@ -156,40 +154,15 @@ function Mail({ chiefId }: { chiefId: string }) {
 }
 
 /**
- * Why the school may contact people it finds, and the connector limited to finding them (FR-190,
- * conn-07 to conn-11): finding stays off until the basis is written.
+ * Why the school may contact people it finds, and the channels it looks on (FR-190, conn-07 to
+ * conn-11, chan-01 to chan-24): finding stays off until the basis is written.
  */
 function Finding({ chiefId }: { chiefId: string }) {
   const t = useTranslations("connectors.finding");
-  const { tenantKey, username, isAdmin } = useSession();
+  const { isAdmin } = useSession();
   const { settings, update, refetch } = useFinderSettings();
   const [basis, setBasis] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The Apify connectors on the Chief of Staff; read again after a key is shared.
-  const [apify, setApify] = useState<Connector[] | null>(null);
-  const [statusError, setStatusError] = useState<unknown>(null);
-  const [reads, setReads] = useState(0);
-  const base = `/api/ai-mentor/orgs/${encodeURIComponent(tenantKey)}/users/${encodeURIComponent(username)}`;
-
-  useEffect(() => {
-    let live = true;
-    platformFetch<{ mcp_servers?: unknown }>(
-      `${base}/mentors/${encodeURIComponent(chiefId)}/settings/`,
-    )
-      .then((s) => {
-        if (!live) return;
-        const rows = rowsOf(s.mcp_servers as { results?: unknown[] } | unknown[]).filter(
-          (r): r is { id: number } => !!r && typeof r === "object" && "id" in r,
-        );
-        setApify(rows.map(connectorOf).filter((c) => c.pinned !== null));
-        setStatusError(null);
-      })
-      // Not known is said, never shown as no warning (conn-11).
-      .catch((e: unknown) => live && setStatusError(e));
-    return () => {
-      live = false;
-    };
-  }, [base, chiefId, reads]);
 
   const text = (basis ?? settings.foundBasis ?? "").trim();
   useHoldsEdits(text !== (settings.foundBasis ?? "").trim());
@@ -205,23 +178,6 @@ function Finding({ chiefId }: { chiefId: string }) {
       }
     } catch (e) {
       toast.error(t("didntSave"), { description: apiErrorMessage(e, "") || undefined });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Only a connector limited to the scrapers, with a key one person holds: the platform then sends it for everyone.
-  const shareKey = async (c: Connector) => {
-    setBusy(true);
-    try {
-      await platformFetch(`${base}/mcp-servers/${c.id}/`, {
-        method: "PATCH",
-        body: { auth_scope: "platform" },
-      });
-      toast.success(t("keyShared"));
-      setReads((n) => n + 1);
-    } catch (e) {
-      toast.error(apiErrorMessage(e, t("didntSave")));
     } finally {
       setBusy(false);
     }
@@ -258,59 +214,6 @@ function Finding({ chiefId }: { chiefId: string }) {
               : t("off")}
         </p>
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="finding-address">{t("address")}</Label>
-        <div className="flex gap-2">
-          <Input
-            id="finding-address"
-            readOnly
-            value={FINDING_CONNECTOR_URL}
-            aria-describedby="finding-address-hint"
-            className="h-9 font-mono text-xs"
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9"
-            onClick={async () => {
-              await navigator.clipboard.writeText(FINDING_CONNECTOR_URL);
-              toast.success(t("copied"));
-            }}
-          >
-            {t("copy")}
-          </Button>
-        </div>
-        <p id="finding-address-hint" className="text-muted-foreground text-xs">
-          {t("addressHint")}
-        </p>
-        {statusError ? (
-          <p role="alert" className="text-destructive text-xs">
-            {t("statusFailed", { why: apiErrorMessage(statusError) })}
-          </p>
-        ) : null}
-        {(apify ?? [])
-          .filter((c) => c.pinned === false)
-          .map((c) => (
-            <p key={c.id} className="text-xs text-gray-700">
-              {t("open", { name: c.name })}
-            </p>
-          ))}
-        {(apify ?? [])
-          .filter((c) => c.pinned && c.keyIgnored)
-          .map((c) => (
-            <div key={c.id} className="flex flex-wrap items-center gap-2">
-              <p className="text-xs text-gray-700">{t("keyIgnored", { name: c.name })}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy || !isAdmin}
-                onClick={() => void shareKey(c)}
-              >
-                {t("shareKey")}
-              </Button>
-            </div>
-          ))}
-      </div>
       <div>
         <Button
           size="sm"
@@ -321,6 +224,7 @@ function Finding({ chiefId }: { chiefId: string }) {
           {t("save")}
         </Button>
       </div>
+      <FindingChannels chiefId={chiefId} />
     </section>
   );
 }

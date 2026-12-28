@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import {
   useCreatePeriodicAgentMutation,
   useDeletePeriodicAgentMutation,
-  useLazyGetPeriodicAgentsQuery,
 } from "@iblai/iblai-js/data-layer";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,7 +22,6 @@ import type { FinderSettings } from "@/lib/finder/org-settings";
 import { isTimeZone } from "@/lib/finder/landing-pages";
 import {
   dailyAt,
-  everyPage,
   findingPrompt,
   findingTitle,
   rightAway,
@@ -33,10 +31,10 @@ import {
   validWho,
   weeklyAt,
   whoOf,
-  type Crontab,
   type SavedSearch,
   type Schedule,
 } from "@/lib/finder/schedule";
+import { SAVED, useSearchTasks, type Task } from "@/lib/finder/use-search-tasks";
 
 const card = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4";
 
@@ -50,14 +48,6 @@ const BLANK = {
 
 /** The scheduler's task names are unique (200 characters at most): the time makes each one its own. */
 const taskName = (title: string) => `${title.slice(0, 170)} ${new Date().toISOString()}`;
-
-interface Task {
-  id: number;
-  title: string;
-  prompt?: string;
-  one_off: boolean;
-  task?: { crontab?: Partial<Crontab> | null } | null;
-}
 
 /**
  * Settings → Schedule's saved searches (FR-194, sched-07 to sched-12, srch-01 to srch-15): searches
@@ -77,7 +67,7 @@ export function SavedSearches({
 }) {
   const t = useTranslations("savedSearches");
   const { tenantKey, username, isAdmin } = useSession();
-  const [ask] = useLazyGetPeriodicAgentsQuery();
+  const every = useSearchTasks(agentId);
   const [create] = useCreatePeriodicAgentMutation();
   const [remove] = useDeletePeriodicAgentMutation();
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -91,21 +81,9 @@ export function SavedSearches({
   // The generated argument types leave out `userId`; the platform's path needs it.
   const identity = { org: tenantKey, userId: username } as { org: string; userId: string };
 
-  /** Every page of the Chief of Staff's tasks the platform's own filters keep. */
-  const every = useCallback(
-    (filter: Record<string, unknown>) =>
-      everyPage<Task>((page) =>
-        ask(
-          { org: tenantKey, userId: username, mentorId: agentId, page, ...filter } as never,
-          false,
-        ).unwrap(),
-      ),
-    [ask, tenantKey, username, agentId],
-  );
-  // Enabled leaves out what Run now spent; both kinds of search hold these words in their request.
   const reload = useCallback(async () => {
     try {
-      setTasks(await every({ enabled: true, search: "saved search" }));
+      setTasks(await every(SAVED));
       setFailure(null);
     } catch (error) {
       setTasks([]);

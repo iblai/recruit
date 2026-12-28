@@ -3,17 +3,16 @@ import {
   ADDRESS_MAX,
   CHANNEL_CONNECTORS,
   FINDING_ACTORS,
-  FINDING_CONNECTOR_URL,
   attachedIds,
   checkPasses,
   connectorAddress,
   connectorBody,
   connectorName,
-  connectorOf,
   fitsAddress,
   isOurs,
   missingTools,
   notOurs,
+  runsAnything,
   onChannels,
 } from "@/lib/finder/connectors";
 import { PLATFORMS } from "@/lib/finder/found";
@@ -182,84 +181,32 @@ describe("the channels that are on outside the card (FR-C11)", () => {
   });
 });
 
-describe("connectorOf", () => {
-  const of = (url: string) => connectorOf({ id: 1, name: "Apify", url });
-
-  it("shows a connector's host and never its address or its key", () => {
-    const out = connectorOf({
-      id: 4,
-      name: "Mail",
-      url: "https://mail.example/mcp?key=secret",
-      credentials: "secret-key",
-    });
-    expect(out).toEqual({
-      id: 4,
-      name: "Mail",
-      host: "mail.example",
-      pinned: null,
-      keyIgnored: null,
-    });
-    expect(JSON.stringify(out)).not.toMatch(/secret/);
+describe("an Apify connector finder didn't make (conn-09)", () => {
+  it("runs only finding's scrapers when every tool it names is one of the seven", () => {
+    const seven = `https://mcp.apify.com?tools=${FINDING_ACTORS.join(",")}`;
+    for (const limited of [
+      seven,
+      "https://mcp.apify.com/?tools=apify/instagram-scraper",
+      "https://mcp.apify.com/?tools=apidojo/tweet-scraper,streamers/youtube-comments-scraper",
+    ])
+      expect(runsAnything(limited)).toBe(false);
   });
 
-  it("says when an Apify connector's own key is never sent: an API key with any scope but the platform's", () => {
-    const key = (auth_scope: string, credentials: unknown = "k") =>
-      connectorOf({
-        id: 3,
-        url: FINDING_CONNECTOR_URL,
-        auth_type: "token",
-        auth_scope,
-        credentials,
-      }).keyIgnored;
-    // What the SDK's Add Connector saves for an API key.
-    expect(key("user")).toBe(true);
-    expect(key("mentor")).toBe(true);
-    expect(key("platform")).toBe(false);
-    expect(key("user", "")).toBe(false);
-    expect(
-      connectorOf({ id: 5, url: "https://other.example/mcp", auth_type: "token", credentials: "k" })
-        .keyIgnored,
-    ).toBeNull();
+  it("can run anything with another Actor, a category, a tool name or none named", () => {
+    for (const open of [
+      // One browses anywhere, one sends DMs.
+      "https://mcp.apify.com/?tools=apify/rag-web-browser",
+      "https://mcp.apify.com/?tools=apify/instagram-scraper,someone/instagram-dm-sender",
+      "https://mcp.apify.com",
+      "https://mcp.apify.com/?tools=",
+      "https://mcp.apify.com/?tools=actors,apify/instagram-scraper",
+      "https://mcp.apify.com/?tools=apify/instagram-scraper,call-actor",
+    ])
+      expect(runsAnything(open)).toBe(true);
   });
 
-  it("calls an Apify connector limited only when every tool it names is one of the scrapers", () => {
-    expect(of(FINDING_CONNECTOR_URL).pinned).toBe(true);
-    expect(of("https://mcp.apify.com/?tools=apify/instagram-scraper").pinned).toBe(true);
-    // X and YouTube's scrapers, and an older address with only the first three, are limited too.
-    expect(
-      of("https://mcp.apify.com/?tools=apidojo/tweet-scraper,streamers/youtube-comments-scraper")
-        .pinned,
-    ).toBe(true);
-    expect(
-      of(
-        "https://mcp.apify.com?tools=apify/instagram-scraper,apify/instagram-hashtag-scraper,trudax/reddit-scraper-lite",
-      ).pinned,
-    ).toBe(true);
-    expect(FINDING_CONNECTOR_URL).toContain(
-      "apidojo/twitter-user-scraper,streamers/youtube-scraper",
-    );
-    // Another Actor is not finding students: one browses anywhere, one sends DMs.
-    expect(of("https://mcp.apify.com/?tools=apify/rag-web-browser").pinned).toBe(false);
-    expect(
-      of("https://mcp.apify.com/?tools=apify/instagram-scraper,someone/instagram-dm-sender").pinned,
-    ).toBe(false);
-    // Apify's default set, a category and a tool name can each run any Actor.
-    expect(of("https://mcp.apify.com").pinned).toBe(false);
-    expect(of("https://mcp.apify.com/?tools=").pinned).toBe(false);
-    expect(of("https://mcp.apify.com/?tools=actors,apify/instagram-scraper").pinned).toBe(false);
-    expect(of("https://mcp.apify.com/?tools=apify/instagram-scraper,call-actor").pinned).toBe(
-      false,
-    );
-  });
-
-  it("says nothing about limits for another host, or an address it cannot read", () => {
-    expect(of("https://evil.example/?tools=apify/instagram-scraper").pinned).toBeNull();
-    expect(connectorOf({ id: 2 })).toEqual({
-      id: 2,
-      name: "",
-      host: "",
-      pinned: null,
-      keyIgnored: null,
-    });
+  it("is said of no other host, nor of an address it can't read", () => {
+    for (const other of ["https://evil.example/?tools=apify/rag-web-browser", "not an address", ""])
+      expect(runsAnything(other)).toBe(false);
   });
 });
