@@ -1401,6 +1401,10 @@
         "mov-11": {
           "description": "the people who asked not to be contacted under the earlier name are carried into finder’s scope with who they are and the mark, once however often it runs; one already there by the same email is marked; nobody else is copied",
           "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-12": {
+          "description": "a credential that may not list the platform’s keys still finishes the move, naming the two earlier keys as left and how to remove them; a run that stops says whether it had written anything",
+          "proof": "__tests__/move-app.test.ts"
         }
       }
     }

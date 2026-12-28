@@ -19,6 +19,8 @@ for (const file of [".env.local", "iblai.env"]) if (existsSync(file)) process.lo
 const USAGE =
   "Usage: pnpm move:app --platform <key> --username <admin> --from <earlier name> [--dry-run] [--replace]";
 
+const DISPLACED = "Displaced, and still on the platform: delete what is not wanted";
+
 function list(title: string, rows: string[]) {
   if (!rows.length) return;
   console.log(`\n${title}`);
@@ -32,7 +34,7 @@ function print(report: MoveReport, platform: string, from: string) {
   list("Already as it should be", report.done);
   list("Left until a press", report.left);
   list("Only the platform can remove", report.platformOnly);
-  list("Displaced, and still on the platform: delete what is not wanted", report.displaced);
+  list(DISPLACED, report.displaced);
   console.log(report.dryRun ? "\nDry run: nothing was written.\n" : "\n✓ Done.\n");
 }
 
@@ -73,18 +75,21 @@ async function main() {
     return data as T;
   };
 
+  const dryRun = process.argv.includes("--dry-run");
   try {
-    const dryRun = process.argv.includes("--dry-run");
     const replace = process.argv.includes("--replace");
     const report = await moveApp({ platform, username, from, appUrl, dryRun, replace, call });
     print(report, platform, from);
   } catch (e) {
     if (!(e instanceof Refused)) throw e;
-    list("Changed before it stopped", e.moved);
-    fail(
-      `Stopped at ${e.step}: ${e.message}${e.moved.length ? "\n  A second run finishes what is left." : ""}`,
-      e.step === "arguments" ? 2 : 1,
+    // A dry run that stops has written nothing: never let its list read as done.
+    list(
+      dryRun ? "Would have changed (dry run: nothing was written)" : "Changed before it stopped",
+      e.moved,
     );
+    list(DISPLACED, e.displaced);
+    const again = !dryRun && e.moved.length ? "\n  A second run finishes what is left." : "";
+    fail(`Stopped at ${e.step}: ${e.message}${again}`, e.step === "arguments" ? 2 : 1);
   }
 }
 

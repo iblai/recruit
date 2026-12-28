@@ -141,6 +141,7 @@ open the app, the chat and the page's address.
 9. **Given** a platform with nothing under the earlier name, or a credential the platform refuses, **When** the command runs, **Then** it says so and writes nothing. _(mov-09)_
 10. **Given** a platform where both keys hold settings, **When** the command runs with `--replace`, **Then** the earlier settings take the place of everything Finder's key held, and the report names each agent and tool server that key had named, which stay on the platform for the maintainer to delete. _(mov-10)_
 11. **Given** people who asked not to be contacted under the earlier name, **When** the command runs, **Then** each is in Finder's scope with who they are and the mark, once however often it runs; one who wrote in again since the deploy keeps the record they have, marked; and nobody else is copied. _(mov-11)_
+12. **Given** a credential that may not list the platform's keys, **When** the command runs, **Then** it finishes all the same, naming the two earlier keys as left and how to remove them; and a run that stops says whether it had written anything. _(mov-12)_
 
 ---
 
@@ -242,7 +243,9 @@ open the app, the chat and the page's address.
   and MUST be safe to run again: a step already done is skipped (mov-07).
 - **FR-M08**: It MUST leave the two keys of the earlier name while no key of Finder's exists,
   naming them as left, and remove them once Re-sync has made Finder's. Every run ends by naming
-  what only the platform can remove (mov-05).
+  what only the platform can remove (mov-05). A credential that may not list keys MUST NOT stop
+  it: the keys are named as left, with how to remove them; and a dry run that stops MUST say
+  that nothing was written (mov-12).
 - **FR-M09**: It MUST NOT rewrite free text on the platform.
 - **FR-M10**: The script and its tests are deleted once the last platform has moved.
 - **FR-M11**: With `--replace` it MUST NOT refuse a platform whose two keys both hold settings:

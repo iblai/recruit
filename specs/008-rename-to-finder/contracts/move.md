@@ -55,7 +55,9 @@ Each step reads before it writes and is skipped when already done (FR-M07).
 7. **The found mark**: each activity of the CRM app's own records marked `<from>_found` is
    written again with `finder_found` in its place.
 8. **Keys**: an earlier key is deleted only when Finder's key of the same kind exists; otherwise
-   it is named as left, with the press that replaces it.
+   it is named as left, with the press that replaces it. Listing keys takes a session: with an
+   API key the platform answers 401, and the move names both keys as left instead of stopping
+   (mov-12).
 9. **Report**: what moved, what was already done, what is left that a press removes (the keys),
    what only the platform can remove (the emptied settings key and the records counted in
    step 2), and what `--replace` displaced.
@@ -69,7 +71,7 @@ Each step reads before it writes and is skipped when already done (FR-M07).
 | The platform refuses the credential | the status, and that nothing was read | nothing |
 | Both keys hold settings, without `--replace` | which agents each names, and the flag | nothing |
 | The app's address is missing or not https | which variable to set | nothing |
-| The platform refuses a step | the step, what had moved, what had not, and that a second run finishes it | nothing further |
+| The platform refuses a step | the step, what had moved, what had not, and that a second run finishes it; in a dry run, that nothing was written | nothing further |
 
 ## What it never does
 
@@ -80,5 +82,5 @@ text, prints no name, address or token, and touches nothing on the platform that
 
 | Id | Proven by |
 | --- | --- |
-| mov-01, mov-02, mov-06 to mov-11 | `__tests__/move-app.test.ts`, against a stubbed platform and a neutral earlier name |
+| mov-01, mov-02, mov-06 to mov-12 | `__tests__/move-app.test.ts`, against a stubbed platform and a neutral earlier name |
 | mov-03, mov-04, mov-05 | `e2e/journeys/mov.journey.spec.ts`, driven in Chrome on a platform the maintainer has moved |

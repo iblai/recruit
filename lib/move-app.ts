@@ -43,12 +43,13 @@ export interface MoveReport {
   displaced: string[];
 }
 
-/** A stop: the step, why, and what had moved by then. */
+/** A stop: the step, why, what had moved by then and what `replace` had displaced. */
 export class Refused extends Error {
   constructor(
     readonly step: string,
     message: string,
     readonly moved: string[],
+    readonly displaced: string[] = [],
   ) {
     super(message);
   }
@@ -151,7 +152,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     displaced: [],
   };
   const refuse = (step: string, message: string): never => {
-    throw new Refused(step, message, [...report.moved]);
+    throw new Refused(step, message, [...report.moved], [...report.displaced]);
   };
   const step = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
     try {
@@ -410,12 +411,20 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
   // 8. Keys: an earlier one goes only once finder's own exists.
   await step("keys", async () => {
     const tokens = "/api/core/platform/api-tokens/";
-    const held = rowsOf(
-      await call<{ results?: { name: string }[] } | { name: string }[]>(
-        "GET",
-        `${tokens}?platform_key=${enc(platform)}`,
-      ),
-    ).map((key) => key.name);
+    const listed = await call<{ results?: { name: string }[] } | { name: string }[]>(
+      "GET",
+      `${tokens}?platform_key=${enc(platform)}`,
+    ).catch((e: unknown) => {
+      // An API key may not list keys: the move is done all the same, and says what is left.
+      const status = (e as { status?: unknown } | null)?.status;
+      if (status !== 401 && status !== 403) throw e;
+      return null;
+    });
+    if (!listed)
+      return void report.left.push(
+        `the keys ${names.keys.join(" and ")}: this credential may not list keys, so once Re-sync has made ${CRM_APP}’s, delete them by hand or run this again with a session token`,
+      );
+    const held = rowsOf(listed).map((key) => key.name);
     for (const [i, key] of names.keys.entries()) {
       if (!held.includes(key)) continue;
       if (held.includes(names.finder.keys[i]))

@@ -126,6 +126,9 @@ Both stories stand on it.
 - [x] T037 [US2] In `lib/move-app.ts` carry them in a step of its own before the settings write (FR-M03, contracts/move.md step 3), to pass T036
 - [x] T038 [US2] Register `mov-11` with its proof, reword `mov-06` in `e2e/coverage.json`; gates of quickstart §1; commit
 
+- [x] T039 [US2] Add `mov-12` to `__tests__/move-app.test.ts` and make `lib/move-app.ts` name the earlier keys as left when the credential may not list keys; `Refused` carries what `--replace` displaced; `scripts/move-app.ts` says when a stop happened in a dry run. Written with its code in one change, after the maintainer's dry run stopped there
+- [x] T040 [US2] Register `mov-12` with its proof in `e2e/coverage.json`; gates of quickstart §1; commit
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

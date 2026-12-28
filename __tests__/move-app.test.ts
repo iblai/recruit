@@ -95,12 +95,15 @@ function platform(over: Partial<ReturnType<typeof seed>> = {}) {
       if (method === "PATCH") Object.assign(row, body);
       return answer(row);
     }
-    if (route === "/api/core/platform/api-tokens/")
+    if (route === "/api/core/platform/api-tokens/") {
+      if (state.keysRefused)
+        throw { status: 401, detail: "Authentication credentials were not provided." };
       return answer(
         state.keysAsList
           ? state.keys.map((name) => ({ name }))
           : { results: state.keys.map((name) => ({ name })) },
       );
+    }
     const key = /^\/api\/core\/platform\/api-tokens\/([^/]+)$/.exec(route);
     if (key && method === "DELETE") {
       state.keys = state.keys.filter((k) => k !== key[1]);
@@ -135,6 +138,7 @@ function seed() {
     stuckAgents: false,
     stuckNotes: false,
     keysAsList: false,
+    keysRefused: false,
     apps: {
       [FROM]: {
         agentId: "chief-1",
@@ -429,6 +433,27 @@ describe("the move", () => {
     ]);
     // The records under the earlier name are as they were.
     expect(p.state.people).toEqual(before);
+  });
+
+  it("mov-12: a credential that may not list the platform's keys still finishes, naming the earlier keys as left", async () => {
+    for (const dryRun of [true, false]) {
+      const p = platform({ keysRefused: true });
+      const report = await p.run(dryRun);
+      expect(report.moved).toHaveLength(8);
+      expect(report.left).toEqual([
+        "the keys oldname-tools and oldname-student-tools: this credential may not list keys, so once Re-sync has made finder’s, delete them by hand or run this again with a session token",
+      ]);
+      expect(report.platformOnly).toHaveLength(2);
+    }
+  });
+
+  it("mov-10: a stop after --replace still names what was displaced", async () => {
+    const p = platform();
+    p.state.apps.finder = { agentId: "chief-2" };
+    p.refuseAt(/PATCH .*mcp-servers/);
+    const stopped = (await p.run(false, true).catch((e: unknown) => e)) as Refused;
+    expect(stopped.step).toBe("tool servers");
+    expect(stopped.displaced).toEqual(["the agent chief-2 (agentId)"]);
   });
 
   it("mov-07: a refusal part-way names the step and what had moved, and a second run finishes without doing anything twice", async () => {

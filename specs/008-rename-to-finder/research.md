@@ -131,3 +131,11 @@ behaviours that mattered most were settled by reading.
 - The probe's checks that need no credential pass for the new address: the platform answers
   `https://finder.iblai.me` on the session and token routes and takes a chat frame from it. The
   address itself answers 404 until the domain exists (T026).
+- The maintainer's dry run of the move that evening, with an API key: every read answered (the
+  metadata, the overview, people by `metadata__has_key`, an agent's settings, a tool server,
+  the notes by `metadata__has_key`), finding 2 people to carry, one tool server and 10 notes.
+  `GET /api/core/platform/api-tokens/` answered 401 "Authentication credentials were not
+  provided.": that route takes a session, not a key. The command then printed its list under
+  "Changed before it stopped" although a dry run writes nothing, and the author read it as a real
+  run until the platform's metadata showed otherwise. Both are fixed (mov-12). R3 and R4 stay
+  unproven until a real run.
