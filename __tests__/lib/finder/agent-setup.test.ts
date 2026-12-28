@@ -68,8 +68,12 @@ const fresh = {
     { id: 4, name: "CRM User" },
   ],
   "POST /platform/api-tokens/": { key: "k-1" },
-  "GET /mcp-server-connections/?page_size=100": { results: [] },
-  "GET /mentors/agent-1/settings/": { tool_slugs: ["web-search"], mcp_servers: [{ id: 2 }, 3] },
+  "GET /mcp-server-connections/?server=11&scope=platform": { results: [] },
+  // As the platform answers them: a write names slugs, a read lists the tools.
+  "GET /mentors/agent-1/settings/": {
+    mentor_tools: [{ name: "Web search", slug: "web-search" }],
+    mcp_servers: [{ id: 2 }, 3],
+  },
   "GET /prompts/?mentor=agent-1&limit=50": { results: [{ prompt: SUGGESTED_PROMPTS[0] }] },
 };
 
@@ -169,10 +173,8 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
       "GET /metadata/": {
         metadata: { apps: { finder: { agentId: "agent-1", mcpServerId: 11 } } },
       },
-      "GET /mcp-servers/?page_size=100&search=ibl.ai%2Ffinder": [
-        { id: 11, url: "https://old.example/api/mcp/acme" },
-      ],
-      "GET /mcp-server-connections/?page_size=100": [{ id: 21, server: { id: 11 } }],
+      "GET /mcp-servers/11/": { id: 11, url: "https://old.example/api/mcp/acme" },
+      "GET /mcp-server-connections/?server=11&scope=platform": [{ id: 21, is_active: false }],
       "GET /platform/api-tokens/?platform_key=acme": [{ name: "finder-tools" }],
     });
     const log: LogLine[] = [];
@@ -193,6 +195,26 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
       calls.find((c) => c.method === "DELETE" && c.path.includes("/api-tokens/"))?.path,
     ).toMatch(/\/api-tokens\/finder-tools$/);
     expect(writes(calls, "POST", "/mentor-with-settings/")).toEqual([]);
+    // The endpoint it saved is asked for by its id, never looked up in a list.
+    expect(calls.filter((c) => c.query.includes("search="))).toEqual([]);
+  });
+
+  it("searches for its endpoint by name only when the one it saved is gone, and makes no second", async () => {
+    const calls = platform({
+      ...fresh,
+      "GET /metadata/": {
+        metadata: { apps: { finder: { agentId: "agent-1", mcpServerId: 9 } } },
+      },
+      "GET /mcp-servers/9/": [404, { detail: "Not found." }],
+      "GET /mcp-servers/?page_size=100&search=ibl.ai%2Ffinder": [
+        { id: 8, url: "https://elsewhere.example/mcp" },
+        { id: 11, url: `${APP}/api/mcp/acme` },
+      ],
+    });
+    const result = await setupChiefOfStaff({ platform: "acme", username: "ada", appUrl: APP });
+    expect(result.mcpServerId).toBe(11);
+    expect(writes(calls, "POST", "/mcp-servers/")).toEqual([]);
+    expect(writes(calls, "PATCH", "/mcp-servers/11/")).toEqual([]);
   });
 
   it("makes a new agent when the saved one is gone", async () => {

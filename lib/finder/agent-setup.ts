@@ -7,6 +7,7 @@
 import { withApp } from "@/lib/crm/app";
 import config from "@/lib/iblai/config";
 import { failedWith, platformFetch, rowsOf } from "@/lib/iblai/platform";
+import { giveKey, serverById, toolSlugs } from "@/lib/finder/channel-connectors";
 import { readFinderSettings, finderWrite, type FinderSettings } from "@/lib/finder/org-settings";
 
 /** A tool as Settings names it. */
@@ -174,7 +175,7 @@ export interface SetupResult {
 type ToolsAccess = NonNullable<FinderSettings["toolsAccess"]>;
 
 type MentorSettings = {
-  tool_slugs?: string[] | null;
+  mentor_tools?: { slug?: string }[] | null;
   mcp_servers?: Array<number | { id: number }> | null;
 };
 
@@ -346,15 +347,15 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
     const serverUrl = `${appUrl}${spec.serverPath}`;
     type Server = { id: number; url?: string };
     const server = await step("server", async () => {
-      const rows = rowsOf(
-        await platformFetch<{ results?: Server[] } | Server[]>(
-          `${base}/mcp-servers/?page_size=100&search=${enc("ibl.ai/finder")}`,
-        ),
-      );
       const known = settings[spec.keys.server];
+      // By the id it saved; by name only when it saved none or the platform no longer has it.
       const found =
-        rows.find((r) => r.url === serverUrl) ??
-        (known ? rows.find((r) => r.id === known) : undefined);
+        (known ? await serverById(platformFetch, base, known) : null) ??
+        rowsOf(
+          await platformFetch<{ results?: Server[] } | Server[]>(
+            `${base}/mcp-servers/?page_size=100&search=${enc("ibl.ai/finder")}`,
+          ),
+        ).find((r) => r.url === serverUrl);
       if (found && found.url !== serverUrl) {
         await platformFetch(`${base}/mcp-servers/${found.id}/`, {
           method: "PATCH",
@@ -388,34 +389,8 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
     log(key.access === "crm-user" ? { key: "keyRole" } : { key: "keyOwner", values: { username } });
 
     await step("connection", async () => {
-      type Connection = { id: number; server?: number | { id: number }; scope?: string };
-      const rows = rowsOf(
-        await platformFetch<{ results?: Connection[] } | Connection[]>(
-          `${base}/mcp-server-connections/?page_size=100`,
-        ),
-      );
-      const connection = rows.find(
-        (c) =>
-          (typeof c.server === "object" ? c.server?.id : c.server) === server.id &&
-          (c.scope ?? "platform") === "platform",
-      );
       // The key goes from this page to the platform's connection, and nowhere else.
-      if (connection)
-        await platformFetch(`${base}/mcp-server-connections/${connection.id}/`, {
-          method: "PATCH",
-          body: { credentials: key.key, authorization_scheme: "Bearer", is_active: true },
-        });
-      else
-        await platformFetch(`${base}/mcp-server-connections/`, {
-          method: "POST",
-          body: {
-            server: server.id,
-            scope: "platform",
-            auth_type: "token",
-            credentials: key.key,
-            authorization_scheme: "Bearer",
-          },
-        });
+      await giveKey(platformFetch, base, server.id, key.key);
       log({ key: "connected" });
     });
 
@@ -424,7 +399,7 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
       const current = spec.exactTools
         ? {}
         : await platformFetch<MentorSettings>(settingsPath(agentId));
-      const slugs = new Set(Array.isArray(current.tool_slugs) ? current.tool_slugs : []);
+      const slugs = new Set(toolSlugs(current));
       // The catalogue's MCP tool; any other slug is refused.
       slugs.add("mcp");
       const servers = new Set(
