@@ -1405,6 +1405,36 @@
           "proof": "__tests__/move-app.test.ts"
         }
       }
+    },
+    "chan": {
+      "file": "e2e/journeys/chan.journey.spec.ts",
+      "routes": ["/platform/[tenantKey]/settings", "/platform/[tenantKey]"],
+      "checkpoints": {
+        "chan-01": "Finding lists Instagram, Reddit, X, YouTube and Web with a switch each, the four on and Web off at first, with Apify API key and Connect Apify for the four, Firecrawl API key (optional) and Add key under Web, and no address to copy",
+        "chan-02": "a key pasted and Connect Apify pressed set up a connector for each of the four social channels, limited to its tools, with the key as a bearer token in the platform’s scope, each checked and put onto the Chief of Staff: Apify connected · <N> channels on, and the field empties",
+        "chan-03": "a key the platform’s check fails says Apify isn’t connected: <the platform’s reason> where they pressed, and the Chief of Staff gains no Apify tools",
+        "chan-04": "before Apify is connected a social channel set to on reads Connect Apify to turn this on; connected, the card reads Apify connected with Replace key and Disconnect, shows each channel as on with its number of tools or as off, and shows no key",
+        "chan-05": "with Apify connected, a social channel switched on is checked and goes onto the Chief of Staff with no key asked: <Channel> is on · <N> tools; a check that fails says <Channel> isn’t on: <the platform’s reason> and leaves the switch off",
+        "chan-06": "Web switched on, with Apify not connected and no Firecrawl key, is set up, checked and put onto the Chief of Staff: Web is on · <N> tools; or Web isn’t on: <the platform’s reason> leaves the switch off",
+        "chan-07": "a channel switched off takes its tools off the Chief of Staff: <Channel> is off, and the other channels are untouched",
+        "chan-08": "before a channel goes off finder says how many saved searches look there and asks to confirm: <N> saved searches look on <Channel>. They will keep running and skip it.; afterwards they run, skip it and say so in the closing line",
+        "chan-09": "all five channels can be on together: none is refused for the length of a connector’s address",
+        "chan-10": "Connect Apify pressed again, or a channel switched on again, uses the same connectors: the platform’s list never holds two of finder’s for one channel",
+        "chan-11": "Replace key, another key pasted and confirmed, gives every one of finder’s Apify connectors the new key and checks them again; the old key is used no more and Web is untouched",
+        "chan-12": "Disconnect, confirmed, takes the four social channels’ connectors off the Chief of Staff and deletes the key: Apify disconnected, the switches keep their positions, Web stays as it was, and with no channel on finding says no connector is there",
+        "chan-13": "whoever the Chief of Staff runs for, a member’s chat or a saved search, it has the tools of the channels that are on and of no other: the key is the platform’s, not the person’s who pasted it",
+        "chan-14": "an Apify connector on the Chief of Staff that finder didn’t make is named, <name> wasn’t set up by finder: remove it in the list below, then connect here, warned of when it isn’t limited, and never changed",
+        "chan-15": "either key goes from the page straight to the platform: finder’s server never receives it, and the page keeps it nowhere once the press is answered",
+        "chan-16": "when some channels’ connectors can be checked and others can’t, the card says which are on and which aren’t, with the platform’s reason for each that isn’t",
+        "chan-17": "with a basis written, a saved search’s form offers the channels that are on, all ticked at first, and no other; with none, Save search is disabled with Turn a channel on in Settings → Connectors first.",
+        "chan-18": "asked to look on a channel that is off, the Chief of Staff says it has no tool for that channel, and that an admin turns channels on in Settings → Connectors",
+        "chan-19": "a Firecrawl key pasted and added is sent by the Web connector from then on, and checked whether Web is on or off: Firecrawl key added, the field empties, and the card says what a key adds; a check that fails says The key wasn’t added: <the platform’s reason> and Web goes on without one",
+        "chan-20": "with a Firecrawl key added, Replace key puts another on the same connector, and Remove key deletes it from the platform: Web works without one, Firecrawl key removed confirms, and the switch keeps its position",
+        "chan-21": "a channel switched on whose connector someone took off the Chief of Staff reads <Channel> isn’t on: its connector isn’t on the Chief of Staff. Switch it off and on again.; nothing is changed when the card opens, and off and on puts it back",
+        "chan-22": "a channel switched off whose connector someone put onto the Chief of Staff shows on with <Channel> was switched off, but its connector is on the Chief of Staff. Switch it off to take it off.; nothing is changed when the card opens, and off takes it off with no check asked",
+        "chan-23": "with Apify connected and one of finder’s connectors deleted in the platform’s own list, that channel reads Replace the Apify key to turn this on, its switch asks for no key, and Replace key makes the connector again and turns the channel on",
+        "chan-24": "people found on a channel that is off are refused and counted by the finding tool with <Channel> is switched off in Settings → Connectors., and those on a channel that is on are kept"
+      }
     }
   }
 }
