@@ -24,6 +24,7 @@ import {
   uniqueIdOf,
   webIdOf,
   webLink,
+  type FoundCandidate,
 } from "@/lib/finder/found";
 import { FINDING_ACTORS } from "@/lib/finder/connectors";
 import { contactRefusal, followUpOf } from "@/lib/finder/follow-ups";
@@ -491,6 +492,58 @@ describe("a person found on the Web (spec 007)", () => {
   };
   const list = { criteria: "Shop owners", source: "the open web", basis: "Public posts" };
   const why = (over: object) => cleanCandidate({ ...rosa, ...over });
+
+  it("takes an email or a phone out of a Web person's words, and keeps the person (FR-W15)", () => {
+    const said = (words: string) => (why({ said: words }) as FoundCandidate).said;
+    for (const [words, kept] of [
+      ["Write to me at rosa.alvarez+shop@mail.example.com please.", "Write to me at […] please."],
+      ["I'm at rosa [at] example [dot] com.", "I'm at […]."],
+      ["rosa(at)example.com or +1 (512) 555-0100, evenings", "[…] or […], evenings"],
+      ["rosa at example dot com, or 512.555.0100", "[…], or […]"],
+      ["Call 555-0100, or 02 12 34 56 78 from France.", "Call […], or […] from France."],
+      ["https://wa.me/15125550100 is quickest", "https://wa.me/[…] is quickest"],
+    ])
+      expect(said(words)).toBe(kept);
+    // Years, dates, prices and a time are no phone, and a word before a site is no address.
+    for (const words of [
+      "I start in 2026-2027, from 2026-12-29 10:30 or 12-29-2026 10:30.",
+      "It costs $10,000-20,000 for 120 credits, 500-1000 words each.",
+      "I work at a bakery, see bakery.example or @bakery.",
+    ])
+      expect(said(words)).toBe(words);
+    // Every field a reviewer reads, the name before the id is made of it.
+    expect(
+      why({ why: "Gave a@b.example.", bio: "b@b.example baker", city: "Austin, tel 555-0100" }),
+    ).toMatchObject({
+      why: "Gave […].",
+      bio: "[…] baker",
+      city: "Austin, tel […]",
+    });
+    // Words that were nothing else are none.
+    expect(why({ said: "rosa@example.com" })).toBe(why({ said: "" }));
+    // The four social channels are as they were.
+    expect(
+      cleanCandidate({
+        ...rosa,
+        platform: "reddit",
+        handle: "rosa_a",
+        post_url: "",
+        said: "a@b.example",
+      }),
+    ).toMatchObject({ said: "a@b.example" });
+  });
+
+  it("reads a stored Web person's words back without an email or a phone", () => {
+    const found = {
+      platform: "web",
+      name: "Rosa Alvarez",
+      post_url: PAGE,
+      said: "At a@b.example.",
+      bio: "+1 512 555 0100",
+    };
+    expect(foundOf({ metadata: { found } })).toMatchObject({ said: "At […]." });
+    expect(foundOf({ metadata: { found } })).not.toHaveProperty("bio");
+  });
 
   it("keeps a page's address with its query, and without its fragment", () => {
     expect(pageOf(` ${PAGE}#post-7 `)).toBe(PAGE);

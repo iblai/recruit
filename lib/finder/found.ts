@@ -140,11 +140,14 @@ export function handleOf(platform: FoundPlatform, raw: unknown): string {
 /** One record per found student: the CRM keeps `unique_id` unique on a platform. */
 export const uniqueIdOf = (platform: FoundPlatform, handle: string) => `${platform}:${handle}`;
 
+/** A name as two of them are compared: case and spaces set aside. */
+export const foldName = (name: string) =>
+  name.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+
 /** The id of a person found on the Web: 64-bit FNV-1a of the page and the folded name. Stored, so the rule is fixed. */
 export function webIdOf(page: string, name: string): string {
-  const folded = name.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
   let hash = 0xcbf29ce484222325n;
-  for (const byte of new TextEncoder().encode(`${page}\n${folded}`))
+  for (const byte of new TextEncoder().encode(`${page}\n${foldName(name)}`))
     hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
   return `web:${hash.toString(16).padStart(16, "0")}`;
 }
@@ -259,6 +262,28 @@ export interface FoundCandidate {
 
 const LIMITS = { name: 80, said: 500, why: 300, bio: 300, program: 120, city: 80, state: 80 };
 
+const HIDDEN = "[…]";
+/** Emails, plain or spelled out; phones of 9 digits or more, or of 7 after a "+" or a word that asks to call. */
+// ponytail: a bare "555-0100" passes: "500-1000 words" reads the same.
+const CONTACTS = [
+  /[\p{L}\p{N}._%+-]{1,64}(?:@|\s*[([{<]\s*(?:at|@)\s*[)\]}>]\s*)[\p{L}\p{N}-]{1,63}(?:(?:\.|\s*[([{<]\s*(?:dot|\.)\s*[)\]}>]\s*|\s+dot\s+)[\p{L}\p{N}-]{1,63})+/giu,
+  /[\p{L}\p{N}._%+-]{1,64}\s+at\s+[\p{L}\p{N}-]{1,63}(?:\s+dot\s+[\p{L}\p{N}-]{1,63})+/giu,
+  /\+[\s(]{0,2}\d(?:[\s().\u2010-\u2013-]{0,3}\d){6,}/g,
+  // Neither starts at a year or a date, nor inside one.
+  /(?<=\b(?:call|text|phone|tel|cell|mobile|whatsapp)\b\D{0,12})(?!(?:19|20)\d\d[\s.-]|\d\d?[-.]\d\d?[-.](?:19|20)\d\d)\d(?:[\s().\u2010-\u2013-]{0,3}\d){6,}/gi,
+  /(?<!\d[-.]?)(?!(?:19|20)\d\d[\s.-]|\d\d?[-.]\d\d?[-.](?:19|20)\d\d)\(?\d(?:[\s().\u2010-\u2013-]{0,3}\d){8,}/g,
+];
+
+/** `words` with every email and phone number in them hidden (FR-W15). */
+export const noContacts = (words: string) =>
+  CONTACTS.reduce((kept, contact) => kept.replace(contact, HIDDEN), words);
+
+/** What a page showed, without contact details; "" when it was nothing else. */
+function shown(raw: unknown): string {
+  const kept = noContacts(text(raw));
+  return /[\p{L}\p{N}]/u.test(kept.replaceAll(HIDDEN, "")) ? kept : "";
+}
+
 /** Why someone can't be proposed from the Web, where a page and no handle says who they are; "" when they can. */
 function webRefusal(r: Record<string, unknown>): string {
   const site = siteOf(r.post_url);
@@ -281,19 +306,20 @@ export function cleanCandidate(raw: unknown): FoundCandidate | string {
   if (refusal) return refusal;
   for (const [key, max] of Object.entries(LIMITS))
     if (text(r[key]).length > max) return `"${key}" is longer than ${max} characters.`;
+  const read = handles ? text : shown;
   // A name, their own words and the reason are what a person reviews: none may be missing.
-  for (const key of ["name", "said", "why"]) if (!text(r[key])) return `"${key}" is missing.`;
+  for (const key of ["name", "said", "why"]) if (!read(r[key])) return `"${key}" is missing.`;
   const year = text(r.graduation_year);
   if (year && !/^(19|20)\d\d$/.test(year)) return "The graduation year is four digits.";
   const post = text(r.post_url);
   if (post && !postOn(r.platform, post)) return `The post link is not an https link on ${label}.`;
-  const optional = (key: string) => (text(r[key]) ? { [key]: text(r[key]) } : {});
+  const optional = (key: string) => (read(r[key]) ? { [key]: read(r[key]) } : {});
   return {
-    name: text(r.name),
+    name: read(r.name),
     platform: r.platform,
     ...(handle && { handle }),
-    said: text(r.said),
-    why: text(r.why),
+    said: read(r.said),
+    why: read(r.why),
     ...(post && { post_url: postOn(r.platform, post) }),
     ...optional("bio"),
     ...optional("program"),
@@ -504,20 +530,27 @@ export function foundOf(person: Pick<Person, "metadata">): Found | null {
   const post = postOn(r.platform, r.post_url);
   const home = handles ? profileUrl(r.platform, handle) : post;
   const profile = enrich && r.profile ? cleanProfile(r.platform, r.profile) : "";
-  const read = text((r.profile as { at?: unknown } | undefined)?.at);
+  const readAt = text((r.profile as { at?: unknown } | undefined)?.at);
+  const words = handles ? text : shown;
   return {
     ...base,
     platform: r.platform,
     ...(handle && { handle }),
-    ...(!handles && text(r.name) && { name: text(r.name) }),
+    ...(!handles && words(r.name) && { name: words(r.name) }),
     ...(home && { profile_url: home }),
-    ...(text(r.said) && { said: text(r.said) }),
+    ...(words(r.said) && { said: words(r.said) }),
     ...(post && { post_url: post }),
-    ...(text(r.bio) && { bio: text(r.bio) }),
+    ...(words(r.bio) && { bio: words(r.bio) }),
     ...(text(r.criteria) && { criteria: text(r.criteria) }),
-    ...(typeof profile === "object" && { profile: { ...profile, ...(read && { at: read }) } }),
+    ...(typeof profile === "object" && { profile: { ...profile, ...(readAt && { at: readAt }) } }),
   };
 }
+
+/** Whether someone was found on the Web, where no contact detail of theirs is kept. */
+export const foundOnWeb = (person: Pick<Person, "metadata">) => {
+  const platform = foundOf(person)?.platform;
+  return !!platform && !CHANNELS[platform].handles;
+};
 
 /** The prospect a reviewer creates for a candidate they kept: an Inquiry with no email or phone. */
 export function foundPerson(

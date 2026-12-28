@@ -461,7 +461,7 @@ shows (conn-01). No sample answer is added.
   Apify's and Firecrawl's, through two build variables that are declared where the others are:
   `Dockerfile`, `.env.example` and the README's table. Connect checks a connector at once, so the address has to be the
   stand-in's before the first press; a swap after the fact can't be driven in Chrome.
-- **Journeys `chan` and `web`**: 42 checkpoints, written as steps and driven in Chrome
+- **Journeys `chan` and `web`**: 44 checkpoints, written as steps and driven in Chrome
   (constitution VI).
 
 ## R18. What was not chosen

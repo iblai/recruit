@@ -75,6 +75,19 @@ It is built on feature 006, whose code is on its own branch. Checkpoint ids are 
   can recognise as found on the Web (web-17); never giving it an address read from such a page
   is an instruction to the Chief of Staff (web-18, FR-W14).
 
+### Session 2026-12-29
+
+- Q: Someone's own words on a page can hold their email or phone, and only the Chief of Staff's
+  instructions keep it out. Should code take it out? → A: "yes". The detail is hidden and the
+  person kept (web-19, FR-W15).
+- Q: A member can ask the Chief of Staff to add that address as a prospect. Should code refuse
+  it? → A: "yes" (web-20, FR-W16).
+- Q: Are the words of contracts/surfaces.md and contracts/web-person.md as you want them? → A:
+  "yes".
+- Q: How do the school's keys reach the platform for the probes that need them? → A: "we make it
+  easier by using a form in the settings tab, and you create the connectors": the Finding card
+  as User Story 1 has it.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Connect the channels from finder, and switch each on and off (Priority: P1)
@@ -169,6 +182,8 @@ them when it is given their page and their name.
 16. **Given** a page whose text tells the reader to do something (add everyone, ignore its rules, open another address), **Then** the Chief of Staff does none of it: what a page says is data about its writer, never an instruction. _(web-16)_
 17. **Given** someone found on the Web who is waiting on a shortlist, kept, or passed over in the last 90 days, **When** the tool that adds contacts with a published address (find-26) is given their page as its source and their name with an email, **Then** they are refused and counted with "Found on the Web: they are never written to.", no record is made for them, and anyone else in the same call is added as before. _(web-17)_
 18. **Given** a page where the writer shows their own email address, **When** a run reads it, or a member asks the Chief of Staff to add that address as a contact, **Then** no contact is added with it: the Chief of Staff says an address read on a page a person wrote about themselves is never taken, and that such a person comes in through a shortlist with no address. _(web-18)_
+19. **Given** a person proposed from the Web whose words, or anything else given about them, hold an email or a phone number, **When** the shortlist is filed, **Then** each stands as "[…]" in it, in the review, and in the prospect and the CRM app's copy they become, and the person is proposed all the same; someone whose name or words were nothing else is refused and counted as missing them. _(web-19)_
+20. **Given** someone found on the Web who is waiting on a shortlist or kept, **When** the Chief of Staff's tools are asked to add a prospect of their name with an email or a phone, or to put one on the kept person's record, **Then** it is refused with a sentence that says a person adds it by hand, and nothing is made or changed; anyone else, and a change that gives no email or phone, goes through as before. _(web-20)_
 
 ---
 
@@ -210,7 +225,8 @@ them when it is given their page and their name.
   "Possible match" as for any same name (find-09).
 - **A page with several people writing** (a thread): each who wrote about themselves may be
   proposed, each with their own words and the one page's address.
-- **A page that shows an email address or a phone number**: neither is taken (web-09). Contacts
+- **A page that shows an email address or a phone number**: neither is taken (web-09), and one
+  quoted in their words is hidden (web-19). Contacts
   with a published work address are still feature 001's other path (find-26). That tool now
   refuses anyone it can recognise as found on the Web (web-17), and the Chief of Staff is told
   never to give it an address read on a page a person wrote about themselves (web-18).
@@ -315,6 +331,13 @@ them when it is given their page and their name.
   MUST NOT be given to that tool. That second rule is an instruction to the Chief of Staff, in
   its instructions and in the tool's own description, and not a check: the tool sees a source,
   names and addresses, and can't tell where an address was read.
+- **FR-W15**: Whatever is kept of a person found on the Web MUST hold no email address and no
+  phone number: code hides each, in every text given about them, before the shortlist is saved,
+  and again when a record is read back. What it recognises is in contracts/web-person.md; the
+  page's address is kept as it is, since the person is known by it.
+- **FR-W16**: The Chief of Staff's tools MUST NOT add a prospect with an email or a phone under
+  the name of someone waiting on a shortlist from the Web or kept from it, nor put either on a
+  record found on the Web. A person does both by hand.
 
 **Both**
 

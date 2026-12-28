@@ -143,7 +143,7 @@ The candidate the finding tool takes, and what a kept person carries in `metadat
 | `profile_url` (kept person) | built from the handle | the page |
 | `name` (kept person, in `metadata.found`) | not kept there | the name as the page showed it, 80 characters at most |
 | `name` (the candidate, and the record's own) | as their profile shows it, 80 characters at most | as the page shows it, likewise |
-| `said`, `why`, the optional `bio`, `program`, `city`, `state`, `graduation_year` | as today | as today |
+| `said`, `why`, the optional `bio`, `program`, `city`, `state`, `graduation_year` | as today | as today, each email and phone in a text hidden, as in the name (contracts/web-person.md, "Contact details in what is given") |
 
 - **Why the name is kept twice for the Web**: the record's own name and `unique_id` are fields
   staff edit. The CRM app's copy, and Do not contact's copy after it, are found by an id built

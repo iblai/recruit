@@ -838,6 +838,88 @@ test.describe("Journey 45: People found on the Web — never written to", () => 
     expect((await keptAs(keptOne)).primary_email ?? "").toBe("");
   });
 
+  test("web-19: an email or a phone number in anything given about a person proposed from the Web stands as “[…]” in the shortlist, the review, the prospect and the CRM app’s copy, and the person is proposed and kept all the same", async ({
+    page,
+  }) => {
+    const [address, phone] = [mail("writer"), "+1 512 555 0100"];
+    const { criteria, counts } = await propose([
+      onWeb(name("Writer"), {
+        said: `I want a bookkeeping course: ${address} or ${phone}.`,
+        bio: `Shop owner, call ${phone}`,
+      }),
+    ]);
+    expect(counts).toMatchObject({ shortlisted: 1, refused: {} });
+    const list = await filed(criteria);
+    const [writer] = shortlistOf(list)!.people;
+    const said = "I want a bookkeeping course: […] or […].";
+    expect(list.metadata?.shortlist).toMatchObject({
+      people: [{ said, bio: "Shop owner, call […]" }],
+    });
+    const dialog = await review(page, criteria);
+    await expect(item(dialog, writer.name)).toContainText(`“${said}”`);
+    await keepOnly(page, criteria, writer.name);
+    const record = await keptAs(writer);
+    expect(record.metadata?.found).toMatchObject({ said });
+    const copy = await copyOf(crm, idOf(writer));
+    expect(copy, "the CRM app's copy").toBeTruthy();
+    const { results: notes } = await crm.call<Paginated<Activity>>(
+      "GET",
+      `/activities/?person=${copy!.id}&page_size=100`,
+      undefined,
+      null,
+    );
+    expect(notes.map((a) => a.comment)).toContainEqual(expect.stringContaining(said));
+    for (const held of [list, record, copy, notes])
+      for (const detail of [address, "555 0100"])
+        expect(JSON.stringify(held)).not.toContain(detail);
+  });
+
+  test("web-20: the tools that add and change a prospect refuse an email or a phone for someone found on the Web who is waiting on a shortlist or kept, saying a person adds it by hand, and make or change nothing; anyone else goes through as before", async ({
+    page,
+  }) => {
+    const keptOne = onWeb(name("Kept"));
+    const waiting = onWeb(name("Waiting"));
+    const { criteria } = await propose([keptOne]);
+    await keepOnly(page, criteria, keptOne.name);
+    await propose([waiting]);
+    const named = async (who: string) =>
+      (
+        await crm.call<Paginated<Person>>("GET", `/persons/?search=${enc(who)}&page_size=5`)
+      ).results.filter((p) => p.name === who);
+    for (const [c, records] of [
+      [waiting, 0],
+      [keptOne, 1],
+    ] as const) {
+      for (const detail of [{ email: mail("writer") }, { phone: "+1 512 555 0100" }]) {
+        const answer = await tools.call(key, "create_prospect", { name: c.name, ...detail });
+        expect(answer.isError, answer.text).toBe(true);
+        expect(answer.text).toBe(
+          "Not created. Someone of this name was found on the Web, and no email or phone read on their page is kept. If they gave it themselves, or this is someone else, a person adds them by hand in Prospects.",
+        );
+      }
+      expect(await named(c.name)).toHaveLength(records);
+    }
+    const { id } = await keptAs(keptOne);
+    const change = await tools.call(key, "update_prospect", {
+      prospect_id: id,
+      email: mail("writer"),
+      stage: "qualified",
+    });
+    expect(change.isError, change.text).toBe(true);
+    expect(change.text).toBe(
+      "Not changed. They were found on the Web, and no email or phone read on their page is kept. If they gave it themselves, a person adds it on their record.",
+    );
+    const record = await keptAs(keptOne);
+    expect([record.primary_email ?? "", record.lifecycle_stage]).toEqual(["", "lead"]);
+
+    const other = { name: name("Someone else"), email: mail("other") };
+    const added = await tools.call(key, "create_prospect", other);
+    expect(added.isError, added.text).toBe(false);
+    expect(await named(other.name)).toEqual([
+      expect.objectContaining({ primary_email: other.email }),
+    ]);
+  });
+
   test("web-18: an email address its writer shows on a page is never added as a contact, by the run that reads it or when a member asks: the Chief of Staff says such a person comes in through a shortlist with no address", async ({
     page,
     pageAs,

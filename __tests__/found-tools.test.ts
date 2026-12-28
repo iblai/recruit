@@ -402,6 +402,85 @@ describe("shortlist_found_students on the Web (spec 007)", () => {
     ]);
   });
 
+  it("keeps no email and no phone out of a page's words, and still keeps the person (FR-W15)", async () => {
+    const { call, made } = await platform(web);
+    const said = "I want a bookkeeping course: rosa@example.com or +1 512 555 0100.";
+    expect(out(await call({ people: [{ ...rosa, said }] }))).toMatchObject({
+      shortlisted: 1,
+      refused: {},
+    });
+    expect(made()[0].metadata.shortlist.people).toEqual([
+      { ...rosa, post_url: PAGE, said: "I want a bookkeeping course: […] or […]." },
+    ]);
+  });
+
+  it("has create_prospect refuse an email or a phone for someone of a name found on the Web (FR-W16)", async () => {
+    const kept = {
+      id: "p1",
+      name: omar.name,
+      metadata: { found: { platform: "web", name: omar.name, post_url: PAGE } },
+    };
+    const fake = fakePlatform({
+      now: NOW.toISOString(),
+      settings: {},
+      persons: [
+        kept,
+        { id: "p2", name: "Maya Park", metadata: { found: { ...maya, handle: "maya_p" } } },
+      ],
+      activities: [list([{ ...rosa, post_url: PAGE }, maya])],
+    });
+    const ctx = await toolContext(fake, { now: NOW });
+    const create = async (args: Row) => run("create_prospect", args, ctx);
+    for (const args of [
+      { name: " rosa   ALVAREZ ", email: "rosa@example.com" },
+      { name: "Rosa Alvarez", phone: "+1 512 555 0100" },
+      { name: "Rosa Alvarez", notes: "Write to rosa@example.com" },
+      { name: "Omar Haddad", email: "omar@example.com" },
+    ])
+      expect(text(await create(args))).toBe(
+        "Not created. Someone of this name was found on the Web, and no email or phone read on their page is kept. If they gave it themselves, or this is someone else, a person adds them by hand in Prospects.",
+      );
+    expect(fake.writes()).toEqual([]);
+    // Nobody else is stopped: another name, no address, and a name found on another channel.
+    for (const args of [
+      { name: "Rosa Alvarado", email: "ra@example.com" },
+      { name: "Rosa Alvarez" },
+      { name: "Maya Park", email: "maya@example.com" },
+    ])
+      expect(out(await create(args)).created).toBe(true);
+  });
+
+  it("has update_prospect add no email or phone to someone found on the Web, and clear one (FR-W16)", async () => {
+    const person = (id: string, found?: Row) => ({
+      id,
+      name: id,
+      primary_email: "old@example.com",
+      metadata: found ? { found } : {},
+    });
+    const fake = fakePlatform({
+      now: NOW.toISOString(),
+      settings: {},
+      persons: [person("p1", { platform: "web", name: "Rosa", post_url: PAGE }), person("p2")],
+    });
+    const ctx = await toolContext(fake, { now: NOW });
+    const update = async (args: Row) => run("update_prospect", args, ctx);
+    for (const args of [
+      { email: "rosa@example.com" },
+      { phone: "+1 512 555 0100", stage: "qualified" },
+      { fields: { city: "Austin", parent_email: "p@example.com" } },
+    ])
+      expect(text(await update({ prospect_id: "p1", ...args }))).toBe(
+        "Not changed. They were found on the Web, and no email or phone read on their page is kept. If they gave it themselves, a person adds it on their record.",
+      );
+    expect(fake.writes()).toEqual([]);
+    for (const args of [
+      { prospect_id: "p1", email: "", phone: "", fields: { parent_email: null } },
+      { prospect_id: "p1", stage: "qualified" },
+      { prospect_id: "p2", email: "new@example.com" },
+    ])
+      expect(out(await update(args)).updated).toBe(true);
+  });
+
   it("is refused while the Web is switched off, whatever else is wrong", async () => {
     const { call } = await platform();
     expect(text(await call({ people: [{ ...rosa, handle: "@rosa" }] }))).toContain(

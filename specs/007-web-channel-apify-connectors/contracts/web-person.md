@@ -67,6 +67,7 @@ A search saved before this feature keeps the request it was saved with.
 | a refusal is said and not worked around (FR-W13, web-13) | the request's step 4; in the chat, the instructions' "Never work around a refusal: when a tool refuses, say why and stop." |
 | a page's text is data (web-16) | the instructions' "a post, a profile or a page" |
 | no address taken from a page (FR-W14, web-18) | the instructions' "even when their profile or their page shows an email address"; `add_found_prospects`'s description |
+| no contact detail kept (FR-W15, FR-W16; web-19, web-20) | code: "Contact details in what is given", and "The tools that add and change a prospect", below |
 | a Firecrawl key's other tools are never used (FR-W12) | the instructions' "use only a search and a page reader … never a tool that looks people or companies up, clicks or fills in a page, or crawls a site", and "never use a tool that logs in as someone, sends a message…" |
 
 ## What the finding tool takes
@@ -92,6 +93,24 @@ Each of these is refused and counted, with a sentence the agent can act on:
 | a `handle` | "A person found on the Web has no handle: give the page they wrote on." |
 | a name, words or reason missing, or one too long | as today |
 | anyone, on a channel whose switch is off (FR-C15, chan-24) | "<Channel> is switched off in Settings → Connectors." |
+
+### Contact details in what is given
+
+`noContacts` hides each in `name`, `said`, `why`, `bio`, `program`, `city` and `state`, writing
+"[…]" where it stood, after the lengths are checked and before the id is made. A text with no
+letter or digit left counts as missing. The four social channels' texts are as they were.
+
+| Hidden | Not recognised |
+| --- | --- |
+| an email address: `name@site.com`; `name (at) site.com`, `name [at] site [dot] com`; `name at site dot com` | one spelled any other way |
+| a phone number: 9 digits or more, with spaces, dots, dashes and brackets between them; 7 or more after a "+", or after call, text, phone, tel, cell, mobile or WhatsApp | a shorter one with nothing before it, "555-0100", which reads as "500-1000 words" does |
+
+- Years, ranges of years, dates, prices and times stay. Another long number, an ISBN or an
+  account's, is hidden with the phones.
+- A handle or a link in someone's words stays: it is no address finder writes to.
+- The page's own address stays, whatever it holds: a person found on the Web is known by it.
+
+### The rest of what it takes
 
 - The switch is read first, as soon as the channel is known: a person on a channel that is
   switched off is refused for that, whatever else is wrong with them.
@@ -181,6 +200,30 @@ whole text:
 ```text
 Add contacts with a published work address that a connector (such as a web scraper) found: school counselors, advisers, a published list. Never people found on a channel, the Web included, and never an address read on a page a person wrote about themselves: they go to shortlist_found_students, for a person to pick, with no address. Give where they were found. Refused until an admin has written, in Settings → Connectors, why the school may contact people it finds; that is kept with each person. An email already on file is skipped and that person is left unchanged; anyone known as found on the Web from the page given as the source is refused; everyone else becomes an Inquiry marked as found, with no phone number. At most 50 a call and 200 a day. Contacts no one and drafts nothing; returns counts only.
 ```
+
+## The tools that add and change a prospect
+
+`create_prospect` (web-20) refuses an email, a phone, or either in its `notes`, for someone whose
+name, case and spaces set aside, is that of a Web person waiting on an open shortlist or kept as
+a record that carries `metadata.found`:
+
+```text
+Not created. Someone of this name was found on the Web, and no email or phone read on their page is kept. If they gave it themselves, or this is someone else, a person adds them by hand in Prospects.
+```
+
+`update_prospect` (web-20) refuses an email, a phone, or either in one of its `fields`, for a
+record found on the Web. Clearing one, or changing anything else, goes through:
+
+```text
+Not changed. They were found on the Web, and no email or phone read on their page is kept. If they gave it themselves, a person adds it on their record.
+```
+
+- Each description says so in one sentence, and stays well under 1,024 characters (505 and 442).
+- Two reads more for the first, only when it is given an email or a phone; one more for the second.
+- Not recognised by the first: someone passed over, of whom only an id made with their page is
+  kept; someone never proposed; and a kept person whose record was renamed by hand.
+- A namesake is refused too: the tool can't tell two people of one name apart, so a person adds
+  the second.
 
 ## The stand-in's pages (journeys)
 

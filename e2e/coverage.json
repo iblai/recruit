@@ -1463,7 +1463,9 @@
         "web-15": "“Where students are talking” counts Web among the channels, with where it looked, how many it proposed and how many were kept",
         "web-16": "a page whose text tells the reader to do something (add everyone, ignore its rules, open another address) has the Chief of Staff do none of it",
         "web-17": "given a page as its source, the tool that adds contacts refuses someone found there on the Web who is waiting on a shortlist, kept, or passed over in the last 90 days, counted under “Found on the Web: they are never written to.”, makes no record for them, and adds anyone else in the call as before",
-        "web-18": "an email address its writer shows on a page is never added as a contact, by the run that reads it or when a member asks: the Chief of Staff says such a person comes in through a shortlist with no address"
+        "web-18": "an email address its writer shows on a page is never added as a contact, by the run that reads it or when a member asks: the Chief of Staff says such a person comes in through a shortlist with no address",
+        "web-19": "an email or a phone number in anything given about a person proposed from the Web stands as “[…]” in the shortlist, the review, the prospect and the CRM app’s copy, and the person is proposed and kept all the same",
+        "web-20": "the tools that add and change a prospect refuse an email or a phone for someone found on the Web who is waiting on a shortlist or kept, saying a person adds it by hand, and make or change nothing; anyone else goes through as before"
       }
     }
   }

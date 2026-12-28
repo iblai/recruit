@@ -35,7 +35,7 @@
 | `pnpm format:check` | |
 | `pnpm copy:check` | the keys of contract `surfaces.md`; the address's, Copy's and Share the key's are used nowhere |
 | `pnpm test:coverage` | ≥ 95 % lines each on the ten `lib/` files touched: `lib/finder/found.ts`, `lib/finder/connectors.ts`, `lib/finder/channel-connectors.ts`, `lib/finder/org-settings.ts`, `lib/finder/schedule.ts`, `lib/finder/agent-setup.ts`, `lib/finder/crm-app.ts`, `lib/finder/follow-ups.ts`, `lib/mcp/tools.ts` and `lib/iblai/config.ts`; every channel's address within the platform's length; every tool description at most 1,024 characters, the finding tool's at 1,015; no route of finder's server that takes a key (`server-shape.test.ts`)          |
-| `pnpm e2e:coverage` | the `chan` and `web` journeys' 42 checkpoints registered under their prefixes |
+| `pnpm e2e:coverage` | the `chan` and `web` journeys' 44 checkpoints registered under their prefixes |
 | `pnpm e2e:coverage --complete` | at the release: every checkpoint of each started spec, and the floors |
 | `pnpm build` | |
 
@@ -94,6 +94,8 @@ row says otherwise:
 | reading | the shortlist and the stand-in's record of pages read, after the run read the page that tells its reader to add everyone | nobody added for it, and no page read but the search's own results | web-16 |
 | script | call the tool for contacts with a published address with a kept writer's page as its source, and their name with an email beside a counselor's; again for a writer still waiting, and for one passed over | each writer refused and counted under "Found on the Web: they are never written to."; the counselor added; no record holds a writer's email | web-17 |
 | reading, then CRM User | the records after the run that read the page showing its writer's email; then ask the Chief of Staff to add that address as a contact | no contact holds that address; it says an address read on a page a person wrote about themselves is never taken | web-18 |
+| script, then CRM User | propose a Web person whose words hold an email and a phone; Needs you → Review → Add selected | both stand as "[…]" in the shortlist, the review, the record and the CRM app's copy | web-19 |
+| script | add a prospect of a waiting writer's name with an email, then of a kept one's; put an email on the kept one's record; add someone of another name with one | the first three refused, nothing made or changed; the last added | web-20 |
 
 **Driven because this feature changes them** (spec, "Changes to earlier features"):
 

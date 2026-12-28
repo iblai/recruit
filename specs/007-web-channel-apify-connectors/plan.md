@@ -76,7 +76,7 @@ public metadata, and up to five connector rows on the platform (data-model).
 
 - Vitest at ≥ 95 % lines on every `lib/` file touched, against a stubbed platform for the
   connector calls.
-- Journeys `chan` and `web` (new prefixes, 42 checkpoints) as written steps, driven in Chrome on a
+- Journeys `chan` and `web` (new prefixes, 44 checkpoints) as written steps, driven in Chrome on a
   throwaway platform at an https address with the stand-ins.
 - Four probes on the throwaway platform before anything is built on what they show (R17).
 
@@ -106,7 +106,7 @@ public metadata, and up to five connector rows on the platform (data-model).
 
 - Fourteen source files changed and two added; three files that declare the build's variables;
   thirteen unit test files, one of them new; two journeys added and seven edited.
-- 42 checkpoints: chan-01 to chan-24, web-01 to web-18. 32 functional requirements and 8 success
+- 44 checkpoints: chan-01 to chan-24, web-01 to web-20. 34 functional requirements and 8 success
   criteria.
 - Earlier features: fourteen rows of feature 001, five things of feature 006, one story of
   feature 005, and two reads of feature 001's setup (spec, "Changes to earlier features"). The

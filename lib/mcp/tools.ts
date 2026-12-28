@@ -57,11 +57,14 @@ import {
   cleanCandidate,
   cleanProfile,
   enrichRefusal,
+  foldName,
   foundOf,
+  foundOnWeb,
   hasBasis,
   idOf,
   lookGuide,
   namesHandle,
+  noContacts,
   pageOf,
   shortlistOf,
   webIdOf,
@@ -117,6 +120,8 @@ const NO_FUNNEL =
 const enc = encodeURIComponent;
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+/** Whether a text holds an email or a phone number. */
+const hasContact = (v: unknown) => noContacts(str(v)) !== str(v);
 const limitOf = (v: unknown, dflt = 25, max = 100) => Math.min(max, Math.max(1, num(v) ?? dflt));
 const time = (s?: string | null) => (s ? new Date(s).getTime() : NaN);
 const iso = (t: number) => new Date(t).toISOString();
@@ -518,6 +523,21 @@ async function knownOnPage(crm: Crm, page: string, names: string[], t: number) {
   return new Set([...known, ...kept.keys()]);
 }
 
+/** Whether someone of this name was found on the Web: waiting on a shortlist, or kept (FR-W16). */
+// ponytail: not recognised: one passed over (an id alone, made with their page), or renamed by hand.
+async function namedOnWeb(crm: Crm, name: string): Promise<boolean> {
+  const same = (other = "") => foldName(other) === foldName(name);
+  const [open, onFile] = await Promise.all([
+    openShortlists(crm),
+    crm.all<Person>("/persons/", { search: name, metadata__has_key: "found" }),
+  ]);
+  return (
+    open.results.some((a) =>
+      shortlistOf(a)?.people.some((p) => !CHANNELS[p.platform].handles && same(p.name)),
+    ) || onFile.some((p) => foundOnWeb(p) && same(p.name))
+  );
+}
+
 /** The host of the first link in `text` not on finder's pages or the school's sites; "" when none (FR-178). */
 // ponytail: any word.word ending in 2 to 24 letters reads as a site, so "brochure.pdf" is refused too.
 function foreignLink(text: string, ctx: ToolContext): string {
@@ -708,7 +728,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "create_prospect",
     description:
-      "Add a new prospect with a name and an email or a phone, and optionally the school they attend (found or created by name), intended program, graduation year, entry term and their counselor. Refused for an email already on file, naming who has it, and for someone whose only contact is a social handle: such a person comes in only through shortlist_found_students. Check search_prospects first.",
+      "Add a new prospect with a name and an email or a phone, and optionally the school they attend (found or created by name), intended program, graduation year, entry term and their counselor. Refused for an email already on file, naming who has it, and for someone whose only contact is a social handle: such a person comes in only through shortlist_found_students. Refused too with an email or a phone for someone of a name found on the Web: nothing read on their page is kept. Check search_prospects first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -749,6 +769,10 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
             `Not created. ${email} is already on file: ${dupe.name} (id ${dupe.id}). Use update_prospect or log_activity instead.`,
           );
       }
+      if ((email || phone || hasContact(args.notes)) && (await namedOnWeb(ctx.crm, str(args.name))))
+        return errorResult(
+          "Not created. Someone of this name was found on the Web, and no email or phone read on their page is kept. If they gave it themselves, or this is someone else, a person adds them by hand in Prospects.",
+        );
       const organization = str(args.school)
         ? (await ctx.crm.schoolNamed(str(args.school))).id
         : null;
@@ -782,7 +806,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "update_prospect",
     description:
-      "Change a prospect's details: contact info, lifecycle stage, counselor, intended program, school, or an admissions field (graduation_year, entry_term, entry_type, residency, gpa, city, state, country, parent_name, parent_email). Only the fields you pass change. Do not contact, email and SMS consent, where someone was found and their conversations are set by a person only, and refused.",
+      "Change a prospect's details: contact info, lifecycle stage, counselor, intended program, school, or an admissions field (graduation_year, entry_term, entry_type, residency, gpa, city, state, country, parent_name, parent_email). Only the fields you pass change. Do not contact, email and SMS consent, where someone was found and their conversations are set by a person only, and refused; so is an email or a phone for someone found on the Web.",
     inputSchema: {
       type: "object",
       properties: {
@@ -811,6 +835,13 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
       if (kept)
         return errorResult(
           `Not changed. "${kept}" is set by a person only: Do not contact, consent, where someone was found and their conversations are never an agent's to change.`,
+        );
+      if (
+        (str(args.email) || str(args.phone) || Object.values(fields).some(hasContact)) &&
+        foundOnWeb(await ctx.crm.get<Person>(`/persons/${enc(id)}/`))
+      )
+        return errorResult(
+          "Not changed. They were found on the Web, and no email or phone read on their page is kept. If they gave it themselves, a person adds it on their record.",
         );
       const body: Record<string, unknown> = {};
       if (str(args.name)) body.name = str(args.name);
