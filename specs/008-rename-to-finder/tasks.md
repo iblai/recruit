@@ -26,7 +26,7 @@ code. Every `lib/` file touched stays at ≥ 95 % of lines.
 ## Phase 1: Setup
 
 - [x] T001 Record the audit's count before the change in `specs/008-rename-to-finder/contracts/names.md` (3,489 lines in 322 files, 110 tracked paths; no file names Finder), so a later empty answer is the rename and not a broken search
-- [ ] T002 (maintainer) Confirm or change each row of `specs/008-rename-to-finder/contracts/words.md` and record each change under this task. The pass applies the rows as proposed; a changed row is one edit of the catalog and of the files that quote it
+- [ ] T002 (maintainer; left as proposed for now, 2026-12-29) Confirm or change each row of `specs/008-rename-to-finder/contracts/words.md` and record each change under this task. The pass applies the rows as proposed; a changed row is one edit of the catalog and of the files that quote it
 - [x] T003 Copy the untracked `specs/004-outreach-tasks/` and `specs/005-mcp-api-key-auth/` to a folder under `/tmp` before T004, since git cannot restore them
 
 ## Phase 2: Foundational: the pass
@@ -130,10 +130,17 @@ Both stories stand on it.
       institution it was first written for; the chat's two 401s for a signed-in member of staff
       are the standing item `e2e/fixtures/visitor.ts` allows. One record failed to open while
       the machine's network changed (`net::ERR_NETWORK_CHANGED`) and opened on the next try.
-  - **Still owed**: `mov-05` once the earlier keys are gone, the rest of `ren-02` on a platform
-    whose public agent has tools, `srch-10`, `srch-11`, `cos-23`, `smp-10` with the community
-    account, and a pass that can take screenshots. `ren-03` can no longer be seen on this
-    platform: it has crossed over.
+  - **Later that day**, at the maintainer's word: the Chief of Staff that had been set up between
+    the deploy and the move was deleted (the platform answered 204, then 404 for it, and the
+    settings' own Chief of Staff still answered), and the connector made by hand was renamed
+    "apify finder", still attached. After `pnpm seed:demo` Finder's scope held 14 prospects, 3
+    schools, 12 applications, 5 tags, one funnel and the page `request-information`; the
+    tutorial's page was not there yet, so its address still says it is not available.
+  - **Still owed**: the rest of `ren-02` on a platform whose public agent has tools, `srch-10`,
+    `srch-11`, `cos-23`, `smp-10` with the community account, and a pass that can take
+    screenshots. `ren-03` can no longer be seen on this platform: it has crossed over. `mov-05`
+    will not be seen here either: the maintainer leaves the two earlier keys in place
+    (2026-12-29).
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
 - [x] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
 
