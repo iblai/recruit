@@ -80,10 +80,14 @@ function ChatInner({ agentId, onHome }: { agentId: string; onHome: boolean }) {
   const fresh = onHome ? searchParams.get("new") : null;
   // The session the fresh thread replaces; the SDK calls back on every render, not only on a change.
   const pending = useRef<{ from?: string } | null>(null);
+  const holds = useRef<string | undefined>(undefined);
   useEffect(() => {
-    pending.current = fresh ? {} : null;
+    pending.current = fresh ? { from: holds.current } : null;
+    // A chat already on screen starts it now: its next callback may be the one a message sets off.
+    if (fresh && holds.current) startNewConversation();
   }, [fresh]);
   const onSessionChange = (sessionId: string) => {
+    holds.current = sessionId;
     const wait = pending.current;
     if (!wait) return;
     if (wait.from === undefined) {

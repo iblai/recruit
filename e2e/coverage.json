@@ -939,7 +939,7 @@
         "home-21": "Close closes the panel; on a phone the panel covers the page from the right",
         "home-22": "on Home the top bar's Chief of Staff button and the side panel are absent",
         "home-23": "with no Chief of Staff, or on the community platform, the panel shows the short setup card",
-        "home-24": "New conversation in the sidebar opens Home on a fresh thread; on the community platform it opens the upgrade dialog",
+        "home-24": "New conversation in the sidebar opens Home on a fresh thread, and starts one at once when Home is already open; on the community platform it opens the upgrade dialog",
         "home-25": "a member the platform doesn't let chat with the Chief of Staff reads You can’t use the Chief of Staff on this platform and is never signed out for it",
         "home-26": "the message box stays disabled until the agent's permissions load"
       }

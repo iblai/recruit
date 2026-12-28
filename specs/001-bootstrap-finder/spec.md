@@ -669,7 +669,7 @@ member, open the side panel on Prospects and start a new conversation.
 21. **When** they press Close, **Then** the panel closes; on a phone it covers the page from the right. _(home-21)_
 22. **Given** Home, **Then** the top-bar button and the panel are absent. _(home-22)_
 23. **Given** no Chief of Staff, or the community platform, **When** the panel opens, **Then** it shows the short setup card. _(home-23)_
-24. **When** they choose New conversation in the sidebar, **Then** Home opens on a fresh thread; on the community platform the upgrade dialog opens. _(home-24)_
+24. **When** they choose New conversation in the sidebar, **Then** Home opens on a fresh thread, or starts one at once when it is already open; on the community platform the upgrade dialog opens. _(home-24)_
 25. **Given** a member the platform does not let chat with the Chief of Staff, **When** they open Home, **Then** "You can’t use the Chief of Staff on this platform" shows; they are never signed out for it. _(home-25, changed)_
 26. **Given** the conversation, **Then** its message box stays disabled until the agent's permissions load. _(home-26)_
 27. **When** a member asks "Give me today’s brief.", **Then** it answers with open applications by stage, due today and overdue, inquiries in the last seven days, stale applications and deadlines in the next fourteen days. _(cos-01)_

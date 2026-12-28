@@ -679,7 +679,7 @@ test.describe("Journey 11: Home — the side panel", () => {
     ).toBeVisible({ timeout: 30_000 });
   });
 
-  test("home-24: New conversation in the sidebar opens Home on a fresh thread; on the community platform it opens the upgrade dialog", async ({
+  test("home-24: New conversation in the sidebar opens Home on a fresh thread, and starts one at once when Home is already open; on the community platform it opens the upgrade dialog", async ({
     page,
     pageAs,
   }) => {
@@ -691,9 +691,14 @@ test.describe("Journey 11: Home — the side panel", () => {
     await expect(composer(main(page))).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => sessionOf(page, org, agent), { timeout: 60_000 }).not.toBe(before);
     // The address loses its marker once the thread is fresh.
-    await page.waitForURL((url) => url.pathname === home(org) && !url.searchParams.has("new"), {
-      timeout: 60_000,
-    });
+    const settled = (url: URL) => url.pathname === home(org) && !url.searchParams.has("new");
+    await page.waitForURL(settled, { timeout: 60_000 });
+
+    // Pressed again on Home itself: the thread changes with nothing typed or sent.
+    const second = await sessionOf(page, org, agent);
+    await sidebar(page).getByRole("button", { name: "New conversation", exact: true }).click();
+    await expect.poll(() => sessionOf(page, org, agent), { timeout: 30_000 }).not.toBe(second);
+    await page.waitForURL(settled, { timeout: 30_000 });
 
     const visitor = await pageAs("community");
     await visit(visitor, tagsUrl(MAIN));
