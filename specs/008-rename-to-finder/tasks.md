@@ -84,6 +84,27 @@ Both stories stand on it.
 - [ ] T028 (maintainer) Retake the tutorial's screenshots under `docs/images/` and look at the icons in `public/`, which no search reads
 - [x] T029 Report what was verified for the knowledge base, under project `finder`: the maintainer's decisions of 2026-12-29, the two platform behaviours refuted by reading with their rechecks, the trap that hid the first one, and what the move's first run returned
 - [ ] T030 The Chrome pass of quickstart §4, through `claude --chrome`: `ren-01` to `ren-03`, `mov-03` to `mov-05`, every checkpoint whose words changed, and every sidebar page as an admin and as a member. Not possible in a session without the `claude-in-chrome` tools: the report says so
+  - **Admin part, 2026-12-29**, against the deployed build at `finder.iblai.me` (`c1742ac`), as
+    the e2e admin on the platform `iblai.env` names, which had not been moved. Screenshots timed
+    out on the tab, so each page was read through its text and structure.
+    - `ren-01` passed: on the 16 sidebar pages the tab reads `ibl.ai/finder` and the row reads
+      Finder; the row opens `/platform/<platform>/finder` under the heading Finder.
+    - Every page, with Settings' Chief of Staff, Connectors and About tabs: no request answered
+      400 or above (Resource Timing), no console error, and no page showed the earlier name.
+    - Words seen as `contracts/words.md` has them: the app's description, the Funnel's first-run
+      title, Prospects' description and empty text, Schools' empty text, the Scoreboard's
+      description, the Admissions section with its twelve fields (`pro-25`), the Residency
+      tooltip, a school with no prospects (`sch-13`), and About. A test prospect and a test
+      school were made for the last three and deleted.
+    - Not driven, for the platform's state: `ren-02`, `ren-03` as written, `mov-03` to `mov-05`,
+      the greeting (`chat-05`), the closing line (`srch-10`, `srch-11`), the agent-saved toast
+      (`cos-23`), the Chief of Staff's setup card, and the archived chip's hint.
+    - Found: Finder's key already holds a Chief of Staff's id that is not the earlier one, so the
+      move refuses this platform until that is settled; the chat and the tutorial's page say they
+      are not available; About's docs link is dead until the repository is renamed; and
+      Applications reads "No admissions funnel yet" on such a platform, which `ren-03` and
+      `mov-03` now expect.
+  - **Member part**: open.
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
 - [x] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
 

@@ -76,7 +76,7 @@ test.describe("Journey 42: the names", () => {
     for (const [path, empty] of [
       ["/prospects", "No prospects yet"],
       ["/schools", "No schools yet"],
-      ["/applications", "No applications yet"],
+      ["/applications", "No admissions funnel yet"],
     ] as const) {
       await visit(page, `${APP_HOST}${home(org)}${path}`);
       await expect(main(page).getByText(empty, { exact: true })).toBeVisible({ timeout: 30_000 });
