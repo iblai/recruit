@@ -73,6 +73,10 @@ cross over, and its records stay behind.
   leaving that record behind would make Finder forget it, and Principle VII lets a restriction
   only tighten (FR-M03). Students found on a social channel keep theirs either way, on their
   copy in the CRM app.
+- Q: (after the first Chrome pass, 2026-12-29) The demo platform already held a Chief of Staff's
+  id under Finder's key, saved by a setup pressed on the new build before the move, so the move
+  refused it. A flag that lets the earlier settings take its place, or a one-off command that
+  empties it by hand? → A: The flag, `--replace` (FR-M11, mov-10).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -130,6 +134,7 @@ open the app, the chat and the page's address.
 7. **Given** a run the platform refuses part-way, **When** it stops, **Then** it names the step, what had moved and what had not, and a second run finishes the move without doing anything twice. _(mov-07)_
 8. **Given** a public agent whose greeting an admin has rewritten, **When** the command runs, **Then** the greeting is kept as written, while one still at its default is rewritten for Finder. _(mov-08)_
 9. **Given** a platform with nothing under the earlier name, or a credential the platform refuses, **When** the command runs, **Then** it says so and writes nothing. _(mov-09)_
+10. **Given** a platform where both keys hold settings, **When** the command runs with `--replace`, **Then** the earlier settings take the place of everything Finder's key held, and the report names each agent and tool server that key had named, which stay on the platform for the maintainer to delete. _(mov-10)_
 
 ---
 
@@ -146,7 +151,8 @@ open the app, the chat and the page's address.
   (mov-06). A student found on a social channel is the exception the app already has: the mark
   is on their copy in the CRM app, which Finder reads when they are found again.
 - **An admin set Finder up on an unmoved platform**, so two sets of agents exist: the move
-  refuses (mov-06), and the maintainer decides which set to delete.
+  refuses (mov-06). The maintainer deletes one set, or runs it with `--replace` to keep the
+  earlier one (mov-10).
 - **An address under the earlier name**, the page's or the tool endpoint's, is not a route: it
   answers as any unknown address does, with no redirect.
 - **A first message drafted before this feature** and still waiting closes with an earlier line.
@@ -231,6 +237,10 @@ open the app, the chat and the page's address.
   what only the platform can remove (mov-05).
 - **FR-M09**: It MUST NOT rewrite free text on the platform.
 - **FR-M10**: The script and its tests are deleted once the last platform has moved.
+- **FR-M11**: With `--replace` it MUST NOT refuse a platform whose two keys both hold settings:
+  it empties Finder's key, writes the earlier settings there, and names in its report each agent
+  and tool server Finder's key had named and the earlier settings do not. It deletes none of
+  them (mov-10).
 
 **The record**
 

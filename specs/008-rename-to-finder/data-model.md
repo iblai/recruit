@@ -33,7 +33,7 @@ and plain values. It holds no id of a CRM record, so it is whole without the rec
 | --- | --- | --- | --- | --- |
 | Nothing to move | absent or empty | absent | none | says so, writes nothing (mov-09) |
 | Not moved | settings | absent or empty | present | checks, then moves (mov-02) |
-| Both hold settings | settings | settings | any | refuses (mov-06) |
+| Both hold settings | settings | settings | any | refuses (mov-06); with `--replace`, empties Finder's key, moves, and names what it displaced (mov-10) |
 | Moved, keys left | empty | settings | present, Finder's absent | finishes any rename cut short; names the keys as left (mov-07) |
 | Moved, re-synced | empty | settings | present, Finder's present | deletes the earlier keys (mov-05) |
 | Finished | empty | settings | none | names what only the platform can remove |

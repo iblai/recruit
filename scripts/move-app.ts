@@ -3,7 +3,7 @@
  * specs/008-rename-to-finder/contracts/move.md). It moves no record, and it is deleted once the
  * last platform has moved.
  *
- *   pnpm move:app --platform <key> --username <admin> --from <earlier name> [--dry-run]
+ *   pnpm move:app --platform <key> --username <admin> --from <earlier name> [--dry-run] [--replace]
  *
  * It asks for the credential to act with (a platform admin's API key, or `Token <session token>`)
  * on hidden input, and keeps it nowhere.
@@ -17,7 +17,7 @@ import { arg, fail, readCredential, toAuthorization } from "./credential";
 for (const file of [".env.local", "iblai.env"]) if (existsSync(file)) process.loadEnvFile(file);
 
 const USAGE =
-  "Usage: pnpm move:app --platform <key> --username <admin> --from <earlier name> [--dry-run]";
+  "Usage: pnpm move:app --platform <key> --username <admin> --from <earlier name> [--dry-run] [--replace]";
 
 function list(title: string, rows: string[]) {
   if (!rows.length) return;
@@ -32,6 +32,7 @@ function print(report: MoveReport, platform: string, from: string) {
   list("Already as it should be", report.done);
   list("Left until a press", report.left);
   list("Only the platform can remove", report.platformOnly);
+  list("Displaced, and still on the platform: delete what is not wanted", report.displaced);
   console.log(report.dryRun ? "\nDry run: nothing was written.\n" : "\n✓ Done.\n");
 }
 
@@ -74,7 +75,9 @@ async function main() {
 
   try {
     const dryRun = process.argv.includes("--dry-run");
-    print(await moveApp({ platform, username, from, appUrl, dryRun, call }), platform, from);
+    const replace = process.argv.includes("--replace");
+    const report = await moveApp({ platform, username, from, appUrl, dryRun, replace, call });
+    print(report, platform, from);
   } catch (e) {
     if (!(e instanceof Refused)) throw e;
     list("Changed before it stopped", e.moved);

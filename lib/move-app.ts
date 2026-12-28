@@ -21,6 +21,8 @@ export interface MoveInput {
   /** The app's public https address, where the two tool endpoints answer. */
   appUrl: string;
   dryRun?: boolean;
+  /** The earlier settings take the place of what finder's key already holds. */
+  replace?: boolean;
   call: Call;
 }
 
@@ -36,6 +38,8 @@ export interface MoveReport {
   left: string[];
   /** What only the platform can remove. */
   platformOnly: string[];
+  /** What finder's key named before `replace`: on the platform still, in no settings. */
+  displaced: string[];
 }
 
 /** A stop: the step, why, and what had moved by then. */
@@ -80,9 +84,28 @@ const settingsIn = (value: unknown): Settings | null =>
     ? (value as Settings)
     : null;
 
+const AGENT_KEYS = ["agentId", "studentAgentId", "outboxAgentId"];
+const SERVER_KEYS = ["mcpServerId", "studentMcpServerId"];
+
+/** The agents and tool servers `mine` names that `old` does not name under the same key. */
+function displacedBy(old: Settings, mine: Settings): string[] {
+  const named = (settings: Settings, key: string) =>
+    key.split(".").reduce<unknown>((at, part) => (at as Settings | null)?.[part], settings);
+  const channels = Object.keys((mine.channelServerIds ?? {}) as object).map(
+    (channel) => `channelServerIds.${channel}`,
+  );
+  return [
+    ...AGENT_KEYS.map((key) => [key, "agent"]),
+    ...[...SERVER_KEYS, ...channels].map((key) => [key, "tool server"]),
+  ].flatMap(([key, kind]) => {
+    const id = named(mine, key);
+    const held = typeof id === "string" || typeof id === "number";
+    return held && id !== named(old, key) ? [`the ${kind} ${id} (${key})`] : [];
+  });
+}
+
 const agentsOf = (settings: Settings) =>
-  ["agentId", "studentAgentId", "outboxAgentId"]
-    .map((key) => settings[key])
+  AGENT_KEYS.map((key) => settings[key])
     .filter((id) => typeof id === "string")
     .join(", ") || "none";
 
@@ -114,6 +137,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     done: [],
     left: [],
     platformOnly: [],
+    displaced: [],
   };
   const refuse = (step: string, message: string): never => {
     throw new Refused(step, message, [...report.moved]);
@@ -157,11 +181,12 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
   // 2. Check, and count what stays behind.
   let counts = "";
   await step("check", async () => {
-    if (old && mine)
+    if (old && mine && !input.replace)
       refuse(
         "check",
-        `Both apps.${from} and apps.${CRM_APP} hold settings (agents ${agentsOf(old)} and ${agentsOf(mine)}). Delete one set on the platform, then run this again.`,
+        `Both apps.${from} and apps.${CRM_APP} hold settings (agents ${agentsOf(old)} and ${agentsOf(mine)}). Delete one set on the platform, or run this again with --replace to keep the earlier one.`,
       );
+    if (old && mine) report.displaced = displacedBy(old, mine);
     type Overview = {
       app?: string;
       persons?: { count?: number };
@@ -193,11 +218,16 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
   // 3. Settings: one write carries them across and empties the earlier key.
   const settings = (old ?? mine)!;
   if (old)
-    await step("settings", () =>
-      write(`the settings, from apps.${from} to apps.${CRM_APP}`, () =>
+    await step("settings", async () => {
+      // The platform merges a write into what is there: the other set is emptied first.
+      if (mine)
+        await write(`the settings under apps.${CRM_APP}, emptied for the earlier ones`, () =>
+          call("PUT", metadata, { metadata: { apps: { [CRM_APP]: null } } }),
+        );
+      await write(`the settings, from apps.${from} to apps.${CRM_APP}`, () =>
         call("PUT", metadata, { metadata: { apps: { [CRM_APP]: apps[from], [from]: null } } }),
-      ),
-    );
+      );
+    });
   else report.done.push(`the settings, already under apps.${CRM_APP}`);
 
   // 4. Agents.

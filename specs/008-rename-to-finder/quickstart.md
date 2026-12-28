@@ -32,7 +32,7 @@ public https address; the maintainer's admin credential, which he types.
 | --- | --- | --- |
 | Open the platform before the move | a platform never set up: no records, both setup cards, no error | ren-03 |
 | `pnpm move:app … --dry-run` | the list of what would move, the counts that would stay, nothing changed | mov-01 |
-| `pnpm move:app …` | settings, agents, servers and the mark moved; two keys, the emptied key and the counts named as left | mov-02 |
+| `pnpm move:app …` (with `--replace` where Finder's key already holds a setting) | settings, agents, servers and the mark moved; two keys, the emptied key and the counts named as left; what was displaced | mov-02, mov-10 |
 | Open Settings, the Chief of Staff's tab, Finder's page, Connectors | everything as it was before; Prospects and Landing pages empty | mov-03 |
 | Open `/chat/<platform>` and the old page's address | the chat greets as Finder; the page says it is not available | mov-04 |
 | Press Re-sync twice, run the command again | both agents have tools; the keys are gone; what only the platform can remove is named | mov-05 |

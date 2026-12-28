@@ -116,6 +116,12 @@ Both stories stand on it.
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
 - [x] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
 
+## Phase 6: after the first pass
+
+- [x] T033 [US2] Add `mov-10` to `__tests__/move-app.test.ts`: with `--replace` a platform whose two keys both hold settings is moved, Finder's key emptied first, and the report names each agent and tool server displaced; without it the refusal names the flag. It fails first
+- [x] T034 [US2] Add `replace` to `lib/move-app.ts` and `--replace` to `scripts/move-app.ts` (FR-M11, contracts/move.md), to pass T033
+- [x] T035 [US2] Register `mov-10` in `e2e/coverage.json` with `__tests__/move-app.test.ts` as its proof; gates of quickstart §1; commit
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

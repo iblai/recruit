@@ -93,8 +93,16 @@ function platform(over: Partial<ReturnType<typeof seed>> = {}) {
     writes,
     call,
     refuseAt: (re: RegExp | null) => (refuse = re),
-    run: (dryRun = false) =>
-      moveApp({ platform: P, username: "admin", from: FROM, appUrl: APP_URL, dryRun, call }),
+    run: (dryRun = false, replace = false) =>
+      moveApp({
+        platform: P,
+        username: "admin",
+        from: FROM,
+        appUrl: APP_URL,
+        dryRun,
+        replace,
+        call,
+      }),
   };
 }
 
@@ -275,10 +283,47 @@ describe("the move", () => {
     expect(refused).toMatchObject({
       step: "check",
       message:
-        "Both apps.oldname and apps.finder hold settings (agents chief-1, public-1, outbox-1 and chief-2). Delete one set on the platform, then run this again.",
+        "Both apps.oldname and apps.finder hold settings (agents chief-1, public-1, outbox-1 and chief-2). Delete one set on the platform, or run this again with --replace to keep the earlier one.",
       moved: [],
     });
     expect(p.writes).toEqual([]);
+  });
+
+  it("mov-10: with --replace the earlier settings take the place of what finder's key held, and the report names what was displaced", async () => {
+    const p = platform();
+    const other = {
+      agentId: "chief-2",
+      studentAgentId: "public-1",
+      mcpServerId: 9,
+      channelServerIds: { x: 8 },
+      note: "of the other set",
+    };
+    p.state.apps.finder = { ...other };
+    const displaced = [
+      "the agent chief-2 (agentId)",
+      "the tool server 9 (mcpServerId)",
+      "the tool server 8 (channelServerIds.x)",
+    ];
+    const dry = await p.run(true, true);
+    expect(p.writes).toEqual([]);
+    expect(p.state.apps.finder).toEqual(other);
+    expect(dry.displaced).toEqual(displaced);
+    const report = await p.run(false, true);
+    // Emptied first: the platform merges a write into what is there, so the other set would stay.
+    expect(p.writes.slice(0, 2)).toEqual([
+      `PUT /api/core/orgs/${P}/metadata/`,
+      `PUT /api/core/orgs/${P}/metadata/`,
+    ]);
+    expect(p.state.apps.finder).toEqual(seed().apps[FROM]);
+    expect(p.state.apps.oldname).toBeNull();
+    expect(report.displaced).toEqual(displaced);
+    expect(report.moved.slice(0, 2)).toEqual([
+      "the settings under apps.finder, emptied for the earlier ones",
+      "the settings, from apps.oldname to apps.finder",
+    ]);
+    // Nothing is displaced where finder's key held nothing, or after the move.
+    expect((await platform().run(false, true)).displaced).toEqual([]);
+    expect((await p.run(false, true)).displaced).toEqual([]);
   });
 
   it("mov-06: a platform where someone asked not to be contacted under the earlier name is refused with the count", async () => {

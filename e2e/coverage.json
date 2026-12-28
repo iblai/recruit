@@ -1393,6 +1393,10 @@
         "mov-09": {
           "description": "a platform with nothing under the earlier name, or a credential the platform refuses, is told so and nothing is written",
           "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-10": {
+          "description": "with --replace a platform whose two keys both hold settings is moved: finder’s key is emptied, the earlier settings take its place, and the report names each agent and tool server displaced",
+          "proof": "__tests__/move-app.test.ts"
         }
       }
     }
