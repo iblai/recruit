@@ -1,0 +1,135 @@
+---
+description: "Task list for 008-rename-to-finder: the app and its public agent are named Finder, nothing keeps the earlier name, and a platform's settings and agents cross over by one command"
+---
+
+# Tasks: the app and its public agent are named Finder
+
+**Input**: design documents in `specs/008-rename-to-finder/`: plan.md, spec.md, research.md,
+data-model.md, contracts/, quickstart.md
+
+**Tests**: required (constitution VI). The closing line and the move write their unit tests
+before their code, and they fail first; the journey tests (`ren-NN`, `mov-NN`) land with the
+code. Every `lib/` file touched stays at ≥ 95 % of lines.
+
+**Conventions**: feature 001's (its tasks.md, "Conventions for every task"), and:
+
+- No file this feature writes or changes spells the earlier name, this one included. Where a
+  command needs it, it is typed on the command line.
+- One test per checkpoint id, titled `ren-NN: …` or `mov-NN: …`, registered in
+  `e2e/coverage.json` in the same change. The journey files are the written steps of a Chrome
+  pass; nothing runs them, so a journey test is proven in T030, not when it is written.
+- A stage ends with every gate of quickstart §1 green and is committed on its own: staged by
+  file, one line under 100 characters, never pushed.
+
+## Format: `[ID] [P?] [Story] Description`
+
+## Phase 1: Setup
+
+- [x] T001 Record the audit's count before the change in `specs/008-rename-to-finder/contracts/names.md` (3,489 lines in 322 files, 110 tracked paths; no file names Finder), so a later empty answer is the rename and not a broken search
+- [ ] T002 (maintainer) Confirm or change each row of `specs/008-rename-to-finder/contracts/words.md` and record each change under this task. The pass applies the rows as proposed; a changed row is one edit of the catalog and of the files that quote it
+- [ ] T003 Copy the untracked `specs/004-outreach-tasks/` and `specs/005-mcp-api-key-auth/` to a folder under `/tmp` before T004, since git cannot restore them
+
+## Phase 2: Foundational: the pass
+
+**Purpose**: the name leaves every file and path (contracts/names.md, "The pass, in order").
+Both stories stand on it.
+
+- [ ] T004 Rewrite by hand the citations of things outside the repo (names.md step 1): feature 001's Input line and its four citations of a remote branch in `specs/001-bootstrap-*/spec.md`, `research.md` and `first-*-reference.md`; the knowledge-base path in `specs/002-platform-switch-and-credits/tasks.md`; the README's anchor in `README.md`
+- [ ] T005 Apply every row of `contracts/words.md` across the tree: `messages/en.json` (with the key `prospects.record.admissions` and its one caller in `app/(app)/platform/[tenantKey]/prospects/[id]/page.tsx`), the agents' text in `agent-setup.ts`, `found.ts` and `lib/mcp/tools.ts`, `package.json`, `public/manifest.webmanifest`, `src-tauri/tauri.conf.json`, `README.md`, `CHANGELOG.md`, the comments and test names, `e2e/journeys/*.ts`, `e2e/coverage.json`, `e2e/fixtures/old-instructions.ts` and features 001 to 007
+- [ ] T006 Check that no form of an ordinary word is left (names.md step 3); a line the check lists gets a row in `contracts/words.md` and is rewritten
+- [ ] T007 Apply the three case-preserving rules to every file (names.md step 4), then `a` before a vowel (step 5)
+- [ ] T008 Move the paths of names.md "The paths" with `git mv`, and with plain `mv` inside the untracked specs
+- [ ] T009 Format the changed files with `./node_modules/.bin/oxfmt`, then fix what the gates of quickstart §1 report (import order, sorted expectations, a line a test quotes) until each is green; confirm feature 001's route inventory names `/platform/[tenantKey]/finder` and `/api/mcp/[tenantKey]/finder` and that `pnpm e2e:coverage` reads `specs/001-bootstrap-finder/spec.md`
+- [ ] T010 Commit the pass
+
+## Phase 3: User Story 1 - Everyone reads Finder, and a platform holds Finder's names (Priority: P1) 🎯 MVP
+
+**Goal**: FR-N01 to FR-N06, FR-V01 to FR-V04. **Independent test**: spec.md, User Story 1.
+
+### Tests for User Story 1
+
+- [ ] T011 [P] [US1] In `__tests__/found.test.ts` and `__tests__/follow-ups.test.ts`, replace the tests of the line as it read before with tests of an earlier closing line by shape (data-model.md, "The closing line"): any one word where `outreach` stands is taken away and the current line stands once; another institution's or channel's line is left alone; a body with two earlier lines ends with one current line. They fail first
+
+### Implementation for User Story 1
+
+- [ ] T012 [US1] In `lib/finder/found.ts` replace the earlier-wording constant and `lineBefore` with the matcher of research R5, and use it in `withLine` and `shownDraft` of `lib/finder/follow-ups.ts`, to pass T011; then edit `srch-11` as spec.md "Changes to earlier features" words it, in feature 006's scenario, its entry in `e2e/coverage.json` and its test in `e2e/journeys/srch.journey.spec.ts`
+- [ ] T013 [P] [US1] In `public/sw.js` clear every cache the worker made under any earlier prefix, by the shape `<word>-cache-<version>`, keeping the current one, so a browser on the earlier address drops its old copy
+- [ ] T014 [US1] Outside names (names.md, "Names that follow", the row Outside): `package.json`, `lib/iblai/config.ts` defaults with `__tests__/config.test.ts`, `.env.example`, `README.md`, `docs/university-landing-page.md`, `Dockerfile`; confirm each follows from the pass and reads right
+- [ ] T015 [US1] The native shell's eight places and its identity (names.md, "The native shell's eight places"; research R8): `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/AppxManifest.xml`, `src-tauri/setup-test-cert.ps1`, `src-tauri/build-msix.ps1`, `src-tauri/capabilities/default.json`, the generated projects under `src-tauri/gen/`, `scripts/mobile-init.sh`; then `cargo fmt --check` and `RUSTFLAGS=-Dwarnings cargo test` in `src-tauri`, and `pnpm shell:smoke`
+- [ ] T016 [US1] Write `e2e/journeys/ren.journey.spec.ts` with `ren-01`, `ren-02` and `ren-03` and register the journey in `e2e/coverage.json` with the routes it opens
+- [ ] T017 [US1] Gates of quickstart §1; commit
+
+## Phase 4: User Story 2 - A platform's settings and agents cross over once (Priority: P1)
+
+**Goal**: FR-M01 to FR-M10. **Independent test**: spec.md, User Story 2; quickstart §3.
+
+### Tests for User Story 2
+
+- [ ] T018 [US2] Write `__tests__/move-app.test.ts` against a stubbed platform and a neutral earlier name, one test per id, each named in the file: `mov-01` (a dry run lists and writes nothing), `mov-02` (the one settings write, the renames, the mark, the report), `mov-06` (both keys hold settings; someone asked not to be contacted), `mov-07` (a refusal part-way, then a second run that repeats nothing), `mov-08` (a rewritten greeting kept, a default one rewritten), `mov-09` (nothing to move; a refused credential). They fail first
+
+### Implementation for User Story 2
+
+- [ ] T019 [P] [US2] Move the hidden reader and the credential's shapes out of `scripts/seed-demo.ts` into `scripts/credential.ts`, which both scripts import; the seed behaves as before
+- [ ] T020 [US2] Write `lib/move-app.ts`: the earlier names made from one argument (contracts/move.md, "The earlier names"), the states of data-model.md "The move's states", and steps 1 to 8 over an injected call, to pass T018 at ≥ 95 % of its lines
+- [ ] T021 [US2] Write `scripts/move-app.ts` (arguments, the credential, the calls, the report, the exit codes of contracts/move.md), add `move:app` to `package.json` and a row for it to the README's Gates table
+- [ ] T022 [US2] Write `e2e/journeys/mov.journey.spec.ts` with `mov-03`, `mov-04` and `mov-05`, and register the journey in `e2e/coverage.json`, the six ids of T018 with `__tests__/move-app.test.ts` as their proof
+- [ ] T023 [US2] Gates of quickstart §1; commit
+
+## Phase 5: Polish & cross-cutting
+
+- [ ] T024 Run the audit of contracts/names.md; anything it prints is fixed and the gates run again; then delete the copy made in T003
+- [ ] T025 Amend nothing further in the constitution; confirm its Sync Impact Report's follow-up list matches what this feature changed
+- [ ] T026 (maintainer) Outside the repo: make `finder.iblai.me` and keep the earlier domain serving the same deployment; set `NEXT_PUBLIC_APP_URL`; rename the repository and rename or delete its remote branch that carries the earlier name; move the product page; remake the Windows test certificate; check `.env.local`
+- [ ] T027 (maintainer) For each platform that used the app before, right after the deploy: quickstart §3. The first real run proves research R3 and R4; a refusal there stops it and is reported. Then `pnpm seed:demo` on the demo platform and the tutorial's page made again by hand
+- [ ] T028 (maintainer) Retake the tutorial's screenshots under `docs/images/` and look at the icons in `public/`, which no search reads
+- [ ] T029 Report what was verified for the knowledge base, under project `finder`: the maintainer's decisions of 2026-12-29, the two platform behaviours refuted by reading with their rechecks, the trap that hid the first one, and what the move's first run returned
+- [ ] T030 The Chrome pass of quickstart §4, through `claude --chrome`: `ren-01` to `ren-03`, `mov-03` to `mov-05`, every checkpoint whose words changed, and every sidebar page as an admin and as a member. Not possible in a session without the `claude-in-chrome` tools: the report says so
+- [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
+- [ ] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- Setup before everything. T002 blocks nothing: its rows are applied as proposed and a change
+  to one is a small edit afterwards.
+- The pass (T004 to T010) blocks both stories: every later path and name is the new one.
+- User Story 1 and User Story 2 are independent of each other after the pass.
+- Polish after both. T026 and T027 are the maintainer's and gate the deploy, not the commits.
+
+### User Story Dependencies
+
+- **US1**: needs the pass. T011 before T012.
+- **US2**: needs the pass. T018 before T020; T019 before T021.
+
+### Within Each User Story
+
+Tests first and failing; then the code; then the journey file and its registry entry; then the
+gates and one commit.
+
+### Parallel Opportunities
+
+T011 and T013 touch different files, as do T019 and T018. The pass is one ordered run and
+nothing in it is parallel.
+
+## Implementation Strategy
+
+### MVP First
+
+The pass and User Story 1: the repo, the app and a new platform read Finder everywhere, and the
+audit prints nothing. Nothing ships to a platform that used the app before until User Story 2
+is in and the maintainer has done T026.
+
+### Incremental Delivery
+
+1. The pass, committed alone, so its diff is names and words and nothing else.
+2. User Story 1: the closing line, the worker's caches, the shell, `ren-` journeys.
+3. User Story 2: the move, `mov-` journeys.
+4. The audit, the report, the folder.
+
+## Notes
+
+- A platform's records are never touched (research R1). A platform with real records waits for
+  a move on the platform's side, which this feature leaves possible.
+- The platform `iblai.env` names is hosted and carries the README's example: nothing here writes
+  to it but the maintainer's own run of T027.

@@ -1,36 +1,31 @@
 <!--
 Sync Impact Report
-Version change: 3.1.0 → 4.0.0 (MAJOR by the last amendment's own test, "nothing that complied
-stops complying": a Playwright journey run as the proof of done, a headless `@playwright/cli`
-touch test and a sign-in submitted by automation complied and no longer do. No principle is
-removed, so the maintainer may rule it MINOR, 3.2.0.)
-Modified principles:
-  VI. Done Means Proven End to End: e2e is a Claude-driven Chrome pass through `claude --chrome`
-      against the build that would ship — every checkpoint the change touches in full, and every
-      sidebar page as an admin and as a member with the console and network read; a pass over
-      every checkpoint when the maintainer asks. The Playwright journey files are the steps the
-      pass follows and nothing runs them; the journey gate's line reach stays. Each test account
-      has its own Chrome profile, signed in by the maintainer; automation submits no sign-in,
-      works around no bot check and never targets `stg.iblai.app`. An SDK upgrade's pass treats
-      every page with an SDK component as touched (was: re-run every journey). The touch-test
-      bullet folds into the pass. The rationale says why: the sign-in app's bot check.
+Version change: 4.0.0 → 4.0.1 (PATCH: wording only. The app and its public agent take the name
+Finder by the maintainer's decisions of 2026-12-29; no principle is added, removed or redefined.)
+Modified principles: none in substance. Every principle and section names the app Finder; the
+  app scope is `finder` (Principle II, Platform & Stack Constraints); the
+  preamble says "student-outreach app" and "organizations that reach out to students", and
+  Principle III's rationale says "an outreach app"; the product page's address and the knowledge
+  base's project follow the name.
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
-Follow-up: the workspace CLAUDE.md carries the rule this restates (2026-12-16). Feature 001's
-quickstart (§4–§6), plan.md (Testing, the Constitution Check's row VI) and tasks.md (T176),
-features 002's and 003's quickstart (§3, §4), README.md (Testing) and the header of
-`e2e/playwright.config.ts` carry the change.
+Follow-up: feature 008 (`specs/008-rename-to-finder`) carries the rename everywhere else. Until
+it lands the earlier name is still in `app/`, `components/`, `lib/`, `e2e/`, `__tests__/`,
+`scripts/`, `public/`, `src-tauri/`, `messages/en.json`, `README.md`, `docs/`, `CHANGELOG.md`,
+`package.json`, `.env.example` and features 001 to 007 under `specs/`, and platforms hold their
+records and settings under the earlier app scope until the move that feature writes has run.
+The workspace `CLAUDE.md` is to name the earlier knowledge-base project (proposed, not written).
 -->
 
-# Recruit Constitution
+# Finder Constitution
 
-Recruit is a student-recruitment app for universities, K-12 schools and other organizations that
-recruit students, built on the ibl.ai SDK. It runs on the ibl.ai platform: every record lives in
-the DM's CRM app, and its agents are platform agents. Its pages run in the browser and talk to
-the platform from there; its one server renders each page with a per-request content policy,
-holds the agents' tool endpoints, and renders its public pages. Its product page is
-https://sovereignuniversity.ai/recruit.
+Finder is a student-outreach app for universities, K-12 schools and other organizations that
+reach out to students, built on the ibl.ai SDK. It runs on the ibl.ai platform: every record
+lives in the DM's CRM app, and its agents are platform agents. Its pages run in the browser and
+talk to the platform from there; its one server renders each page with a per-request content
+policy, holds the agents' tool endpoints, and renders its public pages. Its product page is
+https://sovereignuniversity.ai/finder.
 
 ## Core Principles
 
@@ -51,24 +46,24 @@ https://sovereignuniversity.ai/recruit.
   without the maintainer's approval. Everything that starts a row in a column MUST start on one
   vertical line, checked with `getBoundingClientRect`, not by eye.
 - The admin's first-run setup MUST be the SDK `OnboardingShell` screen inside the app shell, as
-  in the first recruit, never a tab of another page.
+  in the first finder, never a tab of another page.
 - Pages MUST meet WCAG 2.1 AA: every control has an accessible name and is reachable by
   keyboard, and the e2e journeys run axe on every page they visit.
 
 Rationale: the workspace's standing requirement for apps on the SDK
 (`smooth notes workspace apps-built-on-the-sdk`, corrected by `smooth show b75be6bf`). The
 first-run placement departs on purpose from that note, which puts setup outside the shell: the
-maintainer chose inside for the first recruit on 2026-10-31 (`smooth show 3793763b`), as the SIS
+maintainer chose inside for the first finder on 2026-10-31 (`smooth show 3793763b`), as the SIS
 has it.
 
 ### II. Existing Endpoints, One Server
 
-- Every record MUST live on the ibl.ai platform, in the DM's CRM app under the `recruit` app
+- Every record MUST live on the ibl.ai platform, in the DM's CRM app under the `finder` app
   scope, and MUST be read and written through endpoints that are in production; the agents and
-  their conversations live on the platform too. Recruit MUST NOT add a database, a new DM route,
+  their conversations live on the platform too. Finder MUST NOT add a database, a new DM route,
   or any endpoint of its own beyond its one server. A school's own CRM or SIS is reached only
   through the platform's connectors.
-- Recruit's one server MUST hold exactly three things, and no other route, server action, proxy
+- Finder's one server MUST hold exactly three things, and no other route, server action, proxy
   or middleware:
   - the per-request content policy: it renders every page per request with a nonce-based content
     policy and its framing rule (the signed-in app refuses all framing; the chat names the sites
@@ -77,7 +72,7 @@ has it.
     those settings, as the public side keeps its reads. The signed-in pages are rendered this way
     only to carry the policy: they fetch nothing on the server, read no session there, and talk
     to the platform from the browser;
-  - the agents' tool endpoints, one per agent (the Chief of Staff's and Recruit's), each called
+  - the agents' tool endpoints, one per agent (the Chief of Staff's and Finder's), each called
     by the platform with that agent's own key. They store nothing and keep no state between
     calls, call the platform only with the key the platform presents, so the DM authorizes every
     call, build each tool from existing endpoints, stop each call at a fixed budget of platform
@@ -105,16 +100,16 @@ has it.
   works in synthetic data answered in the browser with the DM's list parameters, and main's
   real records are never shown or changed through this app, the agents' tools and the public
   side included. Everyone there also gets Admin mode and Settings over the sample. Every read
-  recruit adds MUST have a sample answer, and a sample write never reaches the DM: it opens the
+  finder adds MUST have a sample answer, and a sample write never reaches the DM: it opens the
   upgrade path.
 
-Rationale: the SIS's and the CRM's rule: a new endpoint is the platform's decision, so recruit
+Rationale: the SIS's and the CRM's rule: a new endpoint is the platform's decision, so finder
 proposes it and never writes it. The one server is the maintainer's exception in three parts,
-all of 2026-12-01: the tool endpoints, so the agents can act on recruit's records as the first
-recruit's do; the public side (2.0.0), so a shared page keeps its own link preview and only a
+all of 2026-12-01: the tool endpoints, so the agents can act on finder's records as the first
+finder's do; the public side (2.0.0), so a shared page keeps its own link preview and only a
 school's listed sites can show the chat; and the per-request policy (3.0.0), chosen over static
 pages whose fixed policy would have to allow inline scripts, so every page keeps the nonce policy
-the first recruit, the CRM and the SIS have. Holding no secret, and no state but the platform's
+the first finder, the CRM and the SIS have. Holding no secret, and no state but the platform's
 public answers for a minute, it keeps nothing to leak. The minute (3.1.0, the maintainer's choice
 of 2026-12-09) is there because the platform throttles signed-out reads per address and every
 visitor of a deployment reads through its server's: read per request, one burst of visitors could
@@ -125,19 +120,19 @@ main's real records here.
 ### III. Fail Loudly, Never Fake
 
 - A failed or blocked operation MUST show its error where the user acted, and a list that
-  failed is an error, never an empty list: the first recruit's Prospects page read "No
+  failed is an error, never an empty list: the first finder's Prospects page read "No
   prospects yet" on a platform that ignored the app scope. The UI MUST NOT report a success the
   platform has not confirmed; an optimistic change rolls back and says why when the DM refuses
   it.
 - A stand-in MUST NOT imitate a missing backend. The community sample (Principle II) is the one
   stand-in allowed: its data is synthetic and it never takes a write.
-- A capability that depends on platform setup (the `recruit` scope's own funnel and sources, the
+- A capability that depends on platform setup (the `finder` scope's own funnel and sources, the
   CRM roles, the agents and their MCP connections) MUST be proven on the target platform by a
   probe before a feature relies on it; when it is missing, the UI says so plainly.
 - When a loud failure has a known trigger, the trigger is removed; the failure is never
   softened.
 
-Rationale: a recruiting app that fakes a save loses an inquiry or an application without anyone
+Rationale: an outreach app that fakes a save loses an inquiry or an application without anyone
 knowing, and a funnel that reads empty when it failed tells a school it has no prospects.
 
 ### IV. Student Records Stay Private
@@ -146,44 +141,44 @@ knowing, and a funnel that reads empty when it failed tells a school it has no p
   status on the platform in the URL. Admin means `is_admin` there, and on every platform but
   the community one (Principle II's sample), admin surfaces need admin AND Admin mode. The UI
   gate mirrors the DM's permission check and never replaces it.
-- Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. Recruit MUST NOT mint,
+- Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. Finder MUST NOT mint,
   refresh or store a credential of its own, in the browser or on its server, with one exception:
   each agent's setup, run by an admin, mints that agent's key through the platform's own
   endpoint, and the platform keeps it in that agent's MCP connection. The public side holds no
   credential. A credential the platform does not hand over is a gap, listed under "Waiting on
   the Platform and the SDK" in the feature's spec.
-- Recruit MUST NOT copy student or family records into browser storage, logs, analytics, error
+- Finder MUST NOT copy student or family records into browser storage, logs, analytics, error
   reports or any third-party service.
 - Code, fixtures, tests, screenshots and memory entries MUST NOT hold a real person's data, a
   real platform key, username or email, or any secret. Fixtures are synthetic and
   deterministic; every record a journey creates is `E2E`-prefixed and swept after the run.
 
-Rationale: recruit holds personal data about prospective students, often minors, and their
+Rationale: finder holds personal data about prospective students, often minors, and their
 families, none of whom signed up to it; the platform's permissions are the boundary, and the
 app keeps no second copy to leak.
 
 ### V. One Vocabulary, in English
 
-- Recruit is English only. Every user-visible string MUST be a key in one English message
+- Finder is English only. Every user-visible string MUST be a key in one English message
   catalog, never copy hard-coded in a component. There are no other catalogs and no language
   detection, sync or language cookies, and the SDK's own components are pinned to English.
 - Copy is short and plain, with typographic `’` and `…`.
-- The house vocabulary is the first recruit's, over the CRM API's names: prospects (persons),
+- The house vocabulary is the first finder's, over the CRM API's names: prospects (persons),
   schools (organizations), applications (deals), the funnel and its stages (the pipeline and
   stages), activities, landing pages (web forms), sources (lead sources) and tags. In every
-  string recruit renders, what a user signs in to and switches between is a "platform", never a
+  string finder renders, what a user signs in to and switches between is a "platform", never a
   "tenant" or an "organization"; SDK identifiers such as `tenantKey` keep their names. A new
   word is the maintainer's call, never a plan's.
 - A word the SDK renders follows the SDK. When one is wrong, a paired SDK change fixes it; until
   that change is released it is listed under "Waiting on the Platform and the SDK" in the
-  feature's spec, and recruit then takes the release.
+  feature's spec, and finder then takes the release.
 - `pnpm copy:check` MUST fail on a key used but missing, an empty value, a banned word or an
   ASCII apostrophe.
 - Dates and numbers MUST be formatted with the English locale, never by hand.
 
-Rationale: the maintainer's decision of 2026-12-01 to ship recruit in English only, as the CRM
-and the SIS, kept after he learned the first recruit ships four languages. This departs on
-purpose from the workspace rule that i18n is not optional, whose exception must name recruit.
+Rationale: the maintainer's decision of 2026-12-01 to ship finder in English only, as the CRM
+and the SIS, kept after he learned the first finder ships four languages. This departs on
+purpose from the workspace rule that i18n is not optional, whose exception must name finder.
 One catalog keeps every string in one place, so languages can return by adding catalogs. Schools
 are the CRM's organizations, so "organization" never names the platform.
 
@@ -192,7 +187,7 @@ are the CRM's organizations, so "organization" never names the platform.
 - Before anything is called working, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`,
   `pnpm copy:check`, `pnpm test:coverage` and `pnpm build` MUST pass, and every pure module a
   change touches (the files in `vitest.config.ts` `coverage.include`) MUST have ≥ 95 % line
-  coverage. Recruit's server modules are always in that list.
+  coverage. Finder's server modules are always in that list.
 - Pages and components are proven by their checkpoints instead: every change in behaviour MUST
   come with a checkpoint that fails before it and passes after, driven in Chrome, and the
   journey gate MUST hold line reach (the share of the app's lines in files the journeys' pages
@@ -248,25 +243,25 @@ the journey files keep the exact steps the pass needs.
 - The agents answer in the language the student or family writes in; their replies are not the
   app's copy, which stays English (Principle V).
 
-Rationale: the promises recruit's product page makes to schools
-(https://sovereignuniversity.ai/recruit, read 2026-12-01): a school lets an agent talk to its
+Rationale: the promises finder's product page makes to schools
+(https://sovereignuniversity.ai/finder, read 2026-12-01): a school lets an agent talk to its
 prospective students only if staff keep the decisions and everyone knows who is talking. A
 feature that cannot keep these promises on today's platform waits on it (Principle II). The
 carve-out for people found in public is the maintainer's decision of 2026-12-01, keeping the
-first recruit's finding as it runs: each first message is sent by a person, says who is writing,
-and offers a way to stop. The one-way Do not contact is the first recruit's lesson
+first finder's finding as it runs: each first message is sent by a person, says who is writing,
+and offers a way to stop. The one-way Do not contact is the first finder's lesson
 (`smooth show a6805b26`).
 
 ## Platform & Stack Constraints
 
-- Recruit's signed-in pages run in the browser and talk to the platform from there with the SDK's
+- Finder's signed-in pages run in the browser and talk to the platform from there with the SDK's
   session; the server renders each per request only to give it its content policy (Principle II)
-  and fetches nothing for it. The one server is recruit's only server code.
+  and fetches nothing for it. The one server is finder's only server code.
 - Next.js App Router and TypeScript on `@iblai/iblai-js` pinned to an exact version, with
   next-intl, Vitest, Playwright and pnpm. A dependency is added only when the SDK, the platform
   and the browser do not already cover the need.
-- Recruit's records are the DM's CRM app under the `recruit` app scope: every CRM request, the
-  public side's and the tool endpoints' included, sends `app=recruit`, and nothing is written
+- Finder's records are the DM's CRM app under the `finder` app scope: every CRM request, the
+  public side's and the tool endpoints' included, sends `app=finder`, and nothing is written
   until the platform has confirmed that scope, so the CRM's own records never show here. The one
   exception is the copy of a kept student into the CRM app's own records: it only creates the
   copy, tags it, notes it, and adds Do not contact, never removing one.
@@ -284,11 +279,11 @@ and offers a way to stop. The one-way Do not contact is the first recruit's less
 - A change touches only what its task names, reuses the SDK and existing code before adding
   any, and adds no abstraction its spec does not need.
 - Work that spans repos uses paired checkouts in the workspace, named for the same feature in
-  each repo (the SDK, the DM); recruit ships only on what those repos have in production.
+  each repo (the SDK, the DM); finder ships only on what those repos have in production.
 
 ## Governance
 
-- This constitution governs recruit and supersedes any conflicting practice in this repo. Where
+- This constitution governs finder and supersedes any conflicting practice in this repo. Where
   it restates a workspace rule (the workspace's `CLAUDE.md`, smooth standing notes), that rule
   is the source, and a change there is carried here by amendment.
 - Amendments go through `/speckit-constitution` with the maintainer's approval. Versions follow
@@ -300,6 +295,7 @@ and offers a way to stop. The one-way Do not contact is the first recruit's less
 - Every review checks compliance with this constitution and ends with a verdict: Approved or
   Changes requested.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
-  (`smooth find -p recruit <term>`), which holds the first recruit's lessons.
+  (`smooth find -p finder <term>`), which holds the first finder's lessons. Facts from before
+  the rename of 2026-12-29 are under the app's earlier name; the workspace `CLAUDE.md` gives it.
 
-**Version**: 4.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-16
+**Version**: 4.0.1 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-29
