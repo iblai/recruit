@@ -19,8 +19,12 @@ and orderings are in [first-finder-reference.md](first-finder-reference.md); the
   `gpa`, `city`, `state`, `country`, `parent_name`, `parent_email`, `sms_consent`), Do not contact
   (`opted_out`, `opted_out_at`), email consent (`email_consent`, `email_consent_at`,
   `email_consent_by`: `form`, `chat` or a staff member's id; research R11), `found` (where an agent
-  found them, their words and profile, `profile` after an enrichment), `conversations` (up to 20
-  chat ids).
+  found them, their words and profile, `profile` after an enrichment; for someone found on the Web,
+  the page and the name it showed in place of a handle, and never a `profile`), `conversations`
+  (up to 20 chat ids).
+- Someone found on a channel: `unique_id` is `<channel>:<handle>`, or on the Web `web:` and 16
+  hexadecimal characters made from the page's address and the name; their tag is "Found on
+  <channel>", or "Found on the Web" (feature 007's data-model.md, "Who a Web person is").
 - Rules: a merge moves applications, activities and tags to the prospect kept and leaves the
   duplicates inactive; a delete is refused while applications exist; only a person sets
   `opted_out`, `email_consent`, `sms_consent`, `found` or `conversations` (FR-154); a chat or a form
@@ -90,7 +94,7 @@ and orderings are in [first-finder-reference.md](first-finder-reference.md); the
   opt-out; an unknown outcome blocks a second send.
 
 - A shortlist's life: proposed (1 to 50 people) → reviewed (Add selected or Discard all) or
-  expired after 14 days unreviewed (its people erased, its counts kept); the handles of those passed
+  expired after 14 days unreviewed (its people erased, its counts kept); the ids of those passed
   over are kept 90 days from the proposal.
 
 ### Tag, Landing page and Submission
@@ -116,6 +120,7 @@ page and, with the agents' keys, by the tool endpoints and the public side.
 | Finder               | `studentAgentId`, `studentMcpServerId`, `studentSetupCompletedAt`, `studentVoice`, `websiteOrigins` (20 at most), `counselors` (program → member), `handoffCounselorId`                     |
 | Branding and ads     | `logoUrl`, `accentColor`, `contactEmail`, `googleTagId`, `googleAdsLabel`, `metaPixelId`                                                                                                    |
 | Outreach and finding | `foundBasis` (10 to 300 characters; empty turns finding off), `dailyDrafts` (1 to 500, 50 by default), `timeZone` (IANA; new), `sendWindow` (`start`, `end`; 8:00 to 21:00 by default; new) |
+| Finding's channels   | `channels` (each one's switch: never moved, the four social channels are on and the Web is off), `channelServerIds` (the connector finder made for each); both feature 007's                |
 
 An agent's setup moves through: not set up → agent made (its id saved at once) → tools
 registered (https only) → key minted and connected → wired → set up. A failed run resumes from
@@ -124,8 +129,9 @@ the saved agent.
 ## Outside finder's scope: the CRM app's copy
 
 The one write outside `app=finder` (constitution, Platform & Stack): for a kept student, a person
-in the CRM app's own records (`unique_id` `<platform>:<handle>`), its tag "Found on <channel>", a
-once-only note, and "Do not contact" when they opt out, never removed.
+in the CRM app's own records (`unique_id` `<channel>:<handle>`, or a Web person's id made again
+from `metadata.found`), its tag "Found on <channel>" or "Found on the Web", a once-only note, and
+"Do not contact" when they opt out, never removed.
 
 ## On the device
 
