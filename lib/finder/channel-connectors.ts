@@ -48,8 +48,6 @@ export interface Stopped {
   why: Why;
   /** The connector just made that could be neither saved nor removed. */
   stray?: string;
-  /** What the channel reads as now, when a write failed halfway. */
-  state?: "detached" | "leftOn";
   /** A key is still on the platform. */
   keyLeft?: true;
 }
@@ -67,7 +65,7 @@ const SOCIAL = PLATFORMS.filter((channel) => channel !== "web");
 class Stop extends Error {
   constructor(
     readonly why: Why,
-    readonly left: Pick<Stopped, "stray" | "state" | "keyLeft"> = {},
+    readonly left: Pick<Stopped, "stray" | "keyLeft"> = {},
   ) {
     super(why.kind);
   }
@@ -120,20 +118,32 @@ export async function serverById(fetch: Fetch, as: string, id: number): Promise<
   }
 }
 
-/** A connector's own connection in the platform's scope, asked for by filter: the platform caps its list. */
-export async function connectionOf(fetch: Fetch, as: string, server: number) {
-  type Row = { id: number; is_active?: boolean };
-  const rows = rowsOf(
-    await fetch<{ results?: Row[] } | Row[]>(
+interface Connection {
+  id: number;
+  is_active?: boolean;
+}
+const isActive = (row: Connection) => row.is_active !== false;
+
+/** A connector's own connections in the platform's scope, asked for by filter: the platform caps its list. */
+const connectionsOf = async (fetch: Fetch, as: string, server: number) =>
+  rowsOf(
+    await fetch<{ results?: Connection[] } | Connection[]>(
       `${as}/mcp-server-connections/?server=${server}&scope=platform`,
     ),
   );
-  return rows.find((row) => row.is_active !== false) ?? rows.at(0) ?? null;
+
+/** Deletes connections; one already gone is done. */
+async function dropConnections(fetch: Fetch, as: string, rows: Connection[]) {
+  for (const { id } of rows)
+    await fetch(`${as}/mcp-server-connections/${id}/`, { method: "DELETE" }).catch((e: unknown) => {
+      if (failedWith(e) !== 404) throw e;
+    });
 }
 
-/** Gives a connector its key, in the platform's scope and in no other request; whether it held one before. */
+/** Gives a connector its one key, in the platform's scope and in no other request; whether it held one before. */
 export async function giveKey(fetch: Fetch, as: string, server: number, credentials: string) {
-  const row = await connectionOf(fetch, as, server);
+  const rows = await connectionsOf(fetch, as, server);
+  const row = rows.find(isActive) ?? rows.at(0);
   const authorization_scheme = "Bearer";
   if (row)
     await fetch(`${as}/mcp-server-connections/${row.id}/`, {
@@ -145,7 +155,13 @@ export async function giveKey(fetch: Fetch, as: string, server: number, credenti
       method: "POST",
       body: { server, scope: "platform", auth_type: "token", credentials, authorization_scheme },
     });
-  return !!row && row.is_active !== false;
+  // Two admins connecting at once leave two: the old key is used no more.
+  await dropConnections(
+    fetch,
+    as,
+    rows.filter((other) => other !== row),
+  );
+  return rows.some(isActive);
 }
 
 /** The slugs of the tools an agent holds, which its settings answer lists as `mentor_tools`. */
@@ -170,10 +186,7 @@ function callsOf({ fetch, platform, username, chief, settings }: Press) {
   };
   const patch = (id: number, body: object) =>
     fetch(`${as}/mcp-servers/${id}/`, { method: "PATCH", body });
-  const held = async (id: number) => {
-    const row = await connectionOf(fetch, as, id);
-    return !!row && row.is_active !== false;
-  };
+  const held = async (id: number) => (await connectionsOf(fetch, as, id)).some(isActive);
 
   /** The connector finder saved, or a new one whose id is saved before anything else is done with it. */
   const ensure = async (channel: FoundPlatform): Promise<ServerRow> => {
@@ -202,21 +215,26 @@ function callsOf({ fetch, platform, username, chief, settings }: Press) {
   };
 
   const key = (server: number, credentials: string) => giveKey(fetch, as, server, credentials);
-  const unkey = async (server: number) => {
-    const row = await connectionOf(fetch, as, server);
-    if (row) await fetch(`${as}/mcp-server-connections/${row.id}/`, { method: "DELETE" });
-  };
+  const unkey = async (server: number) =>
+    dropConnections(fetch, as, await connectionsOf(fetch, as, server));
 
-  /** The platform's own check: how many tools it lists, and why that isn't enough. */
+  /** The platform's own check: how many tools it lists, or why the channel isn't on. One it refuses didn't pass. */
   const check = async (
     channel: FoundPlatform,
     server: number,
   ): Promise<{ tools: number; why?: undefined } | { why: Why; tools?: undefined }> => {
-    const answer = await fetch<{
+    type Answer = {
       tools?: unknown;
       tools_error?: string | null;
       tools_failure?: { reason?: string } | null;
-    }>(`${as}/mcp-servers/${server}/verify/`, { method: "POST", body: {} });
+    };
+    let answer: Answer;
+    try {
+      const at = `${as}/mcp-servers/${server}/verify/`;
+      answer = await fetch<Answer>(at, { method: "POST", body: {} });
+    } catch (e) {
+      return { why: refusal(e) };
+    }
     const tools = (Array.isArray(answer.tools) ? answer.tools : []).map((tool) =>
       String(typeof tool === "object" ? tool?.name : tool),
     );
@@ -284,8 +302,9 @@ export const connectApify = (press: Press, credentials: string): Promise<Connect
     }
     // A first connect with a wrong key leaves no key behind (chan-03).
     if (failing.length === SOCIAL.length && !before) {
-      for (const channel of SOCIAL) await calls.unkey(calls.idOf(channel)!);
-      throw new Stop(failing[0].why);
+      let left = false;
+      for (const channel of SOCIAL) left = !(await took(calls.unkey(calls.idOf(channel)!))) || left;
+      throw new Stop(failing[0].why, left ? { keyLeft: true } : {});
     }
     return { ok: true, on, failing };
   });
@@ -301,11 +320,8 @@ export const switchChannel = (
     if (!on) {
       const id = calls.idOf(channel);
       if (id !== undefined) await calls.wire([id], false);
-      try {
-        await calls.position(channel, false);
-      } catch (e) {
-        throw new Stop(refusal(e), { state: "detached" });
-      }
+      // Refused, the row reads `detached`.
+      await calls.position(channel, false);
       return { ok: true, state: "off" };
     }
     let server: ServerRow | null;
@@ -326,8 +342,9 @@ export const switchChannel = (
     try {
       await calls.position(channel, true);
     } catch (e) {
-      const undone = await took(calls.wire([server.id], false));
-      throw new Stop(refusal(e), undone ? {} : { state: "leftOn" });
+      // Refused too, the row reads `leftOn`.
+      await took(calls.wire([server.id], false));
+      throw e;
     }
     return { ok: true, state: "on", tools };
   });
@@ -358,14 +375,8 @@ export const addFirecrawlKey = (press: Press, credentials: string): Promise<Keye
     } catch (e) {
       return undo(refusal(e));
     }
-    let failed: Why | undefined;
-    try {
-      const { why, tools } = await calls.check("web", server.id);
-      if (!why) return { ok: true, tools };
-      failed = why;
-    } catch (e) {
-      failed = refusal(e);
-    }
+    const { why: failed, tools } = await calls.check("web", server.id);
+    if (!failed) return { ok: true, tools };
     // Still `token` with its key when this is refused: it can't be `token` without one.
     if (!(await took(calls.patch(server.id, { auth_type: "none" }))))
       throw new Stop(failed, { keyLeft: true });
@@ -433,9 +444,7 @@ export async function channelsStatus(press: Press): Promise<ChannelsStatus> {
       if (channel !== "web" && !held)
         return { channel, state: "waiting", ...(apify && { rekey: true as const }) };
       if (id === undefined) return { channel, state: "detached" };
-      const { why, tools } = await calls
-        .check(channel, id)
-        .catch((e: unknown) => ({ why: refusal(e), tools: undefined }));
+      const { why, tools } = await calls.check(channel, id);
       if (why) return { channel, state: "failing", why };
       return wired ? { channel, state: "on", tools } : { channel, state: "detached" };
     }),

@@ -199,6 +199,21 @@ describe("the Chief of Staff's setup (FR-152, cos-17)", () => {
     expect(calls.filter((c) => c.query.includes("search="))).toEqual([]);
   });
 
+  it("writes no tool list when the agent holds mcp: the platform refuses one it has since disabled", async () => {
+    const calls = platform({
+      ...fresh,
+      "GET /mentors/agent-1/settings/": {
+        mentor_tools: [{ slug: "since-disabled" }, { slug: "mcp" }],
+        mcp_servers: [{ id: 2 }],
+      },
+    });
+    await setupChiefOfStaff({ platform: "acme", username: "ada", appUrl: APP });
+    expect(writes(calls, "PUT", "/mentors/agent-1/settings/")).toContainEqual({
+      mcp_servers: [2, 11],
+      can_use_tools: true,
+    });
+  });
+
   it("searches for its endpoint by name only when the one it saved is gone, and makes no second", async () => {
     const calls = platform({
       ...fresh,

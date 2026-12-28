@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
+import { LoadingScreen } from "@/components/loading-screen";
 import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import { apiErrorMessage } from "@/lib/crm/errors";
@@ -19,15 +20,14 @@ import {
   replaceFirecrawlKey,
   switchChannel,
   type ChannelRow,
+  type Press,
   type Stopped,
   type Why,
 } from "@/lib/finder/channel-connectors";
 import { runsAnything } from "@/lib/finder/connectors";
-import { CHANNELS, PLATFORMS, type FoundPlatform } from "@/lib/finder/found";
-import { channelOn } from "@/lib/finder/org-settings";
+import { CHANNELS, type FoundPlatform } from "@/lib/finder/found";
 import { searchesOn } from "@/lib/finder/schedule";
 import { useChannelConnectors, type Pressed } from "@/lib/finder/use-channel-connectors";
-import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 import { SAVED, useSearchTasks } from "@/lib/finder/use-search-tasks";
 
 const grey = "text-muted-foreground text-xs";
@@ -44,16 +44,15 @@ type Asked =
 export function FindingChannels({ chiefId }: { chiefId: string }) {
   const t = useTranslations("connectors.finding");
   const { isAdmin } = useSession();
-  const { settings } = useFinderSettings();
-  const { status, statusError, busy, run } = useChannelConnectors(chiefId);
+  const { status, statusError, busy, hold, run, isShown } = useChannelConnectors(chiefId);
   const tasks = useSearchTasks(chiefId);
-  // Each key lives here from the paste to the answer, and nowhere else (FR-C02).
+  // Each key lives here from the paste to the press that sends it, and nowhere else (FR-C02).
   const [apify, setApify] = useState("");
   const [firecrawl, setFirecrawl] = useState("");
   const [asked, setAsked] = useState<Asked | null>(null);
-  const [failed, setFailed] = useState<{ at: Pressed; text: string; stray?: string } | null>(null);
+  const [failed, setFailed] = useState<{ at: Pressed; lines: string[] } | null>(null);
   useHoldsEdits(!!apify || !!firecrawl);
-  const still = !isAdmin || !!busy || !status;
+  const still = !isAdmin || !!busy;
 
   const say = (why: Why): string => {
     if (why.kind === "platform") return why.detail;
@@ -63,106 +62,141 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
       return t("channels.tooLong", { channel: CHANNELS[why.channel].label });
     return t(`channels.${why.kind}`);
   };
-  /** Where they pressed: `words` around the reason, but for the one that is a sentence of its own. */
-  const fail = (at: Pressed, { why, stray }: Stopped, words: (why: string) => string) =>
-    setFailed({ at, text: why.kind === "tooLong" ? say(why) : words(say(why)), stray });
+  /** Where they pressed; as a toast when the tab was left meanwhile. */
+  const tell = (at: Pressed, lines: string[]) => {
+    if (!lines.length) return;
+    if (isShown()) setFailed({ at, lines });
+    else toast.error(lines.join(" "));
+  };
+  /** `words` around the reason, but for the one that is a sentence of its own, and what is left. */
+  const fail = (at: Pressed, { why, stray, keyLeft }: Stopped, words: (why: string) => string) =>
+    tell(at, [
+      why.kind === "tooLong" ? say(why) : words(say(why)),
+      ...(stray ? [t("stray", { name: stray })] : []),
+      ...(keyLeft ? [t("keyLeft")] : []),
+    ]);
+  /** One press: its failures shown before cleared, a dialog closed, a refused read of the settings said. */
+  const pressed = async <T extends { ok: true }>(
+    at: Pressed,
+    act: (press: Press) => Promise<T | Stopped>,
+    words: (why: string) => string,
+  ): Promise<T | null> => {
+    setFailed(null);
+    try {
+      const done = await run(at, act);
+      if (done?.ok) return done;
+      if (done) fail(at, done, words);
+    } catch (e) {
+      tell(at, [words(apiErrorMessage(e))]);
+    } finally {
+      setAsked(null);
+    }
+    return null;
+  };
+  const notOn = (channel: FoundPlatform, why: Why) =>
+    t("channels.failing", { channel: CHANNELS[channel].label, why: say(why) });
+  /** Whether a channel's row is there to say why it isn't on: one that is off says nothing. */
+  const isOff = (channel: FoundPlatform) =>
+    status?.rows.some((row) => row.channel === channel && row.state === "off");
 
   const connect = async (replacing: boolean) => {
-    setFailed(null);
-    const done = await run("apify", (press) => connectApify(press, apify.trim()));
+    const key = apify.trim();
     setApify("");
-    setAsked(null);
-    if (!done.ok) return fail("apify", done, (why) => t("apify.failed", { why }));
+    const words = (why: string) => t("apify.failed", { why });
+    const done = await pressed("apify", (press) => connectApify(press, key), words);
+    if (!done) return;
     toast.success(replacing ? t("apify.replaced") : t("apify.connected", { n: done.on.length }));
+    tell(
+      "apify",
+      done.failing.filter(({ channel }) => isOff(channel)).map((f) => notOn(f.channel, f.why)),
+    );
   };
 
   const disconnect = async () => {
-    setFailed(null);
-    const done = await run("apify", disconnectApify);
-    setAsked(null);
-    if (!done.ok) return fail("apify", done, (why) => t("apify.disconnectFailed", { why }));
-    toast.success(t("apify.disconnected"));
+    const words = (why: string) => t("apify.disconnectFailed", { why });
+    if (await pressed("apify", disconnectApify, words)) toast.success(t("apify.disconnected"));
   };
 
   const move = async (channel: FoundPlatform, on: boolean) => {
-    setFailed(null);
     const { label } = CHANNELS[channel];
-    const done = await run(channel, (press) => switchChannel(press, channel, on));
-    setAsked(null);
-    if (!done.ok)
-      return fail(channel, done, (why) =>
-        t(on ? "channels.failing" : "channels.offFailed", { channel: label, why }),
-      );
-    if (done.state === "on")
+    const words = (why: string) =>
+      t(on ? "channels.failing" : "channels.offFailed", { channel: label, why });
+    const done = await pressed(channel, (press) => switchChannel(press, channel, on), words);
+    if (done?.state === "on")
       toast.success(t("channels.turnedOn", { channel: label, n: done.tools ?? 0 }));
-    if (done.state === "off") toast.success(t("channels.turnedOff", { channel: label }));
+    if (done?.state === "off") toast.success(t("channels.turnedOff", { channel: label }));
   };
 
   /** Off is asked first when a saved search looks there (chan-08), but never to take off a connector left on (chan-22). */
-  const press = async (row: ChannelRow, on: boolean) => {
-    if (on || row.state === "leftOn") return move(row.channel, on);
-    setFailed(null);
-    try {
-      const searches = searchesOn(await tasks(SAVED), row.channel);
-      if (searches) return setAsked({ what: "switchOff", channel: row.channel, searches });
-    } catch (e) {
-      const why = apiErrorMessage(e);
-      const { label } = CHANNELS[row.channel];
-      return setFailed({
-        at: row.channel,
-        text: t("channels.offFailed", { channel: label, why }),
-      });
+  const press = async ({ channel, state }: ChannelRow, on: boolean) => {
+    if (!on && state !== "leftOn") {
+      setFailed(null);
+      try {
+        // Held like a press: the count takes a while, and another switch must wait for it.
+        const saved = await hold(channel, () => tasks(SAVED));
+        if (!saved || !isShown()) return;
+        const searches = searchesOn(saved, channel);
+        if (searches) return setAsked({ what: "switchOff", channel, searches });
+      } catch (e) {
+        const { label } = CHANNELS[channel];
+        return tell(channel, [
+          t("channels.offFailed", { channel: label, why: apiErrorMessage(e) }),
+        ]);
+      }
     }
-    return move(row.channel, false);
+    return move(channel, on);
   };
 
   const keyWeb = async (replacing: boolean) => {
-    setFailed(null);
-    const act = replacing ? replaceFirecrawlKey : addFirecrawlKey;
-    const done = await run("firecrawl", (press) => act(press, firecrawl.trim()));
+    const key = firecrawl.trim();
     setFirecrawl("");
-    setAsked(null);
-    if (!done.ok) return fail("firecrawl", done, (why) => t("firecrawl.failed", { why }));
+    const act = replacing ? replaceFirecrawlKey : addFirecrawlKey;
+    const words = (why: string) => t("firecrawl.failed", { why });
+    const done = await pressed("firecrawl", (press) => act(press, key), words);
+    if (!done) return;
     toast.success(t(replacing ? "firecrawl.replaced" : "firecrawl.added"));
+    if (done.why && isOff("web")) tell("firecrawl", [notOn("web", done.why)]);
   };
 
   const unkeyWeb = async () => {
-    setFailed(null);
-    const done = await run("firecrawl", removeFirecrawlKey);
-    if (!done.ok) return fail("firecrawl", done, (why) => t("firecrawl.removeFailed", { why }));
+    const words = (why: string) => t("firecrawl.removeFailed", { why });
+    const done = await pressed("firecrawl", removeFirecrawlKey, words);
+    if (!done) return;
     toast.success(t("firecrawl.removed"));
+    if (done.why && isOff("web")) tell("firecrawl", [notOn("web", done.why)]);
   };
 
   const failure = (at: Pressed) =>
     failed?.at === at ? (
       <div role="alert" className="text-destructive grid gap-1 text-xs">
-        <p>{failed.text}</p>
-        {failed.stray ? <p>{t("stray", { name: failed.stray })}</p> : null}
+        {failed.lines.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
       </div>
     ) : null;
 
-  // Until the platform answers, each switch stands where it was left and says nothing.
-  const rows: (ChannelRow | { channel: FoundPlatform; state: "unread"; on: boolean })[] =
-    status?.rows ??
-    PLATFORMS.map((channel) => ({ channel, state: "unread", on: channelOn(settings, channel) }));
-  const word = (row: (typeof rows)[number]) => {
+  const word = (row: ChannelRow) => {
     const channel = CHANNELS[row.channel].label;
     if (row.state === "on") return t("channels.on", { n: row.tools });
     if (row.state === "waiting") return t(row.rekey ? "channels.rekey" : "channels.waiting");
-    if (row.state === "failing") return t("channels.failing", { channel, why: say(row.why) });
+    if (row.state === "failing") return notOn(row.channel, row.why);
     if (row.state === "detached" || row.state === "leftOn")
       return t(`channels.${row.state}`, { channel });
     return "";
   };
 
+  // Nothing is drawn on a guess: neither a key asked for that is there, nor a switch (conn-11).
+  if (statusError)
+    return (
+      <p role="alert" className="text-destructive text-xs">
+        {t("statusFailed", { why: apiErrorMessage(statusError) })}
+      </p>
+    );
+  if (!status) return <LoadingScreen className="h-40 min-h-0 bg-transparent" />;
+
   return (
     <div className="grid gap-3">
-      {statusError ? (
-        <p role="alert" className="text-destructive text-xs">
-          {t("statusFailed", { why: apiErrorMessage(statusError) })}
-        </p>
-      ) : null}
-      {status?.apify ? (
+      {status.apify ? (
         <fieldset aria-label={t("apify.key")} className="flex min-w-0 items-center gap-2">
           <p className="flex-1 text-sm text-gray-900">{t("apify.connectedState")}</p>
           <Button
@@ -190,17 +224,9 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
           value={apify}
           onChange={setApify}
           disabled={still}
-        >
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9"
-            disabled={still || !apify.trim()}
-            onClick={() => void connect(false)}
-          >
-            {t("apify.connect")}
-          </Button>
-        </KeyField>
+          action={t("apify.connect")}
+          onSubmit={() => void connect(false)}
+        />
       )}
       {failure("apify")}
       <div className="grid gap-1">
@@ -208,7 +234,7 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
           {t("channels.title")}
         </h3>
         <ul aria-labelledby="finding-channels" className="divide-y divide-gray-100">
-          {rows.map((row) => {
+          {status.rows.map((row) => {
             const { label } = CHANNELS[row.channel];
             const id = `channel-${row.channel}`;
             return (
@@ -222,15 +248,15 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
                     aria-label={label}
                     aria-describedby={id}
                     // A connector left on the Chief of Staff shows on: off is the press that helps.
-                    checked={row.state === "unread" ? row.on : row.state !== "off"}
+                    checked={row.state !== "off"}
                     disabled={still}
-                    onCheckedChange={(on) => row.state !== "unread" && void press(row, on)}
+                    onCheckedChange={(on) => void press(row, on)}
                   />
                 </div>
                 {failure(row.channel)}
                 {row.channel === "web" ? (
                   <>
-                    {status?.firecrawl ? (
+                    {status.firecrawl ? (
                       <div className="flex items-center gap-2">
                         <p className={`${grey} flex-1`}>{t("firecrawl.addedNote")}</p>
                         <Button
@@ -258,17 +284,9 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
                         value={firecrawl}
                         onChange={setFirecrawl}
                         disabled={still}
-                      >
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-9"
-                          disabled={still || !firecrawl.trim()}
-                          onClick={() => void keyWeb(false)}
-                        >
-                          {t("firecrawl.add")}
-                        </Button>
-                      </KeyField>
+                        action={t("firecrawl.add")}
+                        onSubmit={() => void keyWeb(false)}
+                      />
                     )}
                     {failure("firecrawl")}
                   </>
@@ -278,7 +296,7 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
           })}
         </ul>
       </div>
-      {status?.notOurs.map(({ id, name, url }) => (
+      {status.notOurs.map(({ id, name, url }) => (
         <div key={id} className="grid gap-1 text-xs text-gray-700">
           <p>{t("notOurs", { name })}</p>
           {runsAnything(url) ? <p>{t("open", { name })}</p> : null}
@@ -306,6 +324,7 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
           value={apify}
           onChange={setApify}
           disabled={!!busy}
+          onSubmit={() => void connect(true)}
         />
       </ConfirmDialog>
       <ConfirmDialog
@@ -336,6 +355,7 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
           value={firecrawl}
           onChange={setFirecrawl}
           disabled={!!busy}
+          onSubmit={() => void keyWeb(true)}
         />
       </ConfirmDialog>
       {asked?.what === "switchOff" ? (
@@ -356,7 +376,7 @@ export function FindingChannels({ chiefId }: { chiefId: string }) {
   );
 }
 
-/** A key's masked field, with its button at the end of the line. */
+/** A key's masked field, which Enter sends, with its button at the end of the line when it has one. */
 function KeyField({
   id,
   label,
@@ -364,7 +384,8 @@ function KeyField({
   value,
   onChange,
   disabled,
-  children,
+  action,
+  onSubmit,
 }: {
   id: string;
   label: string;
@@ -372,8 +393,10 @@ function KeyField({
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
-  children?: ReactNode;
+  action?: string;
+  onSubmit: () => void;
 }) {
+  const ready = !disabled && !!value.trim();
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -384,11 +407,20 @@ function KeyField({
           autoComplete="off"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || !ready) return;
+            e.preventDefault();
+            onSubmit();
+          }}
           disabled={disabled}
           aria-describedby={hint ? `${id}-hint` : undefined}
           className="h-9"
         />
-        {children}
+        {action ? (
+          <Button variant="outline" size="sm" className="h-9" disabled={!ready} onClick={onSubmit}>
+            {action}
+          </Button>
+        ) : null}
       </div>
       {hint ? (
         <p id={`${id}-hint`} className={grey}>

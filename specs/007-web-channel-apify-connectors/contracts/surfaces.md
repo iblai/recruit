@@ -38,7 +38,7 @@ Below them, in place of the address, Copy and Share the key:
 | `apify.key` | Apify API key | the field's label, masked |
 | `apify.hint` | Your Apify API token, for Instagram, Reddit, X and YouTube. X’s scrapers need a paid Apify plan. | under the field |
 | `apify.connect` | Connect Apify | the button |
-| `apify.connected` | Apify connected · {n} channels on | toast |
+| `apify.connected` | Apify connected · {n} channels on ("1 channel") | toast |
 | `apify.connectedState` | Apify connected | the card, with Replace key and Disconnect |
 | `apify.failed` | Apify isn’t connected: {why} | where they pressed |
 | `apify.replace`, `apify.disconnect` | Replace key, Disconnect | |
@@ -58,6 +58,7 @@ Below them, in place of the address, Copy and Share the key:
 | `firecrawl.removed` | Firecrawl key removed | toast |
 | `firecrawl.removeFailed` | The key wasn’t removed: {why} | where they pressed |
 | `notOurs` | {name} wasn’t set up by finder: remove it in the list below, then connect here  | a connector finder didn't make  |
+| `keyLeft` | The key is still on the platform. | after the reason, when a key that failed couldn't be taken off again |
 | `stray` | {name} was made but couldn’t be saved or removed: remove it in the list below, then try again. | where they pressed, when a new connector's id couldn't be saved and its removal was refused too |
 
 Removed, seven keys of the card (conn-08, conn-10): `address`, `copy`, `copied`, `addressHint`,
@@ -74,6 +75,10 @@ platform's own connector list below the cards (conn-12).
   press on the channels acts at once.
 - Once Apify is connected its field goes; Replace key asks for the new key in its confirmation. The
   Web's Replace key does the same, and Remove key acts at once.
+- Until the card's status is read it shows the SDK's spinner alone, and after a read that fails the
+  error alone: neither a key asked for that is there nor a switch is drawn on a guess.
+- A replaced key that fails says why under the key for the channels that are off, whose rows say
+  nothing. Enter in a key's field sends it. A failure after the tab was left shows as a toast.
 - Every switch and key is disabled while one press runs, since each changes the same list on the
   Chief of Staff, and for anyone who isn't an admin in Admin mode.
 - The confirmation before a channel goes off (`channels.offAsk`) is the card's, and shows only

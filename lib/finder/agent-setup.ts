@@ -400,9 +400,7 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
       const current = spec.exactTools
         ? {}
         : await platformFetch<MentorSettings>(settingsPath(agentId));
-      const slugs = new Set(toolSlugs(current));
-      // The catalogue's MCP tool; any other slug is refused.
-      slugs.add("mcp");
+      const slugs = toolSlugs(current);
       const servers = new Set(
         (Array.isArray(current.mcp_servers) ? current.mcp_servers : []).map((s) =>
           typeof s === "object" ? s.id : s,
@@ -410,7 +408,8 @@ async function setupAgent(input: SetupInput, spec: AgentSpec): Promise<SetupResu
       );
       servers.add(server.id);
       await put(agentId, {
-        tool_slugs: [...slugs],
+        // Written only to add the catalogue's MCP tool: the platform refuses a slug it has since disabled.
+        ...(!slugs.includes("mcp") && { tool_slugs: [...slugs, "mcp"] }),
         mcp_servers: [...servers],
         can_use_tools: true,
       });

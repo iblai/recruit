@@ -1870,7 +1870,7 @@
         "key": "Apify API key",
         "hint": "Your Apify API token, for Instagram, Reddit, X and YouTube. X’s scrapers need a paid Apify plan.",
         "connect": "Connect Apify",
-        "connected": "Apify connected · {n} channels on",
+        "connected": "Apify connected · {n, plural, one {# channel} other {# channels}} on",
         "connectedState": "Apify connected",
         "failed": "Apify isn’t connected: {why}",
         "replace": "Replace key",
@@ -1895,6 +1895,7 @@
         "removeFailed": "The key wasn’t removed: {why}"
       },
       "notOurs": "{name} wasn’t set up by finder: remove it in the list below, then connect here",
+      "keyLeft": "The key is still on the platform.",
       "stray": "{name} was made but couldn’t be saved or removed: remove it in the list below, then try again."
     }
   },

@@ -202,7 +202,7 @@ const SITES: Record<string, FoundPlatform> = {
 };
 
 // A host may end in a dot and still be the same one.
-const hostOf = (url: URL) => url.hostname.replace(/\.$/, "");
+const hostOf = (url: URL) => url.hostname.replace(/\.+$/, "");
 
 /** The social channel a page's address is on, or undefined. */
 function siteOf(raw: unknown): FoundPlatform | undefined {
@@ -215,7 +215,7 @@ function siteOf(raw: unknown): FoundPlatform | undefined {
 export function pageOf(raw: unknown): string {
   const url = httpsUrl(raw);
   if (!url || !hostOf(url).includes(".") || siteOf(raw)) return "";
-  const page = `${url.origin}${url.pathname}${url.search}`;
+  const page = `https://${hostOf(url)}${url.pathname}${url.search}`;
   return page.length <= 300 ? page : "";
 }
 

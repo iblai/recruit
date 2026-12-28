@@ -497,6 +497,8 @@ describe("a person found on the Web (spec 007)", () => {
     expect(pageOf("https://Forum.Example.com:443/a b?q=é")).toBe(
       "https://forum.example.com/a%20b?q=%C3%A9",
     );
+    // One page has one address, so one id, however its host is written.
+    expect(pageOf("https://forum.example.com./t/1")).toBe("https://forum.example.com/t/1");
     // Whole labels are compared: a host that only ends like a channel's is a page.
     for (const page of [
       "https://wix.com/shop",
@@ -531,6 +533,7 @@ describe("a person found on the Web (spec 007)", () => {
     const on: [string, string][] = [
       ["https://www.instagram.com/p/C1/", "Instagram"],
       ["https://np.reddit.com/r/smallbusiness/comments/1/", "Reddit"],
+      ["https://instagram.com../maya", "Instagram"],
       ["https://www.reddit.com./r/smallbusiness/", "Reddit"],
       ["https://redd.it/1abc", "Reddit"],
       ["https://x.com/rosa/status/1", "X"],

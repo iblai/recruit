@@ -14,10 +14,10 @@ through finder's server.
 | make | `POST <as>/mcp-servers/` | `{name: "ibl.ai/finder · <label>", description, url: <the channel's address>, transport: "streamable_http", auth_type: "token" (Web: "none"), auth_scope: "platform", is_enabled: true, is_featured: false}`  |
 | remember | `PUT /api/core/orgs/<p>/metadata/` | `channelServerIds.<channel>`, as soon as the connector exists. Refused: the connector just made is deleted, `DELETE <as>/mcp-servers/<id>/`, and the press stops with the platform's reason. If that delete is refused too, the press names the connector it couldn't save or remove, for the admin to remove in the platform's list (contract `surfaces.md`): finder can't find it again, and the next press makes another  |
 | mend | `PATCH <as>/mcp-servers/<id>/` | `{url}` when the address isn't the channel's; `{auth_type}` when Web's type doesn't match whether it holds a key |
-| its key | `GET <as>/mcp-server-connections/?server=<id>&scope=platform` | that connector's own connection in the platform's scope, asked for by the platform's `server` and `scope` filters; a row that is active means it holds a key |
+| its key | `GET <as>/mcp-server-connections/?server=<id>&scope=platform` | that connector's own connection in the platform's scope, asked for by the platform's `server` and `scope` filters; a row that is active means it holds a key. Two admins connecting at once can leave more than one row: a key write keeps one and deletes the rest, and `unkey` deletes them all |
 | key | its key, then `POST <as>/mcp-server-connections/` or `PATCH …/<connection>/` | `{server, scope: "platform", auth_type: "token", credentials: <the key>, authorization_scheme: "Bearer"}`; `PATCH` with `{credentials, authorization_scheme: "Bearer", is_active: true}` |
-| unkey | its key, then `DELETE <as>/mcp-server-connections/<connection>/` | nothing to delete is success |
-| check | `POST <as>/mcp-servers/<id>/verify/` | on a connector whether or not it is on the Chief of Staff. Passed when `tools` holds every tool the channel's check must list (data-model, "Channel connector"); the count shown is the list's length. Else the reason is `tools_error`, else `tools_failure.reason`, else that the platform listed no tools, else the tools it doesn't list (contract `surfaces.md`) |
+| unkey | its key, then `DELETE <as>/mcp-server-connections/<connection>/` | nothing to delete is success, a row gone in between included |
+| check | `POST <as>/mcp-servers/<id>/verify/` | on a connector whether or not it is on the Chief of Staff. Passed when `tools` holds every tool the channel's check must list (data-model, "Channel connector"); the count shown is the list's length. Else the reason is `tools_error`, else `tools_failure.reason`, else that the platform listed no tools, else the tools it doesn't list (contract `surfaces.md`). A check the platform refuses is one that didn't pass, with its reason: it stops no press, and a key already replaced or removed is reported so |
 | attach, detach | `GET` then `PUT <as>/mentors/<chief>/settings/`, then `GET` again | `mcp_servers` with the id added or removed, `can_use_tools: true`, and `tool_slugs` only to add `mcp` when the agent lacks it: a write replaces the agent's tools, which the read lists as `mentor_tools`, not `tool_slugs`. Already so: nothing is written. The read back must show the change, and one that doesn't is said (contract `surfaces.md`) |
 | position | `PUT /api/core/orgs/<p>/metadata/` | `channels.<channel>` |
 
@@ -29,7 +29,9 @@ through finder's server.
   that id is gone.
 - Before `make` or `mend`, the address is measured: one over the platform's length stops there
   with the address message (FR-C07) and no call is made.
-- A press stops at the first call the platform refuses, says the platform's reason where the
+- One press runs at a time on a page, the count of saved searches before a channel goes off
+  included, and it goes on when the tab is left: each writes the Chief of Staff's whole list.
+- A press stops at the first call the platform refuses, a check apart, says the platform's reason where the
   admin pressed, and undoes only what this contract says it undoes. An undo that is itself
   refused is said too, and leaves a state the card names when it next opens.
 
@@ -54,8 +56,7 @@ what the earlier channels did stands.
   The admin asked for that key. A connector that was on the Chief of Staff stays there.
 - **A connector deleted in the platform's own list** is made again at step 1 of the next Replace
   key, which is the only press that has the key to give it (chan-23).
-- The key is held in the field's state from the paste to the answer of the last `key` write, then
-  cleared. It is in no other request, no storage and no log (FR-C02).
+- The key is held in the field's state from the paste to the press, which clears it. It is in no other request, no storage and no log (FR-C02).
 
 ## A switch
 
@@ -119,3 +120,10 @@ connector is on the Chief of Staff (chan-17).
 - set a connector's scope to anything but the platform's;
 - look a connection up in a list it didn't filter to one connector;
 - write anything when the card opens.
+
+## Known limits
+
+- The platform's check prefers a connection the asking admin holds for themself on that connector:
+  one whose own key is on finder's connector sees that key checked, not the platform's.
+- The check doesn't look at whether a connector is enabled. The platform's own dialog has no
+  control for it, so a connector disabled through the API would read as on.

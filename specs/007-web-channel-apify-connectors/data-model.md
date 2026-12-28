@@ -156,7 +156,7 @@ The candidate the finding tool takes, and what a kept person carries in `metadat
 
 ### The page's address
 
-`https`; a host with a dot; no user, password or port; 300 characters at most; the fragment
+`https`; a host with a dot, any at its end dropped; no user, password or port; 300 characters at most; the fragment
 dropped and the query kept; and not on one of the four channels' sites: the host isn't
 `instagram.com`, `reddit.com`, `redd.it`, `x.com`, `twitter.com`, `youtube.com` or `youtu.be`,
 nor a subdomain of one. Whole labels are compared: `wix.com` and `netflix.com` are kept.

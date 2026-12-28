@@ -145,7 +145,8 @@ function world(
         return { results: w.connections.filter((c) => c.server === id && c.scope === "platform") };
       }
       const id = Number(tail.replace("/", ""));
-      const row = w.connections.find((c) => c.id === id)!;
+      const row = w.connections.find((c) => c.id === id);
+      if (!row) throw { status: 404, detail: "Not found." };
       if (method === "PATCH") Object.assign(row, body);
       else w.connections = w.connections.filter((c) => c.id !== id);
       return row;
@@ -360,6 +361,58 @@ describe("Connect Apify", () => {
     expect(idOf("x")).toBeUndefined();
   });
 
+  it("takes a check the platform refuses as one that didn't pass, and goes on", async () => {
+    const { w, press, idOf } = world();
+    w.refuse.push([/mcp-servers\/1\d\d\/verify/, 504, "Gateway timeout."]);
+    const base = press();
+    const fetch = ((path: string, init?: { method?: string }) => {
+      // Only the first connector's check is refused.
+      if (path.endsWith("/verify/") && !path.includes(`/${idOf("instagram")}/`)) w.refuse = [];
+      return base.fetch(path, init as never);
+    }) as Press["fetch"];
+    expect(await connectApify({ ...base, fetch }, KEY)).toEqual({
+      ok: true,
+      on: ["reddit", "x", "youtube"],
+      failing: [{ channel: "instagram", why: { kind: "platform", detail: "Gateway timeout." } }],
+    });
+  });
+
+  it("says the key is still on the platform when a wrong one can't be taken off again", async () => {
+    const { w, press } = world();
+    w.refuse.push([/^DELETE .*connections/, 500, "No more."]);
+    expect(await connectApify(press(), WRONG)).toEqual({
+      ok: false,
+      why: { kind: "platform", detail: "401 Unauthorized" },
+      keyLeft: true,
+    });
+  });
+
+  it("leaves one key on a connector two admins connected at once, and Disconnect takes off every one", async () => {
+    const { w, press, idOf } = await connected();
+    const twin = () => ({
+      id: w.nextId++,
+      server: idOf("x"),
+      scope: "platform",
+      credentials: "apify-key-old",
+      is_active: true,
+    });
+    w.connections.push(twin(), twin());
+    await connectApify(press(), SECOND);
+    const held = () => w.connections.filter((c) => c.server === idOf("x"));
+    expect(held().map((c) => c.credentials)).toEqual([SECOND]);
+
+    w.connections.push(twin());
+    // One goes on its own in between: nothing to delete is success.
+    const base = press();
+    const fetch = ((path: string, init?: { method?: string }) => {
+      if (init?.method === "DELETE")
+        w.connections = w.connections.filter((c) => c.id !== held().at(-1)?.id);
+      return base.fetch(path, init as never);
+    }) as Press["fetch"];
+    expect(await disconnectApify({ ...base, fetch })).toEqual({ ok: true });
+    expect(w.connections).toEqual([]);
+  });
+
   it("refuses an address longer than the platform holds before any call", async () => {
     vi.stubEnv("NEXT_PUBLIC_APIFY_MCP_URL", `https://${"a".repeat(190)}.example`);
     vi.stubEnv("NEXT_PUBLIC_FIRECRAWL_MCP_URL", `https://${"f".repeat(200)}.example`);
@@ -471,7 +524,6 @@ describe("a channel's switch", () => {
       ok: false,
       // No words of its own: the status stands for them.
       why: { kind: "platform", detail: "HTTP 502" },
-      state: "leftOn",
     });
     expect(w.attached).toContain(idOf("reddit"));
   });
@@ -572,7 +624,6 @@ describe("a channel's switch", () => {
     expect(await switchChannel(press(), "x", false)).toEqual({
       ok: false,
       why: { kind: "platform", detail: "Try later." },
-      state: "detached",
     });
     expect(w.attached).not.toContain(idOf("x"));
   });
@@ -729,6 +780,17 @@ describe("Firecrawl's key", () => {
       why: { kind: "platform", detail: "Revoked." },
     });
     expect(keyOf(id)?.credentials).toBe("firecrawl-key-three");
+  });
+
+  it("reports a key replaced or removed as done when only the check after it is refused", async () => {
+    const { w, press, keyOf, idOf } = world();
+    await addFirecrawlKey(press(), FIRE);
+    w.refuse.push([/verify/, 504, "Gateway timeout."]);
+    const why = { kind: "platform", detail: "Gateway timeout." };
+    expect(await replaceFirecrawlKey(press(), "firecrawl-key-two")).toEqual({ ok: true, why });
+    expect(keyOf(idOf("web"))?.credentials).toBe("firecrawl-key-two");
+    expect(await removeFirecrawlKey(press())).toEqual({ ok: true, why });
+    expect(w.connections).toEqual([]);
   });
 
   it("removes a key: the type changed back before the key is deleted, then the check", async () => {
