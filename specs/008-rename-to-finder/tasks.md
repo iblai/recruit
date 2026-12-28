@@ -85,7 +85,7 @@ Both stories stand on it.
 - [x] T029 Report what was verified for the knowledge base, under project `finder`: the maintainer's decisions of 2026-12-29, the two platform behaviours refuted by reading with their rechecks, the trap that hid the first one, and what the move's first run returned
 - [ ] T030 The Chrome pass of quickstart §4, through `claude --chrome`: `ren-01` to `ren-03`, `mov-03` to `mov-05`, every checkpoint whose words changed, and every sidebar page as an admin and as a member. Not possible in a session without the `claude-in-chrome` tools: the report says so
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
-- [ ] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
+- [x] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
 
 ## Dependencies & Execution Order
 
