@@ -20,6 +20,7 @@
     "e2e:stand-ins": "node e2e/stand-ins/server.mjs",
     "probe": "node scripts/probe.mjs",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "move:app": "tsx scripts/move-app.ts",
     "prepare": "husky",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

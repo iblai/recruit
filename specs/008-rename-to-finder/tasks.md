@@ -65,15 +65,15 @@ Both stories stand on it.
 
 ### Tests for User Story 2
 
-- [ ] T018 [US2] Write `__tests__/move-app.test.ts` against a stubbed platform and a neutral earlier name, one test per id, each named in the file: `mov-01` (a dry run lists and writes nothing), `mov-02` (the one settings write, the renames, the mark, the report), `mov-06` (both keys hold settings; someone asked not to be contacted), `mov-07` (a refusal part-way, then a second run that repeats nothing), `mov-08` (a rewritten greeting kept, a default one rewritten), `mov-09` (nothing to move; a refused credential). They fail first
+- [x] T018 [US2] Write `__tests__/move-app.test.ts` against a stubbed platform and a neutral earlier name, one test per id, each named in the file: `mov-01` (a dry run lists and writes nothing), `mov-02` (the one settings write, the renames, the mark, the report), `mov-06` (both keys hold settings; someone asked not to be contacted), `mov-07` (a refusal part-way, then a second run that repeats nothing), `mov-08` (a rewritten greeting kept, a default one rewritten), `mov-09` (nothing to move; a refused credential). They fail first
 
 ### Implementation for User Story 2
 
-- [ ] T019 [P] [US2] Move the hidden reader and the credential's shapes out of `scripts/seed-demo.ts` into `scripts/credential.ts`, which both scripts import; the seed behaves as before
-- [ ] T020 [US2] Write `lib/move-app.ts`: the earlier names made from one argument (contracts/move.md, "The earlier names"), the states of data-model.md "The move's states", and steps 1 to 8 over an injected call, to pass T018 at ≥ 95 % of its lines
-- [ ] T021 [US2] Write `scripts/move-app.ts` (arguments, the credential, the calls, the report, the exit codes of contracts/move.md), add `move:app` to `package.json` and a row for it to the README's Gates table
-- [ ] T022 [US2] Write `e2e/journeys/mov.journey.spec.ts` with `mov-03`, `mov-04` and `mov-05`, and register the journey in `e2e/coverage.json`, the six ids of T018 with `__tests__/move-app.test.ts` as their proof
-- [ ] T023 [US2] Gates of quickstart §1; commit
+- [x] T019 [P] [US2] Move the hidden reader and the credential's shapes out of `scripts/seed-demo.ts` into `scripts/credential.ts`, which both scripts import; the seed behaves as before
+- [x] T020 [US2] Write `lib/move-app.ts`: the earlier names made from one argument (contracts/move.md, "The earlier names"), the states of data-model.md "The move's states", and steps 1 to 8 over an injected call, to pass T018 at ≥ 95 % of its lines
+- [x] T021 [US2] Write `scripts/move-app.ts` (arguments, the credential, the calls, the report, the exit codes of contracts/move.md), add `move:app` to `package.json` and a row for it to the README's Gates table
+- [x] T022 [US2] Write `e2e/journeys/mov.journey.spec.ts` with `mov-03`, `mov-04` and `mov-05`, and register the journey in `e2e/coverage.json`, the six ids of T018 with `__tests__/move-app.test.ts` as their proof
+- [x] T023 [US2] Gates of quickstart §1; commit
 
 ## Phase 5: Polish & cross-cutting
 

@@ -1354,6 +1354,47 @@
         "ren-02": "on a platform set up with this build the public agent is Finder and the mail relay Finder Outbox, the tool servers are ibl.ai/finder tools and ibl.ai/finder public tools at /api/mcp/<platform> and /api/mcp/<platform>/finder, and the keys are finder-tools and finder-student-tools",
         "ren-03": "a platform that used the app under its earlier name and has not crossed over reads as one never set up: no prospects, schools or applications, the setup cards for both agents, no error, and none of its earlier records"
       }
+    },
+    "mov": {
+      "file": "e2e/journeys/mov.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/finder",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/applications",
+        "/chat/[tenantKey]",
+        "/p/[tenantKey]/[slug]"
+      ],
+      "checkpoints": {
+        "mov-01": {
+          "description": "a dry run lists what it would move and the count of each kind of record that would stay behind, and the platform is unchanged",
+          "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-02": {
+          "description": "a run puts the settings under finder’s key and empties the earlier one, renames the mark on found people’s copies, the public agent, the mail relay, each tool server and channel connector, moves the two tool endpoints, and names as left the two earlier keys, the emptied key and the records under the earlier name",
+          "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-03": "after the move Settings, the Chief of Staff’s tab, Finder’s page and Connectors read as they did before, while Prospects, Schools, Applications and Landing pages read as on a platform with no records yet",
+        "mov-04": "after the move the chat at /chat/<platform> answers as before and greets “Hi, I’m Finder, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.”, and a page published before the move says it is not available",
+        "mov-05": "after Re-sync for the Chief of Staff and for Finder and the command’s second run, each agent has its tools and the only tool keys the platform holds are finder-tools and finder-student-tools",
+        "mov-06": {
+          "description": "a platform that already holds settings under finder’s key, or a person who asked not to be contacted under the earlier name, is refused, told which and how many, and nothing changes",
+          "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-07": {
+          "description": "a run the platform refuses part-way names the step, what had moved and what had not, and a second run finishes without doing anything twice",
+          "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-08": {
+          "description": "a greeting an admin has rewritten is kept as written, and one still at its default is rewritten for Finder",
+          "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-09": {
+          "description": "a platform with nothing under the earlier name, or a credential the platform refuses, is told so and nothing is written",
+          "proof": "__tests__/move-app.test.ts"
+        }
+      }
     }
   }
 }
