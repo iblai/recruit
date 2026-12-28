@@ -44,13 +44,7 @@ import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/s
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
 import { FINDER_TOOLS } from "../../lib/mcp/tools";
 import { foundLine, withLine } from "../../lib/finder/follow-ups";
-import {
-  DM_MAX,
-  profileUrl,
-  shortlistOf,
-  uniqueIdOf,
-  type FoundCandidate,
-} from "../../lib/finder/found";
+import { DM_MAX, idOf, profileUrl, shortlistOf, type FoundCandidate } from "../../lib/finder/found";
 
 const HTTPS = APP_URL.startsWith("https://");
 const SOURCE = "Instagram #nursingschool";
@@ -90,7 +84,7 @@ const crmAppPeople = (url: URL) =>
 /** Finder's own people list. */
 const finderPeople = (url: URL) =>
   url.pathname.endsWith("/api/crm/persons/") && url.searchParams.get("app") === "finder";
-const uid = (c: FoundCandidate) => uniqueIdOf(c.platform, c.handle);
+const uid = (c: FoundCandidate) => idOf(c);
 
 const run = stamp();
 let serial = 0;
@@ -98,6 +92,15 @@ const name = (what: string) => `E2E Find ${what} ${run}-${++serial}`;
 /** An Instagram handle of the run's own; `what` is a few lowercase letters. */
 const handle = (what: string) => `e2e.${what}.${run}.${++serial}`;
 const mail = (what: string) => `e2e.find.${what}.${run}-${++serial}@example.edu`;
+/** The page of the run's own that `onWeb`'s people wrote on. */
+const PAGE = `https://forum.example.com/t/${run}`;
+/** Someone found on the Web: a name and a page, and no handle. */
+const onWeb = (who: string): FoundCandidate => ({
+  ...candidate(who, ""),
+  platform: "web",
+  handle: undefined,
+  post_url: PAGE,
+});
 const KEY = `e2e-find-${run}`;
 const FINDER_KEY = `e2e-find-finder-${run}`;
 
@@ -419,7 +422,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
 });
 
 test.describe("Journey 23: Finding students — what a shortlist takes", () => {
-  test("find-05: a shortlist holds 1 to 50 people, five wait at once at most, 200 are proposed a day at most, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links are refused and counted", async () => {
+  test("find-05: a shortlist holds 1 to 50 people, five wait at once at most, 200 are proposed a day at most, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links, and a bad page address, are refused and counted", async () => {
     const someone = () => candidate(name("Limit"), handle("limit"));
     const call = (args: Record<string, unknown>) =>
       tools.call<Counts>(key, "shortlist_found_students", {
@@ -460,6 +463,27 @@ test.describe("Journey 23: Finding students — what a shortlist takes", () => {
         "The post link is not an https link on Instagram.": 1,
       },
     });
+
+    const restore = await change(crm, { channels: { web: true } });
+    try {
+      const pages = await call({
+        people: [
+          someone(),
+          { ...onWeb(name("Plain page")), post_url: "http://forum.example.com/t/1" },
+          { ...onWeb(name("Channel page")), post_url: "https://www.reddit.com/r/chicago/" },
+        ],
+      });
+      expect(pages.isError, pages.text).toBe(false);
+      expect(pages.data).toMatchObject({
+        shortlisted: 1,
+        refused: {
+          "The page is not an https address anyone can open.": 1,
+          "That page is on Reddit, not the Web: nobody is proposed from it as found on the Web.": 1,
+        },
+      });
+    } finally {
+      await restore();
+    }
 
     const holder = await crm.school(name("Holder"));
     const seeded: Activity[] = [];
@@ -543,7 +567,7 @@ test.describe("Journey 23: Finding students — what a shortlist takes", () => {
     await expect(tick(dialog, other.name)).toBeEnabled();
   });
 
-  test("find-08: Review shows the criteria, “Tick who to keep. Nothing is kept about anyone else.”, where the agent looked, “Why the school may write”, and for each person their name, “@handle on <channel>”, their words, Open post, why they match, their bio and program · place · “Class of”", async ({
+  test("find-08: Review shows the criteria, “Tick who to keep. Nothing is kept about anyone else.”, where the agent looked, “Why the school may write”, and for each person their name, “@handle on <channel>”, their words, Open post, why they match, their bio and program · place · “Class of”; a person found on the Web shows “<site> · Web” and Open page instead", async ({
     page,
   }) => {
     const maya = candidate(name("Maya"), handle("maya"), {
@@ -556,7 +580,9 @@ test.describe("Journey 23: Finding students — what a shortlist takes", () => {
       graduation_year: "2027",
       why: "Says she wants to study nursing in Chicago next fall.",
     });
-    const { criteria } = await propose([maya]);
+    const rosa = onWeb(name("Rosa"));
+    const restore = await change(crm, { channels: { web: true } });
+    const { criteria } = await propose([maya, rosa]).finally(restore);
     const dialog = await review(page, criteria);
     await expect(dialog.getByRole("heading", { name: criteria })).toBeVisible();
     await expect(
@@ -577,6 +603,16 @@ test.describe("Journey 23: Finding students — what a shortlist takes", () => {
     await expect(row).toContainText(maya.why);
     await expect(row).toContainText(maya.bio!);
     await expect(row).toContainText("Nursing · Chicago, IL · Class of 2027");
+    const web = person(dialog, rosa.name);
+    await expect(
+      web.getByRole("link", { name: "forum.example.com · Web", exact: true }),
+    ).toHaveAttribute("href", PAGE);
+    await expect(web.getByRole("link", { name: "Open page", exact: true })).toHaveAttribute(
+      "href",
+      PAGE,
+    );
+    await expect(web).toContainText(`“${rosa.said}”`);
+    await expect(web).not.toContainText("@");
   });
 
   test("find-09: someone on file with the same name shows “Possible match: <name>”, linked to them", async ({
@@ -592,21 +628,25 @@ test.describe("Journey 23: Finding students — what a shortlist takes", () => {
 });
 
 test.describe("Journey 23: Finding students — keeping who fits", () => {
-  test("find-10: Add selected (N) makes each kept person an Inquiry with no email or phone, tagged “Found on <channel>” and copied into the CRM app; only the others' handles are kept, and the shortlist closes with “N prospects added, N already on file”", async ({
+  test("find-10: Add selected (N) makes each kept person an Inquiry with no email or phone, tagged “Found on <channel>”, or “Found on the Web”, and copied into the CRM app; only the others' ids are kept, and the shortlist closes with “N prospects added, N already on file”", async ({
     page,
   }) => {
     const maya = candidate(name("Maya"), handle("maya"), { program: "Nursing" });
     const leo = candidate(name("Leo"), handle("leo"));
-    const { criteria } = await propose([maya, leo]);
+    const rosa = onWeb(name("Rosa"));
+    const restore = await change(crm, { channels: { web: true } });
+    const { criteria } = await propose([maya, leo, rosa]).finally(restore);
     const list = await filed(criteria);
     const dialog = await review(page, criteria);
     await tick(dialog, maya.name).check();
-    await button(dialog, "Add selected (1)").click();
-    await expect(toast(page, "1 prospect added, 0 already on file")).toBeVisible({
+    await tick(dialog, rosa.name).check();
+    await button(dialog, "Add selected (2)").click();
+    await expect(toast(page, "2 prospects added, 0 already on file")).toBeVisible({
       timeout: 60_000,
     });
     await expect(dialog).toHaveCount(0);
     const kept = await keptAs(maya);
+    const web = await keptAs(rosa);
     try {
       expect(kept).toMatchObject({
         name: maya.name,
@@ -617,13 +657,18 @@ test.describe("Journey 23: Finding students — keeping who fits", () => {
       expect(kept!.contact_numbers ?? []).toEqual([]);
       expect(kept!.tags.map((t) => t.name)).toContain("Found on Instagram");
       expect(await copyOf(crm, uid(maya))).toBeTruthy();
+      expect(web).toMatchObject({ name: rosa.name, lifecycle_stage: "lead" });
+      expect(web!.primary_email ?? "").toBe("");
+      expect(web!.contact_numbers ?? []).toEqual([]);
+      expect(web!.tags.map((t) => t.name)).toContain("Found on the Web");
+      expect(await copyOf(crm, uid(rosa))).toBeTruthy();
       expect(await keptAs(leo)).toBeUndefined();
       const closed = await crm.call<Activity>("GET", `/activities/${list.id}/`);
       expect(closed.is_done).toBe(true);
-      expect(closed.metadata?.shortlist).toMatchObject({ people: [], kept: 1, proposed: 2 });
+      expect(closed.metadata?.shortlist).toMatchObject({ people: [], kept: 2, proposed: 3 });
       expect(closed.metadata?.passed).toEqual([uid(leo)]);
     } finally {
-      await clearRecords(crm, [kept?.id]);
+      await clearRecords(crm, [kept?.id, web?.id]);
     }
   });
 
@@ -872,15 +917,18 @@ test.describe("Journey 23: Finding students — the kept student", () => {
     }
   });
 
-  test("find-19: a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged “Found on <channel>”, with the note “Found on <channel> by Finder: “<words>” <profile>”", async ({
+  test("find-19: a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged “Found on <channel>”, with the note “Found on <channel> by Finder: “<words>” <profile>”; a Web person's reads “Found on the Web”, with the page", async ({
     page,
   }) => {
     const c = candidate(name("Copied"), handle("copied"), { program: "Nursing" });
-    const { criteria } = await propose([c]);
+    const rosa = onWeb(name("Copied Rosa"));
+    const restore = await change(crm, { channels: { web: true } });
+    const { criteria } = await propose([c, rosa]).finally(restore);
     const dialog = await review(page, criteria);
     await tick(dialog, c.name).check();
-    await button(dialog, "Add selected (1)").click();
-    await expect(toast(page, "1 prospect added, 0 already on file")).toBeVisible({
+    await tick(dialog, rosa.name).check();
+    await button(dialog, "Add selected (2)").click();
+    await expect(toast(page, "2 prospects added, 0 already on file")).toBeVisible({
       timeout: 60_000,
     });
     const found = await copyOf(crm, uid(c));
@@ -900,6 +948,16 @@ test.describe("Journey 23: Finding students — the kept student", () => {
     ).toContainEqual({
       title: "Found on Instagram",
       comment: `Found on Instagram by Finder: “${c.said}”\n${profileUrl("instagram", c.handle)}`,
+    });
+
+    const web = await copyOf(crm, uid(rosa));
+    expect(web, "the Web person's copy").toBeTruthy();
+    expect(await copyTags(crm, web!.id)).toContain("Found on the Web");
+    expect(
+      (await activitiesOf(web!.id, null)).map((a) => ({ title: a.title, comment: a.comment })),
+    ).toContainEqual({
+      title: "Found on the Web",
+      comment: `Found on the Web by Finder: “${rosa.said}”\n${PAGE}`,
     });
   });
 
@@ -996,7 +1054,7 @@ test.describe("Journey 23: Finding students — the kept student", () => {
 });
 
 test.describe("Journey 23: Finding students — contacts at a published address", () => {
-  test("find-26: with a basis, contacts at a published work address become Inquiries marked found (source, basis, when) with no phone; an email on file is skipped unchanged; only counts come back", async () => {
+  test("find-26: with a basis, contacts at a published work address become Inquiries marked found (source, basis, when) with no phone; an email on file is skipped unchanged; anyone recognised as found on the Web is refused; only counts come back", async () => {
     const known = await prospectOf(crm, name("Known"), { email: mail("known") });
     const people = [
       { name: name("Counselor A"), email: mail("a"), program: "Nursing" },
@@ -1024,6 +1082,23 @@ test.describe("Journey 23: Finding students — contacts at a published address"
     const unchanged = await crm.call<Person>("GET", `/persons/${known.id}/`);
     expect(unchanged.name).toBe(known.name);
     expect(unchanged.metadata?.found).toBeUndefined();
+
+    // Someone kept from a page, given back with that page as the source and an address.
+    const rosa = onWeb(name("Rosa"));
+    const kept = await keptStudent(crm, rosa, { unique: true });
+    const again = await tools.call(key, "add_found_prospects", {
+      source: PAGE,
+      people: [
+        { name: rosa.name, email: mail("rosa") },
+        { name: name("Counselor C"), email: mail("c") },
+      ],
+    });
+    expect(again.data).toEqual({
+      added: 1,
+      already_on_file: 0,
+      refused: { "Found on the Web: they are never written to.": 1 },
+    });
+    expect((await crm.call<Person>("GET", `/persons/${kept.id}/`)).primary_email ?? "").toBe("");
   });
 
   test("find-27: a bad source, no basis or more than 50 people refuse “Nothing added. …”", async () => {
@@ -1091,7 +1166,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
     }
   });
 
-  test("find-29: outreach drafts one first message on the channel a kept student was found on, under 900 characters with the line at its foot, for a person to send by hand; nobody found on YouTube is written to, and there is never a second", async ({
+  test("find-29: outreach drafts one first message on the channel a kept student was found on, under 900 characters with the line at its foot, for a person to send by hand; nobody found on YouTube or on the Web is written to, and there is never a second", async ({
     page,
   }) => {
     const restore = await change(crm, { dailyDrafts: 500 });
@@ -1101,6 +1176,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
       ...candidate(name("Tube"), `e2etube${run}${++serial}`),
       platform: "youtube",
     });
+    const web = await keptStudent(crm, onWeb(name("Web")));
     try {
       const due = await outreachDue();
       expect(due.find((d) => d.prospect_id === student.id)).toMatchObject({
@@ -1110,6 +1186,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
         said: c.said,
       });
       expect(due.map((d) => d.prospect_id)).not.toContain(tube.id);
+      expect(due.map((d) => d.prospect_id)).not.toContain(web.id);
       const body = `E2E ${run}: we saw your post about nursing in Chicago. Our open day is on Saturday.`;
       const queued = await tools.call<{ id: number }>(key, "queue_message", {
         prospect_id: student.id,
@@ -1151,7 +1228,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
       expect((await outreachDue()).map((d) => d.prospect_id)).not.toContain(student.id);
     } finally {
       await restore();
-      await clearRecords(crm, [student.id, tube.id]);
+      await clearRecords(crm, [student.id, tube.id, web.id]);
     }
   });
 });

@@ -18,7 +18,7 @@ import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 
 const LINK = "break-all text-gray-900 underline underline-offset-4";
 
-/** Where a found prospect came from, what their public profile showed, and Enrich (enr-01 to enr-11). */
+/** Where a found prospect came from, what their public profile showed, and Enrich (enr-01 to enr-11, web-10). */
 export function FoundCard({ person }: { person: Person }) {
   const t = useTranslations("found");
   const { tenantKey, username } = useSession();
@@ -27,7 +27,8 @@ export function FoundCard({ person }: { person: Person }) {
   const [reading, setReading] = useState(false);
   const found = foundOf(person);
   if (!found) return null;
-  const channel = found.platform ? CHANNELS[found.platform].label : "";
+  const at = found.platform ? CHANNELS[found.platform] : null;
+  const channel = at?.label ?? "";
   const profile = found.profile;
   const optedOut = person.metadata?.opted_out === true;
 
@@ -72,10 +73,12 @@ export function FoundCard({ person }: { person: Person }) {
         {t("title")}
       </h2>
       <dl className="divide-y divide-gray-100">
-        {found.platform && found.handle && found.profile_url ? (
+        {found.profile_url ? (
           <FieldRow label={channel}>
             <a href={found.profile_url} target="_blank" rel="noopener noreferrer" className={LINK}>
-              @{found.handle}
+              {at?.handles
+                ? `@${found.handle}`
+                : t("site", { site: new URL(found.profile_url).hostname })}
             </a>
           </FieldRow>
         ) : null}
@@ -89,7 +92,7 @@ export function FoundCard({ person }: { person: Person }) {
                 rel="noopener noreferrer"
                 className="ml-1.5 text-xs text-gray-600 underline"
               >
-                {t("openPost")}
+                {t(at?.handles ? "openPost" : "openPage")}
               </a>
             ) : null}
           </FieldRow>
@@ -153,8 +156,8 @@ export function FoundCard({ person }: { person: Person }) {
           </FieldRow>
         ) : null}
       </dl>
-      {/* A contact found at a published address has nothing to read (enr-11). */}
-      {found.platform && config.agentTurns() ? (
+      {/* A contact found at a published address has nothing to read (enr-11), nor a person found on the Web (web-10). */}
+      {at?.enrich && config.agentTurns() ? (
         <div className="mt-2 grid gap-1">
           <div>
             <Button
@@ -173,7 +176,7 @@ export function FoundCard({ person }: { person: Person }) {
             </p>
           ) : null}
         </div>
-      ) : found.platform ? (
+      ) : at?.enrich ? (
         <p className="text-muted-foreground mt-2 text-xs">{t("turnsOff")}</p>
       ) : null}
     </>

@@ -52,6 +52,7 @@ export interface Handoff {
 export type ContactProblem =
   | "opted_out"
   | "found_social"
+  | "found_page"
   | "found_contact"
   | "no_email"
   | "no_email_consent"
@@ -66,14 +67,16 @@ const yes = (v: unknown) => v === true || v === "true";
 
 /**
  * What stops writing to this person on `channel`, or null (FR-174): Do not contact first; a student
- * found on a social channel only by hand there; a contact found at a published address by email
- * only, the one exception to consent (constitution VII); everyone else with an address and consent.
+ * found on a social channel only by hand there; a person found on the Web never; a contact found at a
+ * published address by email only, the one exception to consent (constitution VII); everyone else
+ * with an address and consent.
  */
 export function contactProblem(person: Reachable, channel: Channel): ContactProblem | null {
   const said = person.metadata ?? {};
   if (said.opted_out === true) return "opted_out";
   const found = foundOf(person);
-  if (channel !== "dm" && found?.platform) return "found_social";
+  if (channel !== "dm" && found?.platform)
+    return CHANNELS[found.platform].handles ? "found_social" : "found_page";
   if (channel === "text" && found) return "found_contact";
   if (channel === "email") {
     if (!person.primary_email) return "no_email";
@@ -90,6 +93,7 @@ export function contactProblem(person: Reachable, channel: Channel): ContactProb
 const REFUSALS: Record<Exclude<ContactProblem, "no_dm">, string> = {
   opted_out: "They asked not to be contacted.",
   found_social: "They were found on a social channel: they are written to there, by hand.",
+  found_page: "They were found on the Web: they are never written to.",
   found_contact: "They were found at a published address: they are written to by email only.",
   no_email: "There is no email address on file.",
   no_email_consent: "No consent to email.",

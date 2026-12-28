@@ -13,13 +13,16 @@ import {
   foundPerson,
   handleOf,
   hasBasis,
+  idOf,
   lookGuide,
   namesHandle,
+  pageOf,
   postOn,
   profileUrl,
   readWith,
   shortlistOf,
   uniqueIdOf,
+  webIdOf,
   webLink,
 } from "@/lib/finder/found";
 import { FINDING_ACTORS } from "@/lib/finder/connectors";
@@ -474,6 +477,181 @@ describe("the five channels (spec 007)", () => {
       "search for pages where such people write, then read each page you keep someone from, 20 at most; never search for one person",
     );
     expect(lookGuide(PLATFORMS).endsWith(`Web: ${CHANNELS.web.look}.`)).toBe(true);
+  });
+});
+
+describe("a person found on the Web (spec 007)", () => {
+  const PAGE = "https://forum.example.com/t/bookkeeping-courses?page=2";
+  const rosa = {
+    name: "Rosa Alvarez",
+    platform: "web",
+    post_url: `${PAGE}#post-7`,
+    said: "I run a small shop and want to learn bookkeeping.",
+    why: "Asks about bookkeeping courses.",
+  };
+  const list = { criteria: "Shop owners", source: "the open web", basis: "Public posts" };
+  const why = (over: object) => cleanCandidate({ ...rosa, ...over });
+
+  it("keeps a page's address with its query, and without its fragment", () => {
+    expect(pageOf(` ${PAGE}#post-7 `)).toBe(PAGE);
+    expect(pageOf("https://Forum.Example.com:443/a b?q=é")).toBe(
+      "https://forum.example.com/a%20b?q=%C3%A9",
+    );
+    // Whole labels are compared: a host that only ends like a channel's is a page.
+    for (const page of [
+      "https://wix.com/shop",
+      "https://www.netflix.com/title/1",
+      "https://reddit.com.example.org/r/x",
+      "https://notyoutu.be/x",
+    ])
+      expect(pageOf(page)).toBe(page);
+  });
+
+  it("refuses an address that is no public page, or is over 300 characters as kept", () => {
+    for (const bad of [
+      "http://forum.example.com/t/1",
+      "https://localhost/t/1",
+      "https://localhost./t/1",
+      "https://user@forum.example.com/t/1",
+      "https://:pw@forum.example.com/t/1",
+      "https://forum.example.com:8443/t/1",
+      "data:text/html,x",
+      "forum.example.com/t/1",
+      "",
+      null,
+    ])
+      expect(pageOf(bad)).toBe("");
+    const at = (n: number) => `https://e.example/${"p".repeat(n - "https://e.example/".length)}`;
+    expect(pageOf(at(300))).toBe(at(300));
+    expect(pageOf(`${at(300)}#fragment`)).toBe(at(300));
+    expect(pageOf(at(301))).toBe("");
+  });
+
+  it("refuses a page on one of the four channels' sites, its subdomains and short links included", () => {
+    const on: [string, string][] = [
+      ["https://www.instagram.com/p/C1/", "Instagram"],
+      ["https://np.reddit.com/r/smallbusiness/comments/1/", "Reddit"],
+      ["https://www.reddit.com./r/smallbusiness/", "Reddit"],
+      ["https://redd.it/1abc", "Reddit"],
+      ["https://x.com/rosa/status/1", "X"],
+      ["https://mobile.twitter.com/rosa/status/1", "X"],
+      ["https://music.youtube.com/watch?v=1", "YouTube"],
+      ["https://youtu.be/1", "YouTube"],
+    ];
+    for (const [post_url, channel] of on) {
+      expect(pageOf(post_url)).toBe("");
+      expect(why({ post_url })).toBe(
+        `That page is on ${channel}, not the Web: nobody is proposed from it as found on the Web.`,
+      );
+    }
+  });
+
+  it("gives one id for a name on a page, whatever the name's case and spaces", () => {
+    // The example data-model.md fixes: the id is stored, so the rule never changes.
+    expect(webIdOf(PAGE, "E2E  Rosa Alvarez ")).toBe("web:c117e57bc226efce");
+    expect(webIdOf(PAGE, "e2e\u00a0rosa\n ALVAREZ")).toBe("web:c117e57bc226efce");
+    expect(webIdOf(PAGE, "Jose\u0301")).toBe(webIdOf(PAGE, "jos\u00e9"));
+    // Zeros at the front are kept.
+    expect(webIdOf("https://forum.example.com/t/338", "Rosa Alvarez")).toBe("web:000b4db0591f4d36");
+    const id = webIdOf(PAGE, "Rosa Alvarez");
+    expect(webIdOf(PAGE, "Rosa Alvares")).not.toBe(id);
+    expect(webIdOf(PAGE.replace("page=2", "page=3"), "Rosa Alvarez")).not.toBe(id);
+  });
+
+  it("is a candidate with a page and no handle, known by that id", () => {
+    const c = cleanCandidate(rosa);
+    expect(c).toEqual({ ...rosa, post_url: PAGE });
+    expect(c).not.toHaveProperty("handle");
+    if (typeof c === "string") throw new Error(c);
+    expect(idOf(c)).toBe(webIdOf(PAGE, "Rosa Alvarez"));
+    const social = cleanCandidate(maya);
+    if (typeof social === "string") throw new Error(social);
+    expect(idOf(social)).toBe("instagram:maya.park_27");
+    // An empty handle is no handle.
+    expect(why({ handle: " " })).toEqual(c);
+  });
+
+  it("is refused by its own sentences, and by everyone's", () => {
+    const noPage = "The page is not an https address anyone can open.";
+    expect(why({ post_url: undefined })).toBe(noPage);
+    expect(why({ post_url: "http://forum.example.com/t/1" })).toBe(noPage);
+    expect(why({ handle: "@rosa" })).toBe(
+      "A person found on the Web has no handle: give the page they wrote on.",
+    );
+    expect(why({ name: "" })).toBe('"name" is missing.');
+    expect(why({ name: "x".repeat(81) })).toBe('"name" is longer than 80 characters.');
+    expect(why({ said: "" })).toBe('"said" is missing.');
+    expect(why({ why: "" })).toBe('"why" is missing.');
+  });
+
+  const candidate = cleanCandidate(rosa);
+  if (typeof candidate === "string") throw new Error(candidate);
+  const person = foundPerson(candidate, list, new Date("2027-01-05T10:00:00Z"));
+
+  it("is kept with the name as found and the page, and no handle, email or phone", () => {
+    expect(person).toEqual({
+      name: "Rosa Alvarez",
+      unique_id: webIdOf(PAGE, "Rosa Alvarez"),
+      lifecycle_stage: "lead",
+      metadata: {
+        found: {
+          platform: "web",
+          name: "Rosa Alvarez",
+          profile_url: PAGE,
+          post_url: PAGE,
+          said: rosa.said,
+          ...list,
+          at: "2027-01-05T10:00:00.000Z",
+        },
+      },
+    });
+  });
+
+  it("reads back with the page as their profile, whatever address was stored beside it", () => {
+    const stored = person.metadata?.found as Record<string, unknown>;
+    const read = foundOf({
+      metadata: {
+        found: {
+          ...stored,
+          handle: "rosa",
+          profile_url: "https://evil.example/x",
+          profile: { bio: "Read elsewhere", at: "2027" },
+        },
+      },
+    });
+    expect(read).toEqual({
+      platform: "web",
+      name: "Rosa Alvarez",
+      profile_url: PAGE,
+      post_url: PAGE,
+      said: rosa.said,
+      ...list,
+      at: "2027-01-05T10:00:00.000Z",
+    });
+  });
+
+  it("stays found on the Web when the stored page no longer passes, never a published contact", () => {
+    const stored = person.metadata?.found as Record<string, unknown>;
+    for (const post_url of ["http://forum.example.com/t/1", "https://x.com/rosa", undefined]) {
+      const read = foundOf({ metadata: { found: { ...stored, post_url } } });
+      expect(read).toMatchObject({ platform: "web", name: "Rosa Alvarez", said: rosa.said });
+      expect(read).not.toHaveProperty("post_url");
+      expect(read).not.toHaveProperty("profile_url");
+    }
+  });
+
+  it("is never enriched", () => {
+    const basis = "They posted in public that they want to study with us.";
+    const kept = { ...person, id: "p1", active: true };
+    expect(enrichRefusal(kept, basis)).toBe(
+      "A person found on the Web is not looked up beyond the page they wrote on.",
+    );
+    expect(enrichPrompt(kept)).toBe("");
+  });
+
+  it("is read back from a stored shortlist", () => {
+    const stored = { shortlist: { ...list, people: [candidate, { ...candidate, post_url: "x" }] } };
+    expect(shortlistOf({ metadata: stored })?.people).toEqual([candidate]);
   });
 });
 

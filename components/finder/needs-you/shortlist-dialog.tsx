@@ -33,16 +33,16 @@ import {
   CHANNELS,
   channelTag,
   foundPerson,
+  idOf,
   profileUrl,
   shortlistOf,
-  uniqueIdOf,
 } from "@/lib/finder/found";
 import { closedShortlist, uniqueIdTaken } from "./review";
 
 /**
- * An agent's shortlist of students found on a social channel (find-07 to find-14, find-19 to
- * find-25): a person ticks who is kept, and closing the review leaves nothing kept about anyone
- * else but their handle.
+ * An agent's shortlist of people found on a channel (find-07 to find-14, find-19 to find-25,
+ * web-08, web-09): a person ticks who is kept, and closing the review leaves nothing kept about
+ * anyone else but their id.
  */
 export function ShortlistDialog({
   activity,
@@ -168,7 +168,7 @@ export function ShortlistDialog({
             return;
           }
           onFile++;
-          const uid = uniqueIdOf(c.platform, c.handle);
+          const uid = idOf(c);
           person = await findPersons({ search: uid, page_size: 100 })
             .unwrap()
             .then((r) => r.results.find((p) => p.unique_id === uid))
@@ -185,10 +185,8 @@ export function ShortlistDialog({
           return;
         }
       }
-      // Everyone else a person saw and didn't keep: their handle alone, so new lists leave them out.
-      const passed = list.people
-        .filter((c, i) => !picked.has(i) && !c.on_file)
-        .map((c) => uniqueIdOf(c.platform, c.handle));
+      // Everyone else a person saw and didn't keep: their id alone, so new lists leave them out.
+      const passed = list.people.filter((c, i) => !picked.has(i) && !c.on_file).map(idOf);
       if (await close(kept, passed)) {
         toast.success(t("added", { added, onFile }));
         onClose();
@@ -201,9 +199,7 @@ export function ShortlistDialog({
   const discardAll = async () => {
     setBusy(true);
     setProblem("");
-    const passed = list.people
-      .filter((c) => !c.on_file)
-      .map((c) => uniqueIdOf(c.platform, c.handle));
+    const passed = list.people.filter((c) => !c.on_file).map(idOf);
     if (await close(0, passed)) {
       toast.success(t("discarded"));
       onClose();
@@ -232,6 +228,7 @@ export function ShortlistDialog({
           {list.people.map((c, i) => {
             const id = `sl-${i}`;
             const match = matches[i];
+            const { label, handles } = CHANNELS[c.platform];
             const place = [
               c.program,
               [c.city, c.state].filter(Boolean).join(", "),
@@ -240,7 +237,7 @@ export function ShortlistDialog({
               .filter(Boolean)
               .join(" · ");
             return (
-              <li key={`${c.platform}:${c.handle}`} className="flex gap-3 py-3">
+              <li key={idOf(c)} className="flex gap-3 py-3">
                 <Checkbox
                   id={id}
                   className="mt-0.5"
@@ -261,12 +258,14 @@ export function ShortlistDialog({
                       {c.name}
                     </label>
                     <a
-                      href={profileUrl(c.platform, c.handle)}
+                      href={handles ? profileUrl(c.platform, c.handle!) : c.post_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs break-all text-gray-600 hover:underline"
                     >
-                      {t("handleOn", { handle: c.handle, channel: CHANNELS[c.platform].label })}
+                      {handles
+                        ? t("handleOn", { handle: c.handle!, channel: label })
+                        : t("onWeb", { site: new URL(c.post_url!).hostname })}
                     </a>
                   </div>
                   <p className="mt-1 break-words text-gray-700">“{c.said}”</p>
@@ -277,7 +276,7 @@ export function ShortlistDialog({
                       rel="noopener noreferrer"
                       className="text-xs text-gray-600 hover:underline"
                     >
-                      {t("openPost")}
+                      {t(handles ? "openPost" : "openPage")}
                     </a>
                   ) : null}
                   <p className="mt-1 text-xs text-gray-600">{c.why}</p>

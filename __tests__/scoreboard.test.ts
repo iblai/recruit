@@ -167,6 +167,25 @@ describe("where students are talking (score-08)", () => {
     ]);
   });
 
+  it("counts the Web's people like any channel's: kept, passed over and waiting (web-15)", () => {
+    const rosa = { platform: "web", name: "Rosa", post_url: "https://forum.example.com/t/1" };
+    const lists = [
+      list(
+        "the open web",
+        { proposed: 3, people: [{ ...rosa, name: "Wen", said: "s", why: "w" }] },
+        false,
+        { passed: ["web:0123456789abcdef"] },
+      ),
+    ];
+    const kept = [{ metadata: { found: rosa } } as unknown as Person];
+    expect(chatter(lists, kept).channels.at(-1)).toEqual({
+      platform: "web",
+      label: "Web",
+      proposed: 3,
+      kept: 1,
+    });
+  });
+
   it("lists the eight places that gave the most", () => {
     const many = Array.from({ length: 10 }, (_, i) =>
       list(`r/place${i}`, { proposed: i + 1, kept: 0 }, true),

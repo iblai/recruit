@@ -168,6 +168,10 @@ export function findingTitle(s: SavedSearch): string {
   return title.length <= TITLE_MAX ? title : `${title.slice(0, TITLE_MAX - 1)}…`;
 }
 
+/** What the closing line also says of the Web: finder sees neither its searches nor its pages. */
+const WEB_CLOSING =
+  " For the Web, say too how many pages gave no one, and whether you stopped at 50 results or at 20 pages. If the Web's search refuses, use no other search: propose nobody from the Web, say so in that line, and go on with the other channels.";
+
 /** What the Chief of Staff is told on each run: the search, then the rules every shortlist keeps. */
 export function findingPrompt(s: SavedSearch): string {
   const who = whoOf(s.who);
@@ -177,7 +181,7 @@ Channels: ${s.channels.map((p) => CHANNELS[p].label).join(", ")}. Where to look:
 1. On each channel, look with the connector's scrapers, at most 50 results a call, public posts only: ${lookGuide(s.channels)}
 2. Keep only people who say in their own words that they are who the search describes. Leave out anyone who says or appears to be under 16, and anyone not writing about themselves.
 3. Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them, at most 50 (the best matches), the criteria "${who}", and where you looked as the source. Only that call proposes them: a run that ends without it proposed nobody. If it refuses, stop and report why.
-4. Finish with one line: how many you proposed on each channel in that call, and why any channel gave none.`;
+4. Finish with one line: how many you proposed on each channel in that call, and why any channel gave none.${s.channels.includes("web") ? WEB_CLOSING : ""}`;
 }
 
 /** A task read as a saved search, and the line it is listed by; null for a Run now and any other task. */

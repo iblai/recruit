@@ -1,5 +1,5 @@
 /**
- * Students found on a social channel, and contacts found at a published address (US17). An agent
+ * People found on a channel, and contacts found at a published address (US17). An agent
  * proposes a shortlist; a person picks who is kept; nothing is stored about the rest. What is read
  * back is cleaned again here, so a stored link is never trusted. Pure: the browser's shortlist
  * dialog and the tool endpoint share it.
@@ -140,6 +140,21 @@ export function handleOf(platform: FoundPlatform, raw: unknown): string {
 /** One record per found student: the CRM keeps `unique_id` unique on a platform. */
 export const uniqueIdOf = (platform: FoundPlatform, handle: string) => `${platform}:${handle}`;
 
+/** The id of a person found on the Web: 64-bit FNV-1a of the page and the folded name. Stored, so the rule is fixed. */
+export function webIdOf(page: string, name: string): string {
+  const folded = name.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ");
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(`${page}\n${folded}`))
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  return `web:${hash.toString(16).padStart(16, "0")}`;
+}
+
+/** The id of someone found on a channel: by their handle, on the Web by the page and the name. */
+export const idOf = (c: Pick<FoundCandidate, "name" | "platform" | "handle" | "post_url">) =>
+  CHANNELS[c.platform].handles
+    ? uniqueIdOf(c.platform, c.handle ?? "")
+    : webIdOf(c.post_url ?? "", c.name);
+
 /** The profile's address, built from the handle: never taken from what an agent sent. */
 export const profileUrl = (platform: FoundPlatform, handle: string): string =>
   CHANNELS[platform].profile(handle);
@@ -164,23 +179,52 @@ export function namesHandle(value: string): boolean {
   return false;
 }
 
-/** A post's address on that channel, keeping only the query the channel names; "" when it is not one. */
-export function postOn(platform: FoundPlatform, raw: unknown): string {
+/** An https address with no user, password or port; null when it is not one. */
+function httpsUrl(raw: unknown): URL | null {
   let url: URL;
   try {
     url = new URL(text(raw));
   } catch {
-    return "";
+    return null;
   }
-  const { hosts, query = [] } = CHANNELS[platform];
-  if (
-    url.protocol !== "https:" ||
-    !hosts.includes(url.hostname) ||
-    url.username ||
-    url.password ||
-    url.port
-  )
-    return "";
+  return url.protocol === "https:" && !url.username && !url.password && !url.port ? url : null;
+}
+
+/** The social channels' sites, short links included: a page on one, or a subdomain, is no Web page. */
+const SITES: Record<string, FoundPlatform> = {
+  "instagram.com": "instagram",
+  "reddit.com": "reddit",
+  "redd.it": "reddit",
+  "x.com": "x",
+  "twitter.com": "x",
+  "youtube.com": "youtube",
+  "youtu.be": "youtube",
+};
+
+// A host may end in a dot and still be the same one.
+const hostOf = (url: URL) => url.hostname.replace(/\.$/, "");
+
+/** The social channel a page's address is on, or undefined. */
+function siteOf(raw: unknown): FoundPlatform | undefined {
+  const url = httpsUrl(raw);
+  const site = url && Object.keys(SITES).find((s) => `.${hostOf(url)}`.endsWith(`.${s}`));
+  return site ? SITES[site] : undefined;
+}
+
+/** A public page's address, its query kept and its fragment dropped; "" when it is not one. */
+export function pageOf(raw: unknown): string {
+  const url = httpsUrl(raw);
+  if (!url || !hostOf(url).includes(".") || siteOf(raw)) return "";
+  const page = `${url.origin}${url.pathname}${url.search}`;
+  return page.length <= 300 ? page : "";
+}
+
+/** A post's address on that channel, keeping only the query the channel names, or a page on the Web; "" when it is not one. */
+export function postOn(platform: FoundPlatform, raw: unknown): string {
+  const { handles, hosts, query = [] } = CHANNELS[platform];
+  if (!handles) return pageOf(raw);
+  const url = httpsUrl(raw);
+  if (!url || !hosts.includes(url.hostname)) return "";
   const kept = new URLSearchParams();
   for (const key of query) {
     const value = url.searchParams.get(key);
@@ -193,13 +237,14 @@ export function postOn(platform: FoundPlatform, raw: unknown): string {
 
 /** Someone an agent proposes, as a person reviewing the shortlist sees them. */
 export interface FoundCandidate {
-  /** The name their profile shows. */
+  /** The name their profile or their page shows. */
   name: string;
   platform: FoundPlatform;
-  handle: string;
+  /** Absent on the Web. */
+  handle?: string;
   /** What they said in public about their own studies or plans. */
   said: string;
-  /** Where they said it. */
+  /** Where they said it; on the Web, always there. */
   post_url?: string;
   bio?: string;
   program?: string;
@@ -208,18 +253,32 @@ export interface FoundCandidate {
   graduation_year?: string;
   /** Why they match what was asked for. */
   why: string;
-  /** The prospect already on file with this handle (set by the tool). */
+  /** The prospect already on file under this id (set by the tool). */
   on_file?: string;
 }
 
 const LIMITS = { name: 80, said: 500, why: 300, bio: 300, program: 120, city: 80, state: 80 };
 
+/** Why someone can't be proposed from the Web, where a page and no handle says who they are; "" when they can. */
+function webRefusal(r: Record<string, unknown>): string {
+  const site = siteOf(r.post_url);
+  if (site)
+    return `That page is on ${CHANNELS[site].label}, not the Web: nobody is proposed from it as found on the Web.`;
+  if (!pageOf(r.post_url)) return "The page is not an https address anyone can open.";
+  return text(r.handle)
+    ? "A person found on the Web has no handle: give the page they wrote on."
+    : "";
+}
+
 /** A candidate from untrusted input; a sentence saying why not when it cannot be kept. */
 export function cleanCandidate(raw: unknown): FoundCandidate | string {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!isPlatform(r.platform)) return `The channel is one of: ${PLATFORMS.join(", ")}.`;
+  const { label, handles } = CHANNELS[r.platform];
   const handle = handleOf(r.platform, r.handle);
-  if (!handle) return `The handle is not a handle on ${CHANNELS[r.platform].label}.`;
+  if (handles && !handle) return `The handle is not a handle on ${label}.`;
+  const refusal = handles ? "" : webRefusal(r);
+  if (refusal) return refusal;
   for (const [key, max] of Object.entries(LIMITS))
     if (text(r[key]).length > max) return `"${key}" is longer than ${max} characters.`;
   // A name, their own words and the reason are what a person reviews: none may be missing.
@@ -227,13 +286,12 @@ export function cleanCandidate(raw: unknown): FoundCandidate | string {
   const year = text(r.graduation_year);
   if (year && !/^(19|20)\d\d$/.test(year)) return "The graduation year is four digits.";
   const post = text(r.post_url);
-  if (post && !postOn(r.platform, post))
-    return `The post link is not an https link on ${CHANNELS[r.platform].label}.`;
+  if (post && !postOn(r.platform, post)) return `The post link is not an https link on ${label}.`;
   const optional = (key: string) => (text(r[key]) ? { [key]: text(r[key]) } : {});
   return {
     name: text(r.name),
     platform: r.platform,
-    handle,
+    ...(handle && { handle }),
     said: text(r.said),
     why: text(r.why),
     ...(post && { post_url: postOn(r.platform, post) }),
@@ -322,20 +380,8 @@ const PROFILE_LIMITS = { bio: 300, city: 80, state: 80, school: 120, program: 12
 
 /** A link in someone's bio, reduced to an https address with no query; "" when it is not one. */
 export function webLink(raw: unknown): string {
-  let url: URL;
-  try {
-    url = new URL(text(raw));
-  } catch {
-    return "";
-  }
-  if (
-    url.protocol !== "https:" ||
-    !url.hostname.includes(".") ||
-    url.username ||
-    url.password ||
-    url.port
-  )
-    return "";
+  const url = httpsUrl(raw);
+  if (!url?.hostname.includes(".")) return "";
   const clean = `${url.origin}${url.pathname}`;
   return clean.length <= 200 ? clean : "";
 }
@@ -385,8 +431,11 @@ export function enrichRefusal(person: Pick<Person, "metadata" | "active">, basis
   if (!hasBasis(basis))
     return "An admin must first write, in Settings → Connectors, why the school may contact people it finds.";
   if (person.active === false) return "This record was retired by a merge.";
-  if (!foundOf(person)?.platform)
+  const platform = foundOf(person)?.platform;
+  if (!platform)
     return "Only a student found on a social channel is enriched, and only from that channel.";
+  if (!CHANNELS[platform].enrich)
+    return "A person found on the Web is not looked up beyond the page they wrote on.";
   if (person.metadata?.opted_out === true) return messages.found.optedOut;
   return "";
 }
@@ -422,13 +471,16 @@ export function enrichPrompt(person: Pick<Person, "id" | "metadata">): string {
 3. If the profile is private or missing, or the scraper fails, save nothing and say why in one sentence.`;
 }
 
-/** Where a found person came from (`metadata.found`); the channel's fields only for a social channel. */
+/** Where a found person came from (`metadata.found`); the channel's fields only for someone found on one. */
 export interface Found {
   source: string;
   basis: string;
   at: string;
   platform?: FoundPlatform;
   handle?: string;
+  /** The name as the page showed it, on the Web: the record's own is one staff edit. */
+  name?: string;
+  /** On the Web, the page. */
   profile_url?: string;
   said?: string;
   post_url?: string;
@@ -443,18 +495,24 @@ export function foundOf(person: Pick<Person, "metadata">): Found | null {
   if (!f || typeof f !== "object") return null;
   const r = f as Record<string, unknown>;
   const base = { source: text(r.source), basis: text(r.basis), at: text(r.at) };
-  const handle = isPlatform(r.platform) ? handleOf(r.platform, r.handle) : "";
-  if (!isPlatform(r.platform) || !handle) return base;
+  if (!isPlatform(r.platform)) return base;
+  const { handles, enrich } = CHANNELS[r.platform];
+  const handle = handleOf(r.platform, r.handle);
+  // Someone found on the Web stays so whatever became of their page: read as a contact, they could be emailed.
+  if (handles && !handle) return base;
   // Read back through the same checks it was written with: a stored link is never trusted.
-  const profile = r.profile ? cleanProfile(r.platform, r.profile) : "";
+  const post = postOn(r.platform, r.post_url);
+  const home = handles ? profileUrl(r.platform, handle) : post;
+  const profile = enrich && r.profile ? cleanProfile(r.platform, r.profile) : "";
   const read = text((r.profile as { at?: unknown } | undefined)?.at);
   return {
     ...base,
     platform: r.platform,
-    handle,
-    profile_url: profileUrl(r.platform, handle),
+    ...(handle && { handle }),
+    ...(!handles && text(r.name) && { name: text(r.name) }),
+    ...(home && { profile_url: home }),
     ...(text(r.said) && { said: text(r.said) }),
-    ...(postOn(r.platform, r.post_url) && { post_url: postOn(r.platform, r.post_url) }),
+    ...(post && { post_url: post }),
     ...(text(r.bio) && { bio: text(r.bio) }),
     ...(text(r.criteria) && { criteria: text(r.criteria) }),
     ...(typeof profile === "object" && { profile: { ...profile, ...(read && { at: read }) } }),
@@ -469,14 +527,15 @@ export function foundPerson(
 ): PersonInput {
   return {
     name: c.name,
-    unique_id: uniqueIdOf(c.platform, c.handle),
+    unique_id: idOf(c),
     ...(c.program && { job_title: c.program }),
     lifecycle_stage: "lead",
     metadata: {
       found: {
         platform: c.platform,
-        handle: c.handle,
-        profile_url: profileUrl(c.platform, c.handle),
+        ...(c.handle
+          ? { handle: c.handle, profile_url: profileUrl(c.platform, c.handle) }
+          : { name: c.name, profile_url: c.post_url }),
         said: c.said,
         ...(c.post_url && { post_url: c.post_url }),
         ...(c.bio && { bio: c.bio }),

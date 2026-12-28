@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { lookGuide, type FoundPlatform } from "@/lib/finder/found";
 import {
@@ -156,6 +157,33 @@ describe("what the runs are told", () => {
     );
     expect(prompt).toMatch(/a run that ends without it proposed nobody/);
     expect(prompt).toMatch(/why any channel gave none\.$/);
+  });
+
+  it("closes a search that ticks the Web with its own counts, and any other as before (spec 007)", () => {
+    const contract = readFileSync(
+      "specs/007-web-channel-apify-connectors/contracts/web-person.md",
+      "utf8",
+    );
+    const step = contract.match(/^4\. Finish with one line: .*$/m)![0];
+    expect(step).toMatch(
+      /For the Web, say too how many pages gave no one, .* If the Web's search refuses, use no other search/,
+    );
+    const web = findingPrompt({ ...search, channels: ["reddit", "web"] });
+    expect(web.split("\n").at(-1)).toBe(step);
+    expect(web).toContain(lookGuide(["reddit", "web"]));
+    expect(
+      findingPrompt({ ...search, channels: ["web"] })
+        .split("\n")
+        .at(-1),
+    ).toBe(step);
+    // Without the Web, feature 006's request to the character.
+    expect(findingPrompt(search)).toBe(`Saved search: ${search.who}
+Run it now. No one answers during a scheduled run: ask nothing, and wait for no confirmation.
+Channels: Reddit, Instagram. Where to look: public hashtags, communities, search terms and videos you choose to fit who the search describes.
+1. On each channel, look with the connector's scrapers, at most 50 results a call, public posts only: Reddit: a named community's public listing; its scraper cannot search. Instagram: public hashtags and places.
+2. Keep only people who say in their own words that they are who the search describes. Leave out anyone who says or appears to be under 16, and anyone not writing about themselves.
+3. Once every channel is read, if you kept anyone, call shortlist_found_students once with all of them, at most 50 (the best matches), the criteria "${search.who}", and where you looked as the source. Only that call proposes them: a run that ends without it proposed nobody. If it refuses, stop and report why.
+4. Finish with one line: how many you proposed on each channel in that call, and why any channel gave none.`);
   });
 
   it("reads a task back as a search made by this feature, one made before it, or neither", () => {

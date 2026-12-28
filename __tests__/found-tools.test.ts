@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callTool, type ToolResult } from "@/lib/mcp/protocol";
 import { FINDER_MCP_INFO, FINDER_TOOLS, type ToolContext } from "@/lib/mcp/tools";
-import { SHORTLIST_HOLDER } from "@/lib/finder/found";
+import { SHORTLIST_HOLDER, webIdOf } from "@/lib/finder/found";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -199,21 +199,6 @@ describe("shortlist_found_students", () => {
     });
   });
 
-  it("refuses a person found on the Web for want of a handle", async () => {
-    const { call, made } = await platform({ channels: { web: true } });
-    const page = {
-      name: "Rosa Alvarez",
-      platform: "web",
-      post_url: "https://forum.example.com/t/bookkeeping-courses",
-      said: "I run a small shop and want a bookkeeping course.",
-      why: "Asks about bookkeeping courses.",
-    };
-    expect(text(await call({ people: [page] }))).toBe(
-      'Nothing saved: nobody could be kept. {"shortlisted":0,"already_on_file":0,"listed_twice":0,"already_waiting":0,"passed_over_recently":0,"refused":{"The handle is not a handle on Web.":1}}',
-    );
-    expect(made()).toEqual([]);
-  });
-
   it("marks someone already on file by the exact handle, and keeps them in the list", async () => {
     const { fake, call, made } = await platform({
       persons: [
@@ -322,6 +307,106 @@ describe("shortlist_found_students on X and YouTube", () => {
         post_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&lc=UgxKREWq",
       }),
     ]);
+  });
+});
+
+describe("shortlist_found_students on the Web (spec 007)", () => {
+  const PAGE = "https://forum.example.com/t/bookkeeping-courses?page=2";
+  const rosa = {
+    name: "Rosa Alvarez",
+    platform: "web",
+    post_url: `${PAGE}#post-7`,
+    said: "I run a small shop and want a bookkeeping course.",
+    why: "Asks about bookkeeping courses.",
+  };
+  const omar = { ...rosa, name: "Omar Haddad", said: "Same here, evenings only." };
+  const web = { channels: { web: true } };
+
+  it("takes a person by their name and the page they wrote on, beside the other channels' people", async () => {
+    const { fake, call, made } = await platform(web);
+    expect(out(await call({ people: [rosa, omar, maya] }))).toMatchObject({
+      shortlisted: 3,
+      refused: {},
+    });
+    expect(made()[0].metadata.shortlist.people).toEqual([
+      { ...rosa, post_url: PAGE },
+      { ...omar, post_url: PAGE },
+      expect.objectContaining({ platform: "reddit", handle: "maya_p" }),
+    ]);
+    expect(
+      fake.sent.filter((s) => s.path.endsWith("/persons/")).map((s) => s.query.search),
+    ).toEqual([webIdOf(PAGE, rosa.name), webIdOf(PAGE, omar.name), "reddit:maya_p"]);
+  });
+
+  it("refuses and counts a handle, a page that isn't one, and a page on a social channel's site", async () => {
+    const { call, made } = await platform(web);
+    const r = out(
+      await call({
+        people: [
+          rosa,
+          { ...rosa, handle: "@rosa" },
+          { ...rosa, post_url: undefined },
+          { ...rosa, post_url: "http://forum.example.com/t/1" },
+          { ...rosa, post_url: "https://old.reddit.com/r/smallbusiness/comments/1/" },
+          { ...rosa, said: "" },
+          // The four social channels still need their handle.
+          { ...maya, handle: undefined },
+        ],
+      }),
+    );
+    expect(r).toMatchObject({
+      shortlisted: 1,
+      refused: {
+        "A person found on the Web has no handle: give the page they wrote on.": 1,
+        "The page is not an https address anyone can open.": 2,
+        "That page is on Reddit, not the Web: nobody is proposed from it as found on the Web.": 1,
+        '"said" is missing.': 1,
+        "The handle is not a handle on Reddit.": 1,
+      },
+    });
+    expect(made()[0].metadata.shortlist.people).toHaveLength(1);
+  });
+
+  it("decides on file, waiting, passed over and listed twice on the page and the name", async () => {
+    const id = webIdOf(PAGE, rosa.name);
+    const waiting = { ...rosa, name: "Wen Li" };
+    const passed = { ...rosa, name: "Pat Doe" };
+    const { call, made } = await platform({
+      ...web,
+      persons: [{ id: "00000000-0000-4000-8000-000000000001", unique_id: id }],
+      activities: [list([waiting]), passedOn(10, [webIdOf(PAGE, passed.name)])],
+    });
+    const r = out(
+      await call({
+        people: [
+          rosa,
+          { ...rosa, name: "  ROSA   alvarez" },
+          { ...waiting, name: "wen li" },
+          passed,
+          // The same name on another page is someone else.
+          { ...passed, post_url: "https://forum.example.com/t/2" },
+        ],
+      }),
+    );
+    expect(r).toMatchObject({
+      shortlisted: 2,
+      already_on_file: 1,
+      listed_twice: 1,
+      already_waiting: 1,
+      passed_over_recently: 1,
+      refused: {},
+    });
+    expect(made()[0].metadata.shortlist.people.map((p: Row) => [p.name, p.on_file])).toEqual([
+      ["Rosa Alvarez", "00000000-0000-4000-8000-000000000001"],
+      ["Pat Doe", undefined],
+    ]);
+  });
+
+  it("is refused while the Web is switched off, whatever else is wrong", async () => {
+    const { call } = await platform();
+    expect(text(await call({ people: [{ ...rosa, handle: "@rosa" }] }))).toContain(
+      '"refused":{"Web is switched off in Settings → Connectors.":1}',
+    );
   });
 });
 
@@ -467,6 +552,22 @@ describe("enrich_found_prospect", () => {
         /only from that channel/,
       ],
       [student({ metadata: { opted_out: true, found: FOUND } }), BASIS, /nothing more is gathered/],
+      [
+        student({
+          metadata: {
+            found: {
+              platform: "web",
+              name: "Maya Park",
+              post_url: "https://forum.example.com/t/1",
+              source: "the open web",
+              basis: "b",
+              at: ago(1),
+            },
+          },
+        }),
+        BASIS,
+        /^Nothing saved\. A person found on the Web is not looked up beyond the page they wrote on\.$/,
+      ],
     ];
     for (const [person, basis, why] of cases) {
       const { fake, call } = await setup(person, basis);

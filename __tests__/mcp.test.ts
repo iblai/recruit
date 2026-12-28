@@ -321,17 +321,39 @@ describe("the Chief of Staff's endpoint", () => {
 
   it("keeps every description within what a model takes, and the finding tool's tells how to look", () => {
     for (const t of FINDER_TOOLS) expect(t.description.length).toBeLessThanOrEqual(1024);
-    const { description } = FINDER_TOOLS.find((t) => t.name === "shortlist_found_students")!;
+    const { description, inputSchema } = FINDER_TOOLS.find(
+      (t) => t.name === "shortlist_found_students",
+    )!;
     expect(description).toMatch(
       /^Propose people found on a channel as a shortlist under Needs you, where a person picks who is kept\. /,
     );
-    expect(description).toHaveLength(984);
-    expect(description).not.toMatch(/students/i);
+    expect(description).toHaveLength(1015);
+    expect(description).toContain("handle (on the Web, the page instead)");
+    expect(description).not.toMatch(/students|firecrawl/i);
     expect(description).toContain("50 results at most a call, public posts only");
     expect(description).toContain(lookGuide(PLATFORMS));
     for (const actor of FINDING_ACTORS) {
       expect(description).not.toContain(actor);
       expect(description).not.toContain(actor.replace("/", "--"));
+    }
+    // A Web person has no handle: the code asks the other four for theirs.
+    const { people } = inputSchema.properties as { people: { items: { required: string[] } } };
+    expect(people.items.required).toEqual(["name", "platform", "said", "why"]);
+  });
+
+  it("describes the two tools that take found people as the contract prints them, word for word (spec 007)", () => {
+    const contract = readFileSync(
+      "specs/007-web-channel-apify-connectors/contracts/web-person.md",
+      "utf8",
+    );
+    const printed = [...contract.matchAll(/```text\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+    for (const [name, length] of [
+      ["shortlist_found_students", 1015],
+      ["add_found_prospects", 810],
+    ] as const) {
+      const { description } = FINDER_TOOLS.find((t) => t.name === name)!;
+      expect(description).toHaveLength(length);
+      expect(printed).toContain(description);
     }
   });
 

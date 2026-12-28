@@ -213,7 +213,7 @@ export const candidate = (
   name: string,
   handle: string,
   extra: Partial<FoundCandidate> = {},
-): FoundCandidate => ({
+): FoundCandidate & { handle: string } => ({
   name,
   platform: "instagram",
   handle,

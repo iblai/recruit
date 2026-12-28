@@ -52,6 +52,10 @@ Channels: <the chosen channels>. Where to look: <where to look, or "public hasht
 
 - It is a run's own request, not the agent's standing instructions, so it names the tool the run
   ends with (contract `instructions.md`).
+- When the search ticks the Web, step 4 goes on (feature 007, its contract `web-person.md`): "For
+  the Web, say too how many pages gave no one, and whether you stopped at 50 results or at 20
+  pages. If the Web's search refuses, use no other search: propose nobody from the Web, say so in
+  that line, and go on with the other channels."
 - The first line is how finder reads the search back. Who to look for holds no line break, so the
   line is whole.
 - "at most 50 results a call, public posts only" is the phrase feature 001's sched-11 reads in a

@@ -29,7 +29,7 @@ import {
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
-import { foundOf, profileUrl } from "../../lib/finder/found";
+import { foundOf, profileUrl, type FoundCandidate } from "../../lib/finder/found";
 
 const HTTPS = APP_URL.startsWith("https://");
 const PUBLISHED = "https://e2e.example.edu/counselors";
@@ -59,6 +59,13 @@ const name = (what: string) => `E2E Enr ${what} ${run}-${++serial}`;
 /** An Instagram handle of the run's own; `what` is a few lowercase letters. */
 const handle = (what: string) => `e2e.${what}.${run}.${++serial}`;
 const mail = (what: string) => `e2e.enr.${what}.${run}-${++serial}@example.edu`;
+/** Someone found on the Web: a name and a page, and no handle. */
+const onWeb = (who: string): FoundCandidate => ({
+  ...candidate(who, ""),
+  platform: "web",
+  handle: undefined,
+  post_url: `https://forum.example.com/t/${run}`,
+});
 const KEY = `e2e-enr-${run}`;
 
 let crm: Crm;
@@ -100,7 +107,7 @@ async function save(person: Person, read: Record<string, unknown>) {
 const reread = (person: Person) => crm.call<Person>("GET", `/persons/${person.id}/`);
 
 test.describe("Journey 24: Enrichment — the Found section", () => {
-  test("enr-01: a found prospect's record shows Found: the channel's @handle opening the profile, “What they said” with Open post, “What was asked for”, “Where the agent looked”, “Why the school may write” and when", async ({
+  test("enr-01: a found prospect's record shows Found: the channel's @handle opening the profile, “What they said” with Open post, “What was asked for”, “Where the agent looked”, “Why the school may write” and when; a person found on the Web shows the site, Open page and no Enrich", async ({
     page,
   }) => {
     const c = candidate(name("Maya"), handle("maya"), {
@@ -119,6 +126,20 @@ test.describe("Journey 24: Enrichment — the Found section", () => {
     await expect(value(page, "Where the agent looked")).toHaveText(KEPT_FROM.source);
     await expect(value(page, "Why the school may write")).toHaveText(BASIS);
     await expect(value(page, "When")).toHaveText(AGO);
+
+    const rosa = onWeb(name("Rosa"));
+    const web = await keptStudent(crm, rosa);
+    await visit(page, recordUrl(org, web.id));
+    await expect(
+      value(page, "Web").getByRole("link", { name: "forum.example.com", exact: true }),
+    ).toHaveAttribute("href", rosa.post_url!);
+    await expect(value(page, "What they said")).toContainText(`“${rosa.said}”`);
+    await expect(
+      value(page, "What they said").getByRole("link", { name: "Open page", exact: true }),
+    ).toHaveAttribute("href", rosa.post_url!);
+    await expect(value(page, "What was asked for")).toHaveText(KEPT_FROM.criteria);
+    await expect(row(page, "Profile read")).toHaveCount(0);
+    await expect(main(page).getByRole("button", { name: /^Enrich from / })).toHaveCount(0);
   });
 
   test("enr-11: a contact found at a published address shows Found's source, basis and when only, with no Enrich", async ({
@@ -275,7 +296,7 @@ test.describe("Journey 24: Enrichment — when it can't run", () => {
     );
   });
 
-  test("enr-06: with no basis, a record retired by a merge, or someone not found on a social channel, Enrich says “Not enriched: <why>”", async ({
+  test("enr-06: with no basis, a record retired by a merge, or someone not found on a social channel, Enrich says “Not enriched: <why>”; a person found on the Web is never looked up further", async ({
     page,
   }) => {
     await chiefOf(page, crm, org);
@@ -311,6 +332,16 @@ test.describe("Journey 24: Enrichment — when it can't run", () => {
     });
     expect(refused.text).toBe(
       "Nothing saved. Only a student found on a social channel is enriched, and only from that channel.",
+    );
+
+    // Nor has a person found on the Web (enr-01).
+    const web = await keptStudent(crm, onWeb(name("Rosa")));
+    const never = await tools.call(key, "enrich_found_prospect", {
+      prospect_id: web.id,
+      bio: "E2E: a bio.",
+    });
+    expect(never.text).toBe(
+      "Nothing saved. A person found on the Web is not looked up beyond the page they wrote on.",
     );
   });
 

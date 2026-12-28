@@ -17,12 +17,21 @@ import {
 } from "@/lib/finder/follow-ups";
 import { DM_MAX, dmLine } from "@/lib/finder/found";
 import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
+import messages from "@/messages/en.json";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
 afterEach(() => vi.unstubAllGlobals());
 
 const SOCIAL = { platform: "reddit", handle: "maya_p", source: "r/nursing", basis: "b", at: "t" };
 const LISTED = { source: "the fair list", basis: "b", at: "t" };
+const WEB = {
+  platform: "web",
+  name: "Rosa Alvarez",
+  post_url: "https://forum.example.com/t/1",
+  source: "the open web",
+  basis: "b",
+  at: "t",
+};
 
 describe("who may be written to, and on which channel", () => {
   const person = {
@@ -63,6 +72,27 @@ describe("who may be written to, and on which channel", () => {
       "YouTube has no direct messages: they hear from the school only if they sign up.",
     );
     expect(contactRefusal(person, "dm")).toBe("There is no profile on file.");
+  });
+
+  it("never writes to a person found on the Web, whatever became of their page (web-11)", () => {
+    const consented = { email_consent: true, sms_consent: true };
+    for (const found of [WEB, { ...WEB, post_url: "http://forum.example.com/t/1" }])
+      for (const channel of ["email", "text"] as const) {
+        const rosa = { ...person, metadata: { found, ...consented } };
+        expect(contactProblem(rosa, channel)).toBe("found_page");
+        expect(contactRefusal(rosa, channel)).toBe(
+          "They were found on the Web: they are never written to.",
+        );
+      }
+    expect(contactProblem({ ...person, metadata: { found: WEB } }, "dm")).toBe("no_dm");
+    expect(addedLine({ metadata: { found: WEB } }, "email", "Northfield", "1 Main St")).toBe("");
+    expect(messages.contact.found_page).toBe("Found on the Web: never written to");
+    // The four social channels keep theirs.
+    for (const platform of ["instagram", "reddit", "x", "youtube"]) {
+      const social = { ...person, metadata: { found: { ...SOCIAL, platform }, ...consented } };
+      for (const channel of ["email", "text"] as const)
+        expect(contactProblem(social, channel)).toBe("found_social");
+    }
   });
 
   it("emails a contact found at a published address without consent, and never texts them", () => {

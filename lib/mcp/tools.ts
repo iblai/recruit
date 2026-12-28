@@ -59,10 +59,12 @@ import {
   enrichRefusal,
   foundOf,
   hasBasis,
+  idOf,
   lookGuide,
   namesHandle,
+  pageOf,
   shortlistOf,
-  uniqueIdOf,
+  webIdOf,
   type FoundCandidate,
 } from "@/lib/finder/found";
 import {
@@ -456,6 +458,64 @@ async function expireShortlists(ctx: ToolContext, now: Date): Promise<void> {
     const { passed: _gone, ...rest } = a.metadata ?? {};
     await ctx.crm.send("PATCH", `/activities/${a.id}/`, { metadata: rest });
   }
+}
+
+/** The shortlists waiting for a person. */
+const openShortlists = (crm: Crm) =>
+  crm.get<Paginated<Activity>>("/activities/", {
+    metadata__has_key: "shortlist",
+    is_done: false,
+    page_size: 50,
+  });
+
+/** The ids of the people on `lists`. */
+const listedIds = (lists: Activity[]) =>
+  new Set(lists.flatMap((a) => shortlistOf(a)?.people.map(idOf) ?? []));
+
+/** The ids of the people a person passed over lately: that alone was kept, for this. */
+async function passedOverIds(crm: Crm, t: number): Promise<Set<string>> {
+  const lists = await crm.all<Activity>(
+    "/activities/",
+    { metadata__has_key: "passed", ...createdSince(t - PASSED_DAYS * DAY, t) },
+    2,
+  );
+  return new Set(
+    lists.flatMap((a) =>
+      Array.isArray(a.metadata?.passed)
+        ? a.metadata.passed.filter((u): u is string => typeof u === "string")
+        : [],
+    ),
+  );
+}
+
+/** The record under each of `ids`, asked ten at a time. */
+async function onFileUnder(crm: Crm, ids: string[]): Promise<Map<string, Person>> {
+  const out = new Map<string, Person>();
+  for (let i = 0; i < ids.length; i += 10)
+    await Promise.all(
+      ids.slice(i, i + 10).map(async (uid) => {
+        // `search` is a substring match ("instagram:jess" finds "instagram:jessica"): a page, then the exact one.
+        const { results } = await crm.get<Paginated<Person>>("/persons/", {
+          search: uid,
+          page_size: 100,
+        });
+        const match = results.find((p) => p.unique_id === uid);
+        if (match) out.set(uid, match);
+      }),
+    );
+  return out;
+}
+
+/** Those of `names` known as found on the Web on this page: waiting, passed over lately, or kept (FR-W14). */
+async function knownOnPage(crm: Crm, page: string, names: string[], t: number) {
+  const [open, passedOver] = await Promise.all([openShortlists(crm), passedOverIds(crm, t)]);
+  const known = new Set([...listedIds(open.results), ...passedOver]);
+  const ids = [...new Set(names.map((name) => webIdOf(page, name)))];
+  const kept = await onFileUnder(
+    crm,
+    ids.filter((id) => !known.has(id)),
+  );
+  return new Set([...known, ...kept.keys()]);
 }
 
 /** The host of the first link in `text` not on finder's pages or the school's sites; "" when none (FR-178). */
@@ -1838,7 +1898,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
   // --------------------------------------------------------------- finding
   T({
     name: "shortlist_found_students",
-    description: `Propose people found on a channel as a shortlist under Needs you, where a person picks who is kept. Nothing about anyone is stored as a prospect and no one is contacted: give each person's name, handle, what they said in public about themselves and what they want, in their own words, and why they match. How to look, 50 results at most a call, public posts only. ${lookGuide(PLATFORMS)} Anyone a person passed over in the last ${PASSED_DAYS} days is left out. Refused until an admin has written in Settings why the school may contact people it finds; at most ${SHORTLIST_MAX} people a call, ${OPEN_SHORTLISTS} shortlists waiting and ${FOUND_PER_DAY} people a day. Returns counts only.`,
+    description: `Propose people found on a channel as a shortlist under Needs you, where a person picks who is kept. Nothing about anyone is stored as a prospect and no one is contacted: give each person's name, handle (on the Web, the page instead), what they said in public about themselves and what they want, in their own words, and why they match. How to look, 50 results at most a call, public posts only. ${lookGuide(PLATFORMS)} Anyone a person passed over in the last ${PASSED_DAYS} days is left out. Refused until an admin has written in Settings why the school may contact people it finds; at most ${SHORTLIST_MAX} people a call, ${OPEN_SHORTLISTS} shortlists waiting and ${FOUND_PER_DAY} people a day. Returns counts only.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -1872,7 +1932,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
               state: { type: "string", maxLength: 80 },
               graduation_year: { type: "string", pattern: "^(19|20)\\d\\d$" },
             },
-            required: ["name", "platform", "handle", "said", "why"],
+            required: ["name", "platform", "said", "why"],
             additionalProperties: false,
           },
         },
@@ -1900,22 +1960,14 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
         return errorResult("Nothing saved. Say where you looked in 3 to 200 characters.");
       if (!raw.length || raw.length > SHORTLIST_MAX)
         return errorResult(`Nothing saved. Send 1 to ${SHORTLIST_MAX} people at a time.`);
-      const [open, recent, passedLists] = await Promise.all([
-        ctx.crm.get<Paginated<Activity>>("/activities/", {
-          metadata__has_key: "shortlist",
-          is_done: false,
-          page_size: 50,
-        }),
+      const [open, recent, passedOver] = await Promise.all([
+        openShortlists(ctx.crm),
         ctx.crm.all<Activity>(
           "/activities/",
           { metadata__has_key: "shortlist", ...createdSince(t - DAY, t) },
           1,
         ),
-        ctx.crm.all<Activity>(
-          "/activities/",
-          { metadata__has_key: "passed", ...createdSince(t - PASSED_DAYS * DAY, t) },
-          2,
-        ),
+        passedOverIds(ctx.crm, t),
       ]);
       if (open.count >= OPEN_SHORTLISTS)
         return errorResult(
@@ -1925,19 +1977,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
         .filter((a) => t - time(a.created_at) < DAY)
         .reduce((n, a) => n + (shortlistOf(a)?.proposed ?? 0), 0);
       const room = Math.max(0, FOUND_PER_DAY - today);
-      // People a person passed over lately: their handle alone was kept, for this.
-      const passedOver = new Set(
-        passedLists.flatMap((a) =>
-          Array.isArray(a.metadata?.passed)
-            ? a.metadata.passed.filter((u): u is string => typeof u === "string")
-            : [],
-        ),
-      );
-      const waiting = new Set(
-        open.results.flatMap(
-          (a) => shortlistOf(a)?.people.map((c) => uniqueIdOf(c.platform, c.handle)) ?? [],
-        ),
-      );
+      const waiting = listedIds(open.results);
       const refused: Record<string, number> = {};
       const refuse = (why: string) => (refused[why] = (refused[why] ?? 0) + 1);
       const kept: FoundCandidate[] = [];
@@ -1959,7 +1999,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
           continue;
         }
         delete c.on_file; // set below from the record, never from what the agent sent
-        const uid = uniqueIdOf(c.platform, c.handle);
+        const uid = idOf(c);
         if (seen.has(uid)) twice += 1;
         else if (waiting.has(uid)) alreadyWaiting += 1;
         else if (passedOver.has(uid)) passedRecently += 1;
@@ -1968,26 +2008,14 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
         else kept.push(c);
         seen.add(uid);
       }
-      let onFile = 0;
-      for (let i = 0; i < kept.length; i += 10)
-        await Promise.all(
-          kept.slice(i, i + 10).map(async (c) => {
-            const uid = uniqueIdOf(c.platform, c.handle);
-            // `search` is a substring match ("instagram:jess" finds "instagram:jessica"): a page, then the exact one.
-            const { results } = await ctx.crm.get<Paginated<Person>>("/persons/", {
-              search: uid,
-              page_size: 100,
-            });
-            const match = results.find((p) => p.unique_id === uid);
-            if (match) {
-              c.on_file = match.id;
-              onFile += 1;
-            }
-          }),
-        );
+      const onFile = await onFileUnder(ctx.crm, kept.map(idOf));
+      for (const c of kept) {
+        const match = onFile.get(idOf(c));
+        if (match) c.on_file = match.id;
+      }
       const counts = {
         shortlisted: kept.length,
-        already_on_file: onFile,
+        already_on_file: onFile.size,
         listed_twice: twice,
         already_waiting: alreadyWaiting,
         passed_over_recently: passedRecently,
@@ -2097,7 +2125,7 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "add_found_prospects",
     description:
-      "Add contacts with a published work address that a connector (such as a web scraper) found: school counselors, advisers, a published list. Never students found on a social channel: those go to shortlist_found_students, for a person to pick. Give where they were found. Refused until an admin has written, in Settings → Connectors, why the school may contact people it finds; that is kept with each person. An email already on file is skipped and that person is left unchanged; everyone else becomes an Inquiry marked as found, with no phone number. At most 50 a call and 200 a day. Contacts no one and drafts nothing; returns counts only.",
+      "Add contacts with a published work address that a connector (such as a web scraper) found: school counselors, advisers, a published list. Never people found on a channel, the Web included, and never an address read on a page a person wrote about themselves: they go to shortlist_found_students, for a person to pick, with no address. Give where they were found. Refused until an admin has written, in Settings → Connectors, why the school may contact people it finds; that is kept with each person. An email already on file is skipped and that person is left unchanged; anyone known as found on the Web from the page given as the source is refused; everyone else becomes an Inquiry marked as found, with no phone number. At most 50 a call and 200 a day. Contacts no one and drafts nothing; returns counts only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2147,6 +2175,12 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
         );
       if (!people.length || people.length > 50)
         return errorResult("Nothing added. Send 1 to 50 people at a time.");
+      // Read before anyone is added: a call may stop at its request limit, never with this unasked.
+      const page = pageOf(source);
+      const names = people.map((p) => str(p?.name)).filter((n) => n && n.length <= 80);
+      const known = page
+        ? await knownOnPage(ctx.crm, page, names, now.getTime())
+        : new Set<string>();
       const { count } = await ctx.crm.get<Paginated<Person>>("/persons/", {
         metadata__has_key: "found",
         created_at__gte: iso(now.getTime() - DAY),
@@ -2169,6 +2203,8 @@ export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
           refuse("The email address is not valid.");
         else if (program.length > 120 || school.length > 120 || note.length > 500)
           refuse("A program, school or note is too long.");
+        else if (known.has(webIdOf(page, name)))
+          refuse("Found on the Web: they are never written to.");
         else if (seen.has(email) || (await ctx.crm.personByEmail(email))) onFile += 1;
         else if (room <= 0)
           refuse(`The platform's limit of ${FOUND_PER_DAY} found people a day is reached.`);

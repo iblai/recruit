@@ -7,7 +7,7 @@
  */
 import config from "@/lib/iblai/config";
 import type { Activity, CrmApiError, Paginated, Person, Tag } from "@/lib/crm/types";
-import { CHANNELS, channelTag, foundOf, type Found } from "@/lib/finder/found";
+import { CHANNELS, channelTag, foundOf, webIdOf, type Found } from "@/lib/finder/found";
 import messages from "@/messages/en.json";
 
 /** What became of the CRM app's copy; `stopped` when it carries Do not contact. */
@@ -28,10 +28,14 @@ const HANDLES: Record<string, RegExp> = {
 };
 
 /**
- * The copy's `unique_id`, `<channel>:<handle>`, from the checked handle in `metadata.found` (the
- * record's own `unique_id` is a field staff edit); null for anyone not found on a channel.
+ * The copy's `unique_id`, `<channel>:<handle>`, from the checked handle in `metadata.found`, or for
+ * the Web from the page and the name there (the record's own `unique_id` and name are fields staff
+ * edit); null for anyone not found on a channel.
  */
 export function copyIdOf(person: Pick<Person, "metadata">): string | null {
+  const read = foundOf(person);
+  if (read?.platform && !CHANNELS[read.platform].handles)
+    return read.post_url && read.name ? webIdOf(read.post_url, read.name) : null;
   const found = person.metadata?.found as { platform?: unknown; handle?: unknown } | undefined;
   const platform = String(found?.platform ?? "");
   const handle = String(found?.handle ?? "")
@@ -81,7 +85,7 @@ const own = <T>(row: T): T => {
 };
 
 /**
- * Brings the CRM app's copy of a student found on a social channel in line with finder's record.
+ * Brings the CRM app's copy of a student found on a channel in line with finder's record.
  * When a person has just `kept` them, the copy is made if missing, with its channel tag and a note
  * (find-19). Once they asked not to be contacted, the copy carries Do not contact, and a mark
  * already there stays whatever finder's record says (find-20, find-21).
@@ -130,13 +134,13 @@ async function noteOnce(call: Call, person: string, found: Found) {
     `/activities/?person=${person}&metadata__has_key=finder_found&page_size=1`,
   );
   if (results.length) return;
-  const label = CHANNELS[found.platform!].label;
+  const tag = channelTag(found.platform!);
   await call("/activities/", {
     method: "POST",
     body: {
       type: "note",
-      title: `Found on ${label}`,
-      comment: `Found on ${label} by Finder${found.said ? `: “${found.said}”` : ""}\n${found.profile_url}`,
+      title: tag,
+      comment: `${tag} by Finder${found.said ? `: “${found.said}”` : ""}\n${found.profile_url}`,
       person,
       is_done: true,
       metadata: { finder_found: true },

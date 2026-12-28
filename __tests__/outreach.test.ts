@@ -3,7 +3,7 @@ import type { Activity, Deal, Person, Pipeline } from "@/lib/crm/types";
 import { callTool, type ToolResult } from "@/lib/mcp/protocol";
 import { FINDER_MCP_INFO, FINDER_TOOLS, type ToolContext } from "@/lib/mcp/tools";
 import { foundLine } from "@/lib/finder/follow-ups";
-import { dmLine } from "@/lib/finder/found";
+import { dmLine, webIdOf } from "@/lib/finder/found";
 import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 import {
   DAY,
@@ -113,6 +113,24 @@ const social = (id: string, extra: Partial<Person> = {}) =>
         platform: "reddit",
         handle: id,
         said: "I want to be a nurse.",
+      },
+    },
+    ...extra,
+  });
+
+const PAGE = "https://forum.example.com/t/bookkeeping-courses?page=2";
+const onWeb = (id: string, extra: Partial<Person> = {}) =>
+  person(id, {
+    primary_email: undefined,
+    metadata: {
+      found: {
+        source: "the open web",
+        basis: "public page",
+        at: ago(1),
+        platform: "web",
+        name: "Rosa Alvarez",
+        post_url: PAGE,
+        said: "I want to learn bookkeeping.",
       },
     },
     ...extra,
@@ -566,6 +584,22 @@ describe("list_outreach_due", () => {
     ]);
     expect(JSON.stringify(rows)).not.toMatch(/@x\.edu|\+1555/);
     expect(r).toMatchObject({ drafts_left_today: 50, not_contactable: {}, left_over: 0 });
+  });
+
+  it("lists no first message for a person found on the Web, even with an address on their record (web-11)", async () => {
+    const rosa = onWeb("rosa");
+    const badPage = onWeb("wen", {
+      primary_email: "wen@x.edu",
+      metadata: { found: { ...(rosa.metadata?.found as object), post_url: "http://x" } },
+    });
+    const fake = platform({
+      people: [rosa, onWeb("omar", { primary_email: "omar@x.edu" }), badPage, social("sam")],
+      deals: [],
+      signUps: [],
+    });
+    const r = await due(fake);
+    expect(r.due.map((d: Row) => d.prospect_id)).toEqual(["sam"]);
+    expect(r).toMatchObject({ not_contactable: {}, left_over: 0 });
   });
 
   it("reads through the platform's filters: open applications changed within the horizon, follow-ups since then", async () => {
@@ -1038,6 +1072,29 @@ describe("queue_message limits", () => {
     );
   });
 
+  it("queues nothing to a person found on the Web, by any means (web-11)", async () => {
+    const consent = { email_consent: true, sms_consent: true };
+    const rosa = onWeb("rosa");
+    const fake = platform({
+      people: [
+        {
+          ...rosa,
+          primary_email: "rosa@x.edu",
+          contact_numbers: ["+15550100"],
+          metadata: { ...rosa.metadata, ...consent },
+        },
+      ],
+    });
+    for (const channel of ["email", "text"])
+      expect(text(await queue(fake, { prospect_id: "rosa", channel }))).toBe(
+        "Not queued. They were found on the Web: they are never written to.",
+      );
+    expect(text(await queue(fake, { prospect_id: "rosa", channel: "dm" }))).toMatch(
+      /^Not queued\. Web has no direct messages/,
+    );
+    expect(draftsOf(fake)).toEqual([]);
+  });
+
   it("queues one dm to a student found on a social channel, with the line, under 900 characters", async () => {
     const line = dmLine("Northfield University", "reddit");
     const fake = platform({
@@ -1182,5 +1239,90 @@ describe("add_found_prospects", () => {
         }),
       ),
     ).toMatch(/Settings → Connectors/);
+  });
+
+  describe("of someone found on the Web (web-17)", () => {
+    const FOUND_ON_WEB = "Found on the Web: they are never written to.";
+    const shortlist = (id: number, metadata: Row, done = false) => ({
+      id,
+      type: "task",
+      is_done: done,
+      created_at: ago(10),
+      metadata,
+    });
+    const waiting = shortlist(1, {
+      shortlist: {
+        people: [
+          {
+            name: "Wen Li",
+            platform: "web",
+            post_url: PAGE,
+            said: "I want to learn bookkeeping.",
+            why: "Asks about courses.",
+          },
+        ],
+      },
+    });
+    const passed = shortlist(2, { passed: [webIdOf(PAGE, "Pat Doe")] }, true);
+    const seeded = () =>
+      platform({
+        people: [onWeb("rosa", { unique_id: webIdOf(PAGE, "Rosa Alvarez") })],
+        activities: [waiting, passed],
+        settings: basis,
+      });
+    const people = [
+      { name: "wen  li", email: "wen@x.edu" },
+      { name: "Rosa Alvarez", email: "rosa@x.edu" },
+      { name: "Pat Doe", email: "pat@x.edu" },
+      { name: "Cam Ortiz", email: "cam@x.edu" },
+    ];
+
+    it("refuses who is waiting, kept or passed over under the page given as the source, and adds the rest", async () => {
+      const fake = seeded();
+      expect(out(await add(fake, people, { source: `${PAGE}#post-7` }))).toEqual({
+        added: 1,
+        already_on_file: 0,
+        refused: { [FOUND_ON_WEB]: 3 },
+      });
+      expect(fake.posted("persons")).toEqual([
+        expect.objectContaining({ name: "Cam Ortiz", primary_email: "cam@x.edu" }),
+      ]);
+    });
+
+    it("makes its three reads before it adds anyone", async () => {
+      const fake = seeded();
+      await add(fake, people, { source: PAGE });
+      const reads = fake.sent.filter(
+        (s) =>
+          s.query.metadata__has_key === "shortlist" ||
+          s.query.metadata__has_key === "passed" ||
+          s.query.search?.startsWith("web:"),
+      );
+      expect(reads.map((s) => s.query.metadata__has_key ?? "search").sort()).toEqual([
+        "passed",
+        "search",
+        "search",
+        "shortlist",
+      ]);
+      const first = fake.sent.findIndex((s) => s.method !== "GET");
+      for (const s of reads) expect(fake.sent.indexOf(s)).toBeLessThan(first);
+    });
+
+    it("recognises nobody when the source is a name, another page, or a social channel's site", async () => {
+      for (const source of [
+        "The bookkeeping forum",
+        "https://forum.example.com/t/other",
+        "https://www.reddit.com/r/smallbusiness/",
+      ]) {
+        const fake = seeded();
+        expect(out(await add(fake, people, { source }))).toEqual({
+          added: 4,
+          already_on_file: 0,
+          refused: {},
+        });
+        const asked = fake.sent.some((s) => s.query.search?.startsWith("web:"));
+        expect(asked).toBe(source.includes("forum.example.com"));
+      }
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Person } from "@/lib/crm/types";
 import { DO_NOT_CONTACT_TAG, copyIdOf, syncCrmCopy } from "@/lib/finder/crm-app";
+import { webIdOf } from "@/lib/finder/found";
 import messages from "@/messages/en.json";
 
 type Row = Record<string, unknown>;
@@ -54,6 +55,17 @@ const found = (metadata: Row = {}, extra: Row = {}) =>
     metadata: { found: FOUND, ...metadata },
     ...extra,
   }) as unknown as Person;
+const PAGE = "https://forum.example.com/t/bookkeeping-courses?page=2";
+const WEB = {
+  platform: "web",
+  name: "Rosa Alvarez",
+  post_url: PAGE,
+  profile_url: PAGE,
+  said: "I want to learn bookkeeping",
+  source: "the open web",
+  basis: "b",
+  at: "t",
+};
 const writes = (sent: Sent[]) => sent.filter((c) => c.method !== "GET");
 const copy = (tags: Row[] = []) => ({ id: "c2", app: "", unique_id: "reddit:maya_p", tags });
 
@@ -75,6 +87,22 @@ describe("copyIdOf", () => {
     expect(copyIdOf({ metadata: { found: "reddit:maya_p" } })).toBeNull();
     expect(copyIdOf({ metadata: {} })).toBeNull();
     expect(copyIdOf({})).toBeNull();
+  });
+
+  it("is rebuilt for a Web person from the page and the name as found, and from nothing staff edit", () => {
+    const id = webIdOf(PAGE, "Rosa Alvarez");
+    const edited = { name: "Rosa A. (married)", unique_id: "SIS-1234" };
+    expect(copyIdOf(found({ found: WEB }, edited))).toBe(id);
+    expect(copyIdOf({ metadata: { found: { ...WEB, profile_url: "https://evil.example" } } })).toBe(
+      id,
+    );
+    for (const gone of [
+      { post_url: "http://forum.example.com/t/1" },
+      { post_url: "https://x.com/rosa" },
+      { post_url: undefined },
+      { name: " " },
+    ])
+      expect(copyIdOf({ metadata: { found: { ...WEB, ...gone } } })).toBeNull();
   });
 });
 
@@ -253,6 +281,40 @@ describe("keeping a student found on a social channel (find-19, find-23)", () =>
     expect(String(note?.comment)).toBe(
       "Found on Reddit by Finder: “I want to be a nurse”\nhttps://www.reddit.com/user/maya_p/",
     );
+  });
+
+  it("copies a person found on the Web under its own tag, with the page where a profile stands (web-09)", async () => {
+    const sent = keeping();
+    const kept = found({ found: WEB }, { name: "Rosa Alvarez" });
+    expect(await syncCrmCopy("Token s", kept, true)).toEqual({ copy: "added", stopped: false });
+    const posted = (path: string) => sent.find((c) => c.method === "POST" && c.path === path)?.body;
+    expect(posted("/persons/")).toMatchObject({
+      name: "Rosa Alvarez",
+      unique_id: webIdOf(PAGE, "Rosa Alvarez"),
+      metadata: { found: WEB },
+    });
+    expect(posted("/tags/")).toMatchObject({ name: "Found on the Web" });
+    expect(posted("/activities/")).toMatchObject({
+      title: "Found on the Web",
+      comment: `Found on the Web by Finder: “I want to learn bookkeeping”\n${PAGE}`,
+    });
+  });
+
+  it("carries Do not contact to a Web person's copy, and makes no copy when the page doesn't pass", async () => {
+    const id = webIdOf(PAGE, "Rosa Alvarez");
+    let sent = keeping({ people: [{ id: "c2", app: "", unique_id: id, tags: [] }] });
+    const stopped = found({ found: WEB, opted_out: true });
+    expect(await syncCrmCopy("Token s", stopped)).toEqual({ copy: "on_file", stopped: true });
+    expect(
+      sent.filter((c) => c.method === "POST").map((c) => [c.path, c.body?.name ?? c.body]),
+    ).toEqual([
+      ["/tags/", DO_NOT_CONTACT_TAG],
+      ["/persons/c2/tags/", { tag_id: 7 }],
+    ]);
+    sent = keeping();
+    const gone = found({ found: { ...WEB, post_url: "http://forum.example.com/t/1" } });
+    expect(await syncCrmCopy("Token s", gone, true)).toEqual({ copy: "none", stopped: false });
+    expect(sent).toEqual([]);
   });
 
   it("finishes a half-made copy without a second note, and reports a copy marked Do not contact", async () => {
