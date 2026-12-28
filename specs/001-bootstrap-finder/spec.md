@@ -1032,7 +1032,7 @@ Spanish; watch the console on every page.
 ### User Story 17 - Find students and keep the ones who fit (Priority: P3)
 
 Asked in chat, or on a saved search's schedule, the Chief of Staff reads public posts on
-Instagram, Reddit, X and YouTube through the school's limited Apify connector and proposes a
+Instagram, Reddit, X and YouTube through finder's own connector for each and proposes a
 shortlist of people who said in their own words that they want the program. A person ticks who
 is kept; nobody else becomes a prospect. A kept student gets at most one first message, sent by
 hand on the channel they were found on. Staff can read a kept student's public profile on that
@@ -1090,7 +1090,7 @@ saved search.
 39. **Given** a member the platform does not let chat with the Chief of Staff, **When** they press Enrich, **Then** the platform's refusal shows. _(enr-10)_
 40. **Given** a contact found at a published address, **Then** Found shows the source, basis and when only, with no Enrich. _(enr-11)_
 41. **When** an admin writes "Why the school may contact people it finds" (10 to 300 characters; empty turns finding off) and saves, **Then** "Saved" confirms. _(conn-07, was R12, changed)_
-43. **Given** an Apify connector on the Chief of Staff that is not limited to those scrapers, **Then** the card warns that it can run anything else. _(conn-09)_
+43. **Given** an Apify connector on the Chief of Staff that is not limited to the scrapers finding uses, **Then** the card warns that it can run anything else. _(conn-09)_
 45. **Given** the connector's status cannot be read, **Then** the card shows the platform's message instead of no warning. _(conn-11, changed)_
 46. **Given** a basis, **When** they fill Who to look for, How often (Every Monday at 7:00 or Every day at 7:00), Channels (the channels that are on, all ticked at first) and an optional "Where to look" and press Save search, **Then** the search is listed by its own words with its schedule and "Search saved" confirms. _(sched-07, was R12, changed)_
 47. **Given** no basis, **Then** "No search runs until an admin writes, under Connectors, why the school may contact people it finds." shows and the form is disabled. _(sched-08, was R12, changed)_
@@ -1789,8 +1789,8 @@ start, open an outside link, and run a build locked to a platform.
 **Finding students**
 
 - **FR-190**: Finding MUST stay off until an admin writes why the school may contact people it
-  finds (10 to 300 characters). The limited Apify connector, naming only the seven scrapers, is the
-  finding tool finder offers.
+  finds (10 to 300 characters). Finder's own connector for each channel, limited to that channel's
+  tools (feature 007, FR-C03), is the finding tool finder offers.
 - **FR-191**: A shortlist MUST hold 1 to 50 people; at most five wait at once; at most 200 people
   are proposed a day on the platform; an unreviewed shortlist is emptied after 14 days; a
   passed-over person's handle is kept 90 days from the proposal, and nothing else about them.
