@@ -19,14 +19,7 @@ import {
   withoutChief,
   type Platform,
 } from "../fixtures/agents";
-import {
-  BASIS,
-  KEPT_FROM,
-  apifyStandIn,
-  candidate,
-  connectorsOn,
-  keptStudent,
-} from "../fixtures/found";
+import { BASIS, KEPT_FROM, candidate, channelsOn, keptStudent } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
 import { foundOf, profileUrl, type FoundCandidate } from "../../lib/finder/found";
@@ -82,7 +75,7 @@ test.beforeEach(async ({ page }) => {
   platform = await platformOf(page, org);
   tools = endpointOf(page, org);
   key = (await platform.mintKey(KEY)).key;
-  restoreBasis = await change(crm, { foundBasis: BASIS });
+  restoreBasis = await change(crm, { foundBasis: BASIS, channels: null });
 });
 
 test.afterEach(async () => {
@@ -171,10 +164,7 @@ test.describe("Journey 24: Enrichment — what a read saves", () => {
       "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restore = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restore = await channelsOn(platform, crm, org, agent, ["instagram"]);
     const student = await keptStudent(crm, candidate(name("Maya"), "example.maya.r"));
     try {
       await visit(page, recordUrl(org, student.id));
@@ -264,10 +254,7 @@ test.describe("Journey 24: Enrichment — what a read saves", () => {
       "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restore = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restore = await channelsOn(platform, crm, org, agent, ["instagram"]);
     const student = await keptStudent(crm, candidate(name("Private"), "example.private.q"));
     try {
       await visit(page, recordUrl(org, student.id));

@@ -1088,7 +1088,7 @@
         "sched-04": "Schedule shows the platform's own task list for the Chief of Staff, with Schedule Task and each task's run logs",
         "sched-05": "Drafts a day saves a whole number from 1 to 500 with Saved, under its hint",
         "sched-06": "a CRM Manager who is not an admin is offered no Schedule tab; `?tab=schedule` opens Funnels",
-        "sched-07": "with a basis, Who to look for, How often, Channels (all four by default) and an optional Where to look save a search: it is listed by its own words with its schedule, and Search saved",
+        "sched-07": "with a basis, Who to look for, How often, Channels (the channels that are on, all ticked at first) and an optional Where to look save a search: it is listed by its own words with its schedule, and Search saved",
         "sched-08": "with no basis, No search runs until an admin writes, under Connectors, why the school may contact people it finds. shows and the form is disabled",
         "sched-09": "Run now says It starts within a minute; who it finds waits under Needs you.",
         "sched-10": "Delete on a saved search takes it away with Search deleted, or says That didn’t work",
@@ -1108,9 +1108,7 @@
         "conn-05": "finder's own tools chosen as the mail connector are refused: Choose the school’s mail connector, not finder’s own tools.",
         "conn-06": "a saved Postal address is added at the foot of every email to someone found",
         "conn-07": "Why the school may contact people it finds saves 10 to 300 characters with Saved; emptied, it turns finding off",
-        "conn-08": "Copy beside Connector address (Apify, limited to the seven scrapers) says Copied; the hint says X needs a paid Apify plan",
         "conn-09": "an Apify connector on the Chief of Staff that isn't limited to the scrapers is warned of: it can run anything else",
-        "conn-10": "a limited connector whose key is stored for one person offers Share the key, which says The Chief of Staff can use the key now.",
         "conn-11": "when the connector's status can't be read, the card shows the platform's message instead of no warning",
         "conn-12": "below the cards, Connectors give the Chief of Staff tools… and the platform's own connector list, with Add Connector, for the Chief of Staff",
         "conn-13": "a CRM Manager who is not an admin is offered no Connectors tab, the postal address with it; `?tab=connectors` opens Funnels"
@@ -1128,8 +1126,8 @@
       ],
       "checkpoints": {
         "find-01": "with no basis written finding is off: Connectors says so, saved searches are disabled, and the tools refuse Nothing saved. An admin must first write…",
-        "find-02": "asked by a member, a Chief of Staff with the limited Apify connector first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you",
-        "find-03": "with no such connector the Chief of Staff says so",
+        "find-02": "asked by a member, a Chief of Staff with a channel on first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you",
+        "find-03": "with no channel on, the Chief of Staff says so",
         "find-04": "from search results the agent keeps only people who say in their own words that they are who the request describes, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic",
         "find-05": "a shortlist holds 1 to 50 people, five wait at once at most, 200 are proposed a day at most, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links, and a bad page address, are refused and counted",
         "find-06": "someone passed over in the last 90 days, already waiting, or listed twice is left out and counted",
@@ -1300,7 +1298,7 @@
         "/platform/[tenantKey]"
       ],
       "checkpoints": {
-        "srch-01": "Who to look for (10 to 300 characters), How often, Channels and an optional Where to look save a search, listed by its own words with its schedule: Search saved",
+        "srch-01": "Who to look for (10 to 300 characters), How often, Channels (the channels that are on, all ticked at first) and an optional Where to look save a search, listed by its own words with its schedule: Search saved",
         "srch-02": "the form asks for no program, area or class year, and Who to look for carries its hint",
         "srch-03": "under 10 or over 300 characters, Save search is disabled and Say who to look for in 10 to 300 characters takes the hint’s place; nothing pasted is cut, and an empty field keeps its hint",
         "srch-04": "at a saved search’s time the Chief of Staff looks on each chosen channel for people who are who the search describes, proposes one shortlist whose criteria are the search’s own words, and reports per channel",

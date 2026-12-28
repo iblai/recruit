@@ -70,7 +70,7 @@ are left out of both; and a search saved before this feature still lists, runs a
 
 **Acceptance Scenarios**:
 
-1. **Given** a basis, **When** they fill Who to look for (10 to 300 characters), How often, Channels (all four by default) and an optional Where to look, and press Save search, **Then** the search is listed by its own words with its schedule, and "Search saved" confirms. _(srch-01)_
+1. **Given** a basis, **When** they fill Who to look for (10 to 300 characters), How often, Channels (the channels that are on, all ticked at first) and an optional Where to look, and press Save search, **Then** the search is listed by its own words with its schedule, and "Search saved" confirms. _(srch-01, changed)_
 2. **Given** the form, **Then** it asks for no program, area or class year, and the hint under Who to look for reads "Say who they are and what they want, in a sentence: “Adults in Ohio thinking of going back to school for nursing”, or “Shop owners in Austin asking about bookkeeping courses”." _(srch-02)_
 3. **Given** something typed in Who to look for that is under 10 or over 300 characters, **Then** Save search is disabled and "Say who to look for in 10 to 300 characters" takes the hint’s place; nothing typed or pasted is cut, and an empty field keeps its hint with Save search disabled. _(srch-03)_
 4. **Given** a saved search’s time, **When** the platform runs the Chief of Staff with it, **Then** it looks on each chosen channel for people who say in their own words that they are who the search describes, proposes one shortlist whose criteria are the search’s own words, and reports per channel, as sched-11 has it. _(srch-04)_

@@ -23,9 +23,8 @@ import {
 import { askChief, askFinder, openChief } from "../fixtures/chats";
 import {
   BASIS,
-  apifyStandIn,
   candidate,
-  connectorsOn,
+  channelsOn,
   dropTasks,
   keptStudent,
   oldSearch,
@@ -396,10 +395,7 @@ test.describe("Journey 41: the agents do what they did", () => {
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
     await resyncChief(page);
-    const standIn = await apifyStandIn(platform, org);
-    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const restore = await change(crm, { timeZone: ZONE, foundBasis: BASIS });
     // Words the stand-in's posts answer, as feature 001 saved them.
     const old: OldSearch = {
@@ -433,7 +429,7 @@ test.describe("Journey 41: the agents do what they did", () => {
         await crm.call("DELETE", `/activities/${a.id}/`);
       await dropTasks(platform, agent, oldTitle(old));
       await restore();
-      await restoreConnectors();
+      await restoreChannels();
     }
   });
 });

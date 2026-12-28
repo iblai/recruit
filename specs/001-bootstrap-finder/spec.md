@@ -1050,8 +1050,8 @@ saved search.
 **Acceptance Scenarios**:
 
 1. **Given** no basis written, **Then** finding is off: Connectors says so, saved searches are disabled, and the tools refuse "Nothing saved. An admin must first write…". _(find-01, was R12)_
-2. **Given** a member asks to find students and the Chief of Staff has the limited Apify connector, **Then** it first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you. _(find-02, changed)_
-3. **Given** no such connector, **Then** the Chief of Staff says so. _(find-03)_
+2. **Given** a member asks to find students and the Chief of Staff has a channel on, **Then** it first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you. _(find-02, changed)_
+3. **Given** no channel on, **Then** the Chief of Staff says so. _(find-03, changed)_
 4. **Given** search results, **Then** the agent keeps only people who say in their own words that they are who the request describes, and leaves out anyone under 16, anyone not writing about themselves, and any protected characteristic. _(find-04, changed)_
 5. **Given** a proposed shortlist, **Then** it holds 1 to 50 people, at most five shortlists wait at once, at most 200 people are proposed a day on the platform, criteria run 10 to 300 characters and the source 3 to 200; bad handles and links, and a bad page address, are refused and counted. _(find-05, changed)_
 6. **Given** someone passed over in the last 90 days, already waiting, or listed twice, **Then** they are left out and counted. _(find-06, was R10)_
@@ -1090,11 +1090,9 @@ saved search.
 39. **Given** a member the platform does not let chat with the Chief of Staff, **When** they press Enrich, **Then** the platform's refusal shows. _(enr-10)_
 40. **Given** a contact found at a published address, **Then** Found shows the source, basis and when only, with no Enrich. _(enr-11)_
 41. **When** an admin writes "Why the school may contact people it finds" (10 to 300 characters; empty turns finding off) and saves, **Then** "Saved" confirms. _(conn-07, was R12, changed)_
-42. **When** they press Copy beside Connector address (Apify, limited to the seven scrapers), **Then** "Copied" confirms; the hint says X needs a paid Apify plan. _(conn-08)_
 43. **Given** an Apify connector on the Chief of Staff that is not limited to those scrapers, **Then** the card warns that it can run anything else. _(conn-09)_
-44. **Given** a limited connector whose key is stored for one person, **When** they press Share the key, **Then** "The Chief of Staff can use the key now." confirms. _(conn-10)_
 45. **Given** the connector's status cannot be read, **Then** the card shows the platform's message instead of no warning. _(conn-11, changed)_
-46. **Given** a basis, **When** they fill Who to look for, How often (Every Monday at 7:00 or Every day at 7:00), Channels (all four by default) and an optional "Where to look" and press Save search, **Then** the search is listed by its own words with its schedule and "Search saved" confirms. _(sched-07, was R12, changed)_
+46. **Given** a basis, **When** they fill Who to look for, How often (Every Monday at 7:00 or Every day at 7:00), Channels (the channels that are on, all ticked at first) and an optional "Where to look" and press Save search, **Then** the search is listed by its own words with its schedule and "Search saved" confirms. _(sched-07, was R12, changed)_
 47. **Given** no basis, **Then** "No search runs until an admin writes, under Connectors, why the school may contact people it finds." shows and the form is disabled. _(sched-08, was R12, changed)_
 48. **When** they press Run now, **Then** "It starts within a minute; who it finds waits under Needs you." shows. _(sched-09)_
 49. **When** they press Delete on a saved search, **Then** it is gone ("Search deleted"), or "That didn’t work" shows. _(sched-10, was R12, changed)_

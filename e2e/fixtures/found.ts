@@ -1,9 +1,9 @@
 import { expect, type Browser } from "@playwright/test";
 import type { Activity, Paginated, Person, Tag } from "../../lib/crm/types";
 import {
-  APIFY_HOST,
   CHANNEL_CONNECTORS,
   FINDING_ACTORS,
+  attachedIds,
   checkPasses,
   connectorAddress,
   connectorBody,
@@ -87,15 +87,58 @@ export async function apifyStandIn(platform: Platform, org: string) {
   return server;
 }
 
+/** The four channels Apify's key turns on. */
+export const SOCIAL = PLATFORMS.filter((p) => p !== "web");
+
 /** The keys the stand-ins know (e2e/stand-ins/server.mjs): made up, none is anyone's real key. */
 export const STAND_IN_KEYS = known;
 
+type Server = { id: number; name?: string; url?: string; auth_type?: string; auth_scope?: string };
+type Connection = { id: number };
+
+const asUser = (platform: Platform, org: string) =>
+  `/api/ai-mentor/orgs/${enc(org)}/users/${enc(platform.username)}`;
+
+/** A connector by its id; null once the platform no longer has it. */
+const serverOf = (platform: Platform, org: string, id: number) =>
+  platform.call<Server>("GET", `${asUser(platform, org)}/mcp-servers/${id}/`).catch((e: Error) => {
+    if (e.message.endsWith("HTTP 404")) return null;
+    throw e;
+  });
+
+/** The keys a connector holds in the platform's scope, by their ids. */
+async function keysOf(platform: Platform, org: string, server: number) {
+  const found = await platform.call<{ results?: Connection[] } | Connection[]>(
+    "GET",
+    `${asUser(platform, org)}/mcp-server-connections/?server=${server}&scope=platform`,
+  );
+  return (Array.isArray(found) ? found : (found.results ?? [])).map((c) => c.id);
+}
+
 /**
- * Switches `channels` on for the Chief of Staff as Connect Apify and Web's switch do (spec 007):
- * finder's own connector for each at the addresses the build is configured with, the stand-in's
- * key on the social ones, their ids and every switch's position in finder's settings, and the
- * connectors on the agent. Answers what puts the agent, the positions and the keys back; the
- * connectors and their saved ids stay, to be used again.
+ * Finder's own connector for each channel it saved one for, and the keys each holds: what a press
+ * may change of it, never its whole record, which can carry a key.
+ */
+export async function channelConnectors(platform: Platform, crm: Crm, org: string) {
+  const settings = await settingsOf(crm);
+  const found: { channel: FoundPlatform; server: Server; keys: number[] }[] = [];
+  for (const channel of PLATFORMS) {
+    const saved = channelServerId(settings, channel);
+    const it = saved === undefined ? null : await serverOf(platform, org, saved);
+    if (!it) continue;
+    const { id, name, url, auth_type, auth_scope } = it;
+    const keys = await keysOf(platform, org, id);
+    found.push({ channel, server: { id, name, url, auth_type, auth_scope }, keys });
+  }
+  return found;
+}
+
+/**
+ * Switches `channels` on for the Chief of Staff, and every other off, as Connect Apify and the
+ * switches do (spec 007): finder's own connector for each at the addresses the build is configured
+ * with, the stand-in's key on the social ones, their ids and every switch's position in finder's
+ * settings, and the connectors on the agent. Answers what puts the agent, the positions and the
+ * keys back; the connectors and their saved ids stay, to be used again.
  */
 export async function channelsOn(
   platform: Platform,
@@ -105,78 +148,93 @@ export async function channelsOn(
   channels: readonly FoundPlatform[],
   key: string = known.apify.first,
 ) {
-  const as = `/api/ai-mentor/orgs/${enc(org)}/users/${enc(platform.username)}`;
-  type Server = { id: number; url?: string };
-  type Connection = { id: number };
+  const as = asUser(platform, org);
   const before = await settingsOf(crm);
-  const held = serverIds((await platform.agent(agent)).mcp_servers);
-  const ids: Partial<Record<FoundPlatform, number>> = {};
+  const held = attachedIds((await platform.agent(agent)).mcp_servers);
+  const ours = new Set(PLATFORMS.flatMap((p) => channelServerId(before, p) ?? []));
+  const ids: number[] = [];
   const keyed: number[] = [];
-  for (const channel of channels) {
-    const saved = channelServerId(before, channel);
-    let server = saved
-      ? await platform.call<Server>("GET", `${as}/mcp-servers/${saved}/`).catch(() => null)
-      : null;
-    server ??= await platform.call<Server>("POST", `${as}/mcp-servers/`, connectorBody(channel));
-    if (server.url !== connectorAddress(channel))
-      await platform.call("PATCH", `${as}/mcp-servers/${server.id}/`, {
-        url: connectorAddress(channel),
-      });
-    ids[channel] = server.id;
-    if (CHANNEL_CONNECTORS[channel].actors.length) {
-      const found = await platform.call<{ results?: Connection[] } | Connection[]>(
-        "GET",
-        `${as}/mcp-server-connections/?server=${server.id}&scope=platform`,
-      );
-      const [connection] = Array.isArray(found) ? found : (found.results ?? []);
-      const credentials = { credentials: key, authorization_scheme: "Bearer" };
-      if (connection)
-        await platform.call("PATCH", `${as}/mcp-server-connections/${connection.id}/`, {
-          ...credentials,
-          is_active: true,
-        });
-      else {
-        const made = await platform.call<Connection>("POST", `${as}/mcp-server-connections/`, {
-          server: server.id,
-          scope: "platform",
-          auth_type: "token",
-          ...credentials,
-        });
-        keyed.push(made.id);
-      }
-    }
-    const { tools = [] } = await platform.call<{ tools?: string[] }>(
-      "POST",
-      `${as}/mcp-servers/${server.id}/verify/`,
-    );
-    expect(checkPasses(channel, tools), `${CHANNELS[channel].label}: ${tools.join(", ")}`).toBe(
-      true,
-    );
-  }
-  await crm.settings({
-    channelServerIds: ids,
-    channels: Object.fromEntries(PLATFORMS.map((p) => [p, channels.includes(p)])),
-  });
-  const ours = Object.values(ids);
-  await platform.putAgent(agent, {
-    mcp_servers: [...held.filter((id) => !ours.includes(id)), ...ours],
-  });
-  return async () => {
+  const restore = async () => {
     await platform.putAgent(agent, { mcp_servers: held });
-    await crm.settings({ channels: before.channels ?? null });
+    // Unset first: the platform merges, and a switch that was never moved must read so again.
+    await crm.settings({ channels: null });
+    if (before.channels) await crm.settings({ channels: before.channels });
     for (const id of keyed) await platform.call("DELETE", `${as}/mcp-server-connections/${id}/`);
   };
+  try {
+    for (const channel of channels) {
+      const saved = channelServerId(before, channel);
+      let server = saved ? await serverOf(platform, org, saved) : null;
+      if (!server) {
+        server = await platform.call<Server>("POST", `${as}/mcp-servers/`, connectorBody(channel));
+        // At once, as Connect does: a connector whose id is lost would be made twice.
+        await crm.settings({ channelServerIds: { [channel]: server.id } });
+      }
+      if (server.url !== connectorAddress(channel))
+        await platform.call("PATCH", `${as}/mcp-servers/${server.id}/`, {
+          url: connectorAddress(channel),
+        });
+      ids.push(server.id);
+      if (CHANNEL_CONNECTORS[channel].actors.length) {
+        const [connection] = await keysOf(platform, org, server.id);
+        const credentials = { credentials: key, authorization_scheme: "Bearer" };
+        if (connection)
+          await platform.call("PATCH", `${as}/mcp-server-connections/${connection}/`, {
+            ...credentials,
+            is_active: true,
+          });
+        else {
+          const made = await platform.call<Connection>("POST", `${as}/mcp-server-connections/`, {
+            server: server.id,
+            scope: "platform",
+            auth_type: "token",
+            ...credentials,
+          });
+          keyed.push(made.id);
+        }
+      }
+      const { tools } = await platform.call<{ tools?: string[] | null }>(
+        "POST",
+        `${as}/mcp-servers/${server.id}/verify/`,
+      );
+      expect(
+        checkPasses(channel, tools ?? []),
+        `${CHANNELS[channel].label}: ${(tools ?? []).join(", ") || "no tools listed"}`,
+      ).toBe(true);
+    }
+    await crm.settings({
+      channels: Object.fromEntries(PLATFORMS.map((p) => [p, channels.includes(p)])),
+    });
+    await platform.putAgent(agent, {
+      mcp_servers: [...held.filter((id) => !ours.has(id) && !ids.includes(id)), ...ids],
+    });
+  } catch (e) {
+    await restore();
+    throw e;
+  }
+  return restore;
 }
 
-/** Whether a connector is the stand-in or Apify's own. */
-export const isApify = (server: { name?: string; url?: string }) =>
-  server.name === APIFY_STAND_IN ||
-  (URL.canParse(server.url ?? "") && new URL(server.url!).host === APIFY_HOST);
-
-const serverIds = (servers: unknown) =>
-  (Array.isArray(servers) ? servers : []).map((s: number | { id: number }) =>
-    typeof s === "object" ? s.id : s,
-  );
+/**
+ * Nothing connected, as a journey of the channels starts and ends (specs/007, quickstart §3):
+ * finder's connectors off the Chief of Staff with neither key on them, and every switch at its
+ * first position. The connectors and their saved ids stay.
+ */
+export async function channelsOff(platform: Platform, crm: Crm, org: string, agent: string) {
+  const as = asUser(platform, org);
+  const connectors = await channelConnectors(platform, crm, org);
+  const ours = connectors.map((c) => c.server.id);
+  const held = attachedIds((await platform.agent(agent)).mcp_servers);
+  if (held.some((id) => ours.includes(id)))
+    await platform.putAgent(agent, { mcp_servers: held.filter((id) => !ours.includes(id)) });
+  for (const { channel, server, keys } of connectors) {
+    // The Web's is never left expecting a key it doesn't hold.
+    if (channel === "web" && server.auth_type !== "none")
+      await platform.call("PATCH", `${as}/mcp-servers/${server.id}/`, { auth_type: "none" });
+    for (const key of keys) await platform.call("DELETE", `${as}/mcp-server-connections/${key}/`);
+  }
+  await crm.settings({ channels: null });
+}
 
 /** Gives the agent the connectors `pick` chooses from its own; answers what puts them back. */
 export async function connectorsOn(
@@ -184,7 +242,7 @@ export async function connectorsOn(
   agent: string,
   pick: (held: number[]) => number[],
 ) {
-  const held = serverIds((await platform.agent(agent)).mcp_servers);
+  const held = attachedIds((await platform.agent(agent)).mcp_servers);
   await platform.putAgent(agent, { mcp_servers: pick(held) });
   return () => platform.putAgent(agent, { mcp_servers: held });
 }

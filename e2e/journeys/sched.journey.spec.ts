@@ -27,14 +27,13 @@ import {
   MAY_KEEP,
   NEVER_KEPT,
   PROTECTED,
-  apifyStandIn,
-  connectorsOn,
+  channelsOn,
   dropSearch,
   saveSearch,
   shortlistsSince,
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { PLATFORMS, shortlistOf } from "../../lib/finder/found";
+import { CHANNELS, shortlistOf, type FoundPlatform } from "../../lib/finder/found";
 import {
   OUTREACH_PROMPT,
   OUTREACH_TASK,
@@ -325,21 +324,24 @@ const searches = (page: Page) => region(page, "Saved searches");
 const item = (list: Locator, text: string) => list.getByRole("listitem").filter({ hasText: text });
 const button = (scope: Locator, label: string) =>
   scope.getByRole("button", { name: label, exact: true });
-/** A saved search of the run's own, on all four channels; it is listed by its own words. */
+/** The channels sched-07 and sched-11 switch on. */
+const ON: FoundPlatform[] = ["instagram", "reddit"];
+/** A saved search of the run's own, on those channels; it is listed by its own words. */
 const searchFor = (every: SavedSearch["every"] = "week"): SavedSearch => ({
   who: `E2E people in Chicago who want to study nursing ${run}-${++serial}`,
-  channels: [...PLATFORMS],
+  channels: ON,
   where: "#nursingschool on Instagram, r/chicago on Reddit",
   every,
 });
 
 test.describe("Journey 25: Settings → Schedule — saved searches", () => {
-  test("sched-07: with a basis, Who to look for, How often, Channels (all four by default) and an optional “Where to look” save a search: it is listed by its own words with its schedule, and “Search saved”", async ({
+  test("sched-07: with a basis, Who to look for, How often, Channels (the channels that are on, all ticked at first) and an optional “Where to look” save a search: it is listed by its own words with its schedule, and “Search saved”", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
     const zone = "America/Chicago";
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ON);
     const restore = await change(crm, { timeZone: zone, foundBasis: BASIS });
     const search = searchFor("day");
     try {
@@ -352,8 +354,12 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
         "Every day at 7:00",
       ]);
       await page.getByRole("option", { name: "Every day at 7:00", exact: true }).click();
-      for (const channel of ["Instagram", "Reddit", "X", "YouTube"])
-        await expect(form.getByRole("checkbox", { name: channel, exact: true })).toBeChecked();
+      for (const channel of ON)
+        await expect(
+          form.getByRole("checkbox", { name: CHANNELS[channel].label, exact: true }),
+        ).toBeChecked({ timeout: 30_000 });
+      // A channel that is off is not offered.
+      await expect(form.getByRole("checkbox")).toHaveCount(ON.length);
       const where = form.getByLabel("Where to look (optional)", { exact: true });
       await expect(where).toHaveAccessibleDescription(
         "Hashtags, subreddits or search terms. Left empty, the Chief of Staff chooses.",
@@ -375,6 +381,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     } finally {
       await dropSearch(platform, agent, search);
       await restore();
+      await restoreChannels();
     }
   });
 
@@ -506,15 +513,12 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
     const zone = "America/Chicago";
-    const standIn = await apifyStandIn(platform, org);
-    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ON);
     const restore = await change(crm, { timeZone: zone, foundBasis: BASIS });
     // Words the stand-in's posts answer; anything older under its title goes first.
     const search: SavedSearch = {
       who: "People in Chicago who say they want to study nursing",
-      channels: ["instagram", "reddit"],
+      channels: ON,
       where: "#nursingschool on Instagram, r/chicago on Reddit",
       every: "week",
     };
@@ -554,7 +558,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
         await crm.call("DELETE", `/activities/${a.id}/`);
       await dropSearch(platform, agent, search);
       await restore();
-      await restoreConnectors();
+      await restoreChannels();
     }
   });
 

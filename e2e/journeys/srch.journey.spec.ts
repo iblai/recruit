@@ -27,9 +27,9 @@ import {
   MAY_KEEP_SHOP,
   NEVER_KEPT,
   PROTECTED,
-  apifyStandIn,
+  SOCIAL,
   candidate,
-  connectorsOn,
+  channelsOn,
   dropSearch,
   dropTasks,
   keptStudent,
@@ -44,7 +44,7 @@ import {
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity } from "../../lib/crm/types";
 import { withLine } from "../../lib/finder/follow-ups";
-import { DM_MAX, dmLine, shortlistOf } from "../../lib/finder/found";
+import { CHANNELS, DM_MAX, dmLine, shortlistOf } from "../../lib/finder/found";
 import {
   SEARCH_PREFIX,
   findingPrompt,
@@ -119,11 +119,12 @@ async function runNow(page: Page, platform: Platform, agent: string, search: Sav
 }
 
 test.describe("Journey 40: Settings → Schedule — a search for anyone", () => {
-  test("srch-01: Who to look for (10 to 300 characters), How often, Channels and an optional “Where to look” save a search, listed by its own words with its schedule: “Search saved”", async ({
+  test("srch-01: Who to look for (10 to 300 characters), How often, Channels (the channels that are on, all ticked at first) and an optional “Where to look” save a search, listed by its own words with its schedule: “Search saved”", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, SOCIAL);
     const restore = await change(crm, { timeZone: ZONE, foundBasis: BASIS });
     const search = searchFor(
       sentence("adults in Chicago thinking of going back to school for nursing"),
@@ -138,8 +139,12 @@ test.describe("Journey 40: Settings → Schedule — a search for anyone", () =>
       await expect(form.getByRole("combobox", { name: "How often" })).toHaveText(
         "Every Monday at 7:00",
       );
-      for (const channel of ["Instagram", "Reddit", "X", "YouTube"])
-        await expect(form.getByRole("checkbox", { name: channel, exact: true })).toBeChecked();
+      for (const channel of SOCIAL)
+        await expect(
+          form.getByRole("checkbox", { name: CHANNELS[channel].label, exact: true }),
+        ).toBeChecked({ timeout: 30_000 });
+      // The Web is off: it is not offered.
+      await expect(form.getByRole("checkbox")).toHaveCount(SOCIAL.length);
       await form.getByRole("checkbox", { name: "X", exact: true }).click();
       await form.getByRole("checkbox", { name: "YouTube", exact: true }).click();
       const made = page.waitForRequest((r) => r.method() === "POST" && TASKS.test(r.url()));
@@ -162,6 +167,7 @@ test.describe("Journey 40: Settings → Schedule — a search for anyone", () =>
     } finally {
       await dropSearch(platform, agent, search);
       await restore();
+      await restoreChannels();
     }
   });
 
@@ -188,7 +194,9 @@ test.describe("Journey 40: Settings → Schedule — a search for anyone", () =>
   test("srch-03: under 10 or over 300 characters, Save search is disabled and “Say who to look for in 10 to 300 characters” takes the hint’s place; nothing pasted is cut, and an empty field keeps its hint", async ({
     page,
   }) => {
-    await chiefOf(page, crm, org);
+    const agent = await chiefOf(page, crm, org);
+    const platform = await platformOf(page, org);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ["instagram"]);
     const restore = await change(crm, { timeZone: ZONE, foundBasis: BASIS });
     try {
       await visit(page, scheduleUrl(org));
@@ -217,6 +225,7 @@ test.describe("Journey 40: Settings → Schedule — a search for anyone", () =>
       await expect(save).toBeDisabled();
     } finally {
       await restore();
+      await restoreChannels();
     }
   });
 
@@ -293,10 +302,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const restore = await change(crm, { timeZone: ZONE, foundBasis: BASIS });
     const search = searchFor(NURSING, ["instagram", "reddit"]);
     await dropSearch(platform, agent, search);
@@ -322,7 +328,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
         await crm.call("DELETE", `/activities/${a.id}/`);
       await dropSearch(platform, agent, search);
       await restore();
-      await restoreConnectors();
+      await restoreChannels();
     }
   });
 
@@ -336,10 +342,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const restore = await change(crm, { timeZone: ZONE, foundBasis: BASIS });
     const students = searchFor(NURSING, ["instagram", "reddit"]);
     const customers = searchFor(SHOPS, ["instagram", "reddit"]);
@@ -371,7 +374,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
         await crm.call("DELETE", `/activities/${a.id}/`);
       for (const s of [students, customers]) await dropSearch(platform, agent, s);
       await restore();
-      await restoreConnectors();
+      await restoreChannels();
     }
   });
 
@@ -639,10 +642,7 @@ test.describe("Journey 40: the list past the platform's first page", () => {
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const restore = await change(crm, { timeZone: ZONE, foundBasis: BASIS });
     // 300 characters the stand-in's nursing posts still answer.
     const long =
@@ -658,8 +658,6 @@ test.describe("Journey 40: the list past the platform's first page", () => {
       await visit(page, scheduleUrl(org));
       const form = searches(page);
       await who(page).fill(long);
-      await form.getByRole("checkbox", { name: "X", exact: true }).click();
-      await form.getByRole("checkbox", { name: "YouTube", exact: true }).click();
       const made = page.waitForRequest((r) => r.method() === "POST" && TASKS.test(r.url()));
       await button(form, "Save search").click();
       const body = (await made).postDataJSON() as { title: string; prompt: string };
@@ -685,7 +683,7 @@ test.describe("Journey 40: the list past the platform's first page", () => {
         await crm.call("DELETE", `/activities/${a.id}/`);
       await dropSearch(platform, agent, search);
       await restore();
-      await restoreConnectors();
+      await restoreChannels();
     }
   });
 });
@@ -702,10 +700,7 @@ test.describe("Journey 40: asked in the chat", () => {
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restoreConnectors = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restoreChannels = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const restore = await change(crm, { foundBasis: BASIS });
     const since = Date.now();
     try {
@@ -724,7 +719,7 @@ test.describe("Journey 40: asked in the chat", () => {
       for (const a of await shortlistsSince(crm, since))
         await crm.call("DELETE", `/activities/${a.id}/`);
       await restore();
-      await restoreConnectors();
+      await restoreChannels();
     }
   });
 });

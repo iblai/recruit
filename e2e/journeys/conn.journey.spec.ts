@@ -21,8 +21,8 @@ import {
   type Platform,
 } from "../fixtures/agents";
 import { APIFY_STAND_IN, BASIS } from "../fixtures/found";
-import { APP, APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { FINDING_CONNECTOR_URL } from "../../lib/finder/connectors";
+import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
+import { connectorAddress } from "../../lib/finder/connectors";
 import { foundLine } from "../../lib/finder/follow-ups";
 
 const STAND_IN = "E2E Mail stand-in";
@@ -370,25 +370,6 @@ test.describe("Journey 26: Settings → Connectors — finding students", () => 
     }
   });
 
-  test("conn-08: Copy beside “Connector address (Apify, limited to the seven scrapers)” says “Copied”; the hint says X needs a paid Apify plan", async ({
-    page,
-  }) => {
-    await chiefOf(page, crm, org);
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
-    await visit(page, connectorsUrl(org));
-    const card = finding(page);
-    const address = card.getByLabel("Connector address (Apify, limited to the seven scrapers)", {
-      exact: true,
-    });
-    await expect(address).toHaveValue(FINDING_CONNECTOR_URL);
-    await expect(address).toHaveAccessibleDescription(
-      "Add it as a connector on the Chief of Staff below. X’s scrapers need a paid Apify plan.",
-    );
-    await card.getByRole("button", { name: "Copy", exact: true }).click();
-    await expect(toast(page, "Copied")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(FINDING_CONNECTOR_URL);
-  });
-
   test("conn-09: an Apify connector on the Chief of Staff that isn't limited to the scrapers is warned of: it can run anything else", async ({
     page,
   }) => {
@@ -396,52 +377,23 @@ test.describe("Journey 26: Settings → Connectors — finding students", () => 
     const apify = await apifyRow(await platformOf(page, org));
     let url = OPEN;
     await seeConnectors(page, () => [{ ...apify, url, auth_type: "none", auth_scope: "platform" }]);
-    const warning = `${APIFY_STAND_IN} can run anything on Apify, not only the scrapers. Replace its address with the one above.`;
-    await visit(page, connectorsUrl(org));
-    await expect(finding(page).getByText(warning, { exact: true })).toBeVisible({
-      timeout: 30_000,
-    });
-    // Limited to the seven, it is not.
-    url = FINDING_CONNECTOR_URL;
-    const read = page.waitForResponse(
-      (r) => r.request().method() === "GET" && AGENT_SETTINGS.test(r.url()),
-    );
-    await visit(page, connectorsUrl(org));
-    await read;
-    await expect(finding(page).getByText(warning, { exact: true })).toHaveCount(0);
-  });
-
-  test("conn-10: a limited connector whose key is stored for one person offers Share the key, which says “The Chief of Staff can use the key now.”", async ({
-    page,
-  }) => {
-    await chiefOf(page, crm, org);
-    const apify = await apifyRow(await platformOf(page, org));
-    let shared = false;
-    await seeConnectors(page, () => [
-      {
-        ...apify,
-        url: FINDING_CONNECTOR_URL,
-        auth_type: "token",
-        credentials: { api_key: "e2e-not-a-key" },
-        auth_scope: shared ? "platform" : "user",
-      },
-    ]);
-    page.on("request", (r) => {
-      if (r.method() === "PATCH" && r.url().includes(`/mcp-servers/${apify.id}/`)) shared = true;
-    });
-    const held = `${APIFY_STAND_IN} keeps its key for one person, so the Chief of Staff can’t use it.`;
-    await visit(page, connectorsUrl(org));
     const card = finding(page);
-    await expect(card.getByText(held, { exact: true })).toBeVisible({ timeout: 30_000 });
-    const patched = page.waitForRequest(
-      (r) => r.method() === "PATCH" && r.url().includes(`/mcp-servers/${apify.id}/`),
+    const named = card.getByText(
+      `${APIFY_STAND_IN} wasn’t set up by finder: remove it in the list below, then connect here`,
     );
-    await card.getByRole("button", { name: "Share the key", exact: true }).click();
-    expect((await patched).postDataJSON()).toEqual({ auth_scope: "platform" });
-    await expect(toast(page, "The Chief of Staff can use the key now.")).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(card.getByText(held, { exact: true })).toHaveCount(0);
+    const warning = card.getByText(
+      `${APIFY_STAND_IN} can run anything on Apify, not only the scrapers.`,
+    );
+    await visit(page, connectorsUrl(org));
+    await expect(warning).toBeVisible({ timeout: 30_000 });
+    await expect(named).toBeVisible();
+    // No address stands above to replace it with.
+    await expect(card).not.toContainText("Replace its address");
+    // Limited to one channel's scrapers it is still named, and not warned of.
+    url = connectorAddress("instagram");
+    await visit(page, connectorsUrl(org));
+    await expect(named).toBeVisible({ timeout: 30_000 });
+    await expect(warning).toHaveCount(0);
   });
 
   test.describe("a status that can't be read", () => {
@@ -464,9 +416,9 @@ test.describe("Journey 26: Settings → Connectors — finding students", () => 
         "Finder couldn’t read the Chief of Staff’s connectors: E2E: the platform is busy.",
         { timeout: 30_000 },
       );
-      await expect(
-        card.getByText(/can run anything on Apify|keeps its key for one person/),
-      ).toHaveCount(0);
+      await expect(card.getByText(/can run anything on Apify|wasn’t set up by finder/)).toHaveCount(
+        0,
+      );
     });
   });
 });

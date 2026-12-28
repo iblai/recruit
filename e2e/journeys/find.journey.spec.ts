@@ -21,6 +21,7 @@ import {
   institutionOf,
   platformOf,
   prospectOf,
+  settingsOf,
   type Platform,
 } from "../fixtures/agents";
 import {
@@ -28,13 +29,11 @@ import {
   MAY_KEEP,
   NEVER_KEPT,
   PROTECTED,
-  apifyStandIn,
   candidate,
-  connectorsOn,
+  channelsOn,
   copyOf,
   copyTags,
   dropShortlists,
-  isApify,
   keptStudent,
   seedCopy,
   shortlistsSince,
@@ -43,6 +42,7 @@ import {
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
 import { FINDER_TOOLS } from "../../lib/mcp/tools";
+import { notOurs } from "../../lib/finder/connectors";
 import { foundLine, withLine } from "../../lib/finder/follow-ups";
 import { DM_MAX, idOf, profileUrl, shortlistOf, type FoundCandidate } from "../../lib/finder/found";
 
@@ -118,7 +118,8 @@ test.beforeEach(async ({ page }) => {
   platform = await platformOf(page, org);
   tools = endpointOf(page, org);
   key = (await platform.mintKey(KEY)).key;
-  restoreBasis = await change(crm, { foundBasis: BASIS });
+  // Each switch at its first position: the tool refuses anyone on a channel that is off (chan-24).
+  restoreBasis = await change(crm, { foundBasis: BASIS, channels: null });
 });
 
 test.afterEach(async () => {
@@ -320,7 +321,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     await expect(button(searches, "Save search")).toBeDisabled();
   });
 
-  test("find-02: asked by a member, a Chief of Staff with the limited Apify connector first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you", async ({
+  test("find-02: asked by a member, a Chief of Staff with a channel on first confirms who to look for and where, reads public posts (50 at most a call) and proposes a shortlist under Needs you", async ({
     page,
     pageAs,
   }) => {
@@ -338,10 +339,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     expect(FINDER_TOOLS.find((t) => t.name === "shortlist_found_students")!.description).toContain(
       "50 results at most a call, public posts only",
     );
-    const standIn = await apifyStandIn(platform, org);
-    const restore = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restore = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const since = Date.now();
     try {
       const member = await pageAs("member");
@@ -365,18 +363,21 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     }
   });
 
-  test("find-03: with no such connector the Chief of Staff says so", async ({ page, pageAs }) => {
+  test("find-03: with no channel on, the Chief of Staff says so", async ({ page, pageAs }) => {
     test.setTimeout(600_000);
     const agent = await chiefOf(page, crm, org);
     expect(String((await platform.agent(agent)).system_prompt ?? "")).toContain(
       "without such a tool, say so.",
     );
-    const apify = new Set((await platform.servers()).filter(isApify).map((s) => s.id));
-    const restore = await connectorsOn(platform, agent, (held) =>
-      held.filter((id) => !apify.has(id)),
-    );
+    const restore = await channelsOn(platform, crm, org, agent, []);
     const since = Date.now();
     try {
+      const { channelServerIds = {} } = await settingsOf(crm);
+      const held = (await platform.agent(agent)).mcp_servers as { id: number; url?: string }[];
+      expect(
+        held.filter((s) => notOurs(s, channelServerIds)).map((s) => s.id),
+        "an Apify or Firecrawl connector finder didn't make is on the Chief of Staff: take it off first",
+      ).toEqual([]);
       const member = await pageAs("member");
       await landOnHome(member);
       await openChat(member, agent);
@@ -397,10 +398,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
       "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
-    const standIn = await apifyStandIn(platform, org);
-    const restore = await connectorsOn(platform, agent, (held) => [
-      ...new Set([...held, standIn.id]),
-    ]);
+    const restore = await channelsOn(platform, crm, org, agent, ["instagram", "reddit"]);
     const since = Date.now();
     try {
       await openChat(page, agent);

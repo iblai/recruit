@@ -372,16 +372,19 @@ export async function clearRecords(crm: Crm, people: (string | undefined | null)
   }
 }
 
-/** What the mail stand-in was asked to send in this run (e2e/stand-ins/server.mjs). */
-export function mailSent(): { to: string; subject: string; body: string }[] {
-  const log = path.resolve(__dirname, "../../test-results/stand-ins/mail.jsonl");
+/** What a stand-in was asked in this run, as it recorded it (e2e/stand-ins/server.mjs). */
+export function recorded<T>(standIn: "apify" | "firecrawl" | "mail"): T[] {
+  const log = path.resolve(__dirname, `../../test-results/stand-ins/${standIn}.jsonl`);
   if (!fs.existsSync(log)) return [];
   return fs
     .readFileSync(log, "utf8")
     .split("\n")
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as { to: string; subject: string; body: string });
+    .map((line) => JSON.parse(line) as T);
 }
+
+/** What the mail stand-in was asked to send in this run. */
+export const mailSent = () => recorded<{ to: string; subject: string; body: string }>("mail");
 
 /**
  * Sets Finder up while its tool endpoint can't be reached, as at an address the platform can't
