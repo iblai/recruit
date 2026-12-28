@@ -104,7 +104,15 @@ Both stories stand on it.
       are not available; About's docs link is dead until the repository is renamed; and
       Applications reads "No admissions funnel yet" on such a platform, which `ren-03` and
       `mov-03` now expect.
-  - **Member part**: open.
+  - **Member part, 2026-12-29**, the same build, as the e2e member: the 11 pages a member has
+    (Home to Onboarding) read `ibl.ai/finder`, show nine sidebar rows with none for the public
+    agent and no Admin mode switch, and none showed the earlier name. One request failed, the
+    403 on `core/user-groups` on Notifications with its console error: the standing item
+    `e2e/fixtures/test.ts` allows. The five admin addresses (`/finder`, `/settings`,
+    `/conversations`, `/scoreboard`, `/admin/users`) each opened Home.
+  - **Still owed**: `ren-02`, `ren-03`, `mov-03` to `mov-05`, `chat-05`, `srch-10`, `srch-11` and
+    `cos-23` once the platform has been moved and set up, `smp-10` with the community account,
+    and a pass that can take screenshots.
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
 - [x] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
 
