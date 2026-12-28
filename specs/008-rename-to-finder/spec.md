@@ -77,6 +77,11 @@ cross over, and its records stay behind.
   id under Finder's key, saved by a setup pressed on the new build before the move, so the move
   refused it. A flag that lets the earlier settings take its place, or a one-off command that
   empties it by hand? → A: The flag, `--replace` (FR-M11, mov-10).
+- Found by the move's first real run, 2026-12-29: the demo platform holds two people who asked not
+  to be contacted under the earlier name, and the move refused it, as written here that morning.
+  A refusal leaves such a platform no way across, so the move carries those people into Finder's
+  scope with the mark instead (FR-M03, mov-11). The author's change, for the maintainer to
+  overturn; nobody else is copied.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -130,11 +135,12 @@ open the app, the chat and the page's address.
 3. **Given** the platform after that run, **When** an admin opens Settings, the Chief of Staff's tab, Finder's page and Connectors, **Then** branding, the time zone and sending window, both agents, the mail connector, the allowed sites, the handoffs and each channel's switch read as they did before, while Prospects, Schools, Applications and Landing pages read as on a platform with no records yet. _(mov-03)_
 4. **Given** the platform after that run, **When** a visitor opens the chat at `/chat/<platform>`, **Then** it answers as before and greets “Hi, I’m Finder, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.”, and a page published before the move says it is not available at `/p/<platform>/<slug>`. _(mov-04)_
 5. **Given** the platform after that run, **When** an admin presses Re-sync for the Chief of Staff and for Finder and the command runs again, **Then** each agent has its tools, the two earlier keys are gone, and the command names what only the platform can remove: the emptied settings key and the records under the earlier name. _(mov-05)_
-6. **Given** a platform that already holds settings under Finder's key, or a person who asked not to be contacted under the earlier name, **When** the command runs, **Then** it refuses, says which and how many, and changes nothing. _(mov-06)_
+6. **Given** a platform that already holds settings under Finder's key, **When** the command runs without `--replace`, **Then** it refuses, names the agents each key holds and the flag, and changes nothing. _(mov-06)_
 7. **Given** a run the platform refuses part-way, **When** it stops, **Then** it names the step, what had moved and what had not, and a second run finishes the move without doing anything twice. _(mov-07)_
 8. **Given** a public agent whose greeting an admin has rewritten, **When** the command runs, **Then** the greeting is kept as written, while one still at its default is rewritten for Finder. _(mov-08)_
 9. **Given** a platform with nothing under the earlier name, or a credential the platform refuses, **When** the command runs, **Then** it says so and writes nothing. _(mov-09)_
 10. **Given** a platform where both keys hold settings, **When** the command runs with `--replace`, **Then** the earlier settings take the place of everything Finder's key held, and the report names each agent and tool server that key had named, which stay on the platform for the maintainer to delete. _(mov-10)_
+11. **Given** people who asked not to be contacted under the earlier name, **When** the command runs, **Then** each is in Finder's scope with who they are and the mark, once however often it runs; one who wrote in again since the deploy keeps the record they have, marked; and nobody else is copied. _(mov-11)_
 
 ---
 
@@ -147,9 +153,9 @@ open the app, the chat and the page's address.
   and their sign-ups stay under the earlier name, where no build of Finder reads them, and a
   page published before the move says it is not available. The demo platform is refilled with
   `pnpm seed:demo`; a real platform's records wait for a move on the platform's side.
-- **Someone asked not to be contacted** under the earlier name: the move refuses the platform
-  (mov-06). A student found on a social channel is the exception the app already has: the mark
-  is on their copy in the CRM app, which Finder reads when they are found again.
+- **Someone asked not to be contacted** under the earlier name: the move carries them into
+  Finder's scope with the mark, and their other records stay behind like everyone's (mov-11). A
+  student found on a social channel also keeps the mark on their copy in the CRM app.
 - **An admin set Finder up on an unmoved platform**, so two sets of agents exist: the move
   refuses (mov-06). The maintainer deletes one set, or runs it with `--replace` to keep the
   earlier one (mov-10).
@@ -220,11 +226,13 @@ open the app, the chat and the page's address.
 - **FR-M02**: Every earlier name it looks for MUST be made from `--from`; the script holds no
   literal of it.
 - **FR-M03**: Before any write it MUST refuse a platform that already holds settings under
-  Finder's key, and one where a person under the earlier name asked not to be contacted: a
-  restriction is never left behind (mov-06, mov-09).
+  Finder's key (mov-06, mov-09). A restriction is never left behind: each person who asked not to
+  be contacted under the earlier name MUST be carried into Finder's scope, with who they are and
+  the mark, exactly once; one already there by the same email is marked instead (mov-11).
 - **FR-M04**: It MUST write the platform's settings under Finder's key and empty the earlier one,
-  and rename the mark on found people's copies in the CRM app. It MUST NOT move, copy or delete a
-  CRM record: the records under the earlier name stay, and it reports how many of each kind
+  and rename the mark on found people's copies in the CRM app. Beyond FR-M03's people it MUST NOT move,
+  copy or delete a CRM record: the records under the earlier name stay, and it reports how many
+  of each kind
   (mov-02, mov-03).
 - **FR-M05**: It MUST rename the public agent and the mail relay, rewrite a greeting that is
   still the earlier default and keep one an admin wrote, rename each tool server and channel
@@ -317,8 +325,8 @@ Read in the DM (`v2`@`c41e15450`). Nothing was written to a platform to settle t
   shipped.
 - **SC-006**: No person using the app, signed in or not, reads the earlier name on a platform
   set up with this build.
-- **SC-007**: No one who asked not to be contacted is forgotten by a move: a platform holding
-  such a person does not cross over.
+- **SC-007**: No one who asked not to be contacted is forgotten by a move: each is in Finder's
+  scope, marked, when it ends.
 
 ## Assumptions
 

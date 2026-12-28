@@ -1,7 +1,8 @@
 /**
  * The one-time move of a platform's settings and agents to finder's names (feature 008,
  * contracts/move.md). Every earlier name is made from the one name the move is given, so nothing
- * here spells one. It moves no CRM record: the platform does not let a record change its app.
+ * here spells one. It moves no CRM record: the platform does not let a record change its app. The
+ * one thing it copies is who asked not to be contacted, so that is never left behind.
  * Pure over the call it is handed; deleted once the last platform has moved (FR-M10).
  */
 import { CRM_APP } from "@/lib/crm/app";
@@ -55,6 +56,16 @@ export class Refused extends Error {
 
 const enc = encodeURIComponent;
 const KEYS = ["tools", "student-tools"] as const;
+// Who a person is, as a record carried into finder's scope says it; never their school or owner.
+const CARRIED = [
+  "name",
+  "primary_email",
+  "emails",
+  "contact_numbers",
+  "unique_id",
+  "job_title",
+  "lifecycle_stage",
+];
 // Stands where the institution goes, to split the greeting around it.
 const MARK = "\u0001";
 
@@ -198,24 +209,71 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     // A platform that keeps no records apart holds none of the app's.
     if (overview.app !== from) return;
     counts = `${overview.persons?.count ?? 0} prospects, ${overview.organizations?.count ?? 0} schools, ${overview.deals?.open_count ?? 0} open applications, ${overview.activities?.open_count ?? 0} open activities`;
-    if (!old) return;
-    let optedOut = 0;
-    for (let page = 1; ; page++) {
-      const people = await call<{
-        results: { metadata?: { opted_out?: unknown } }[];
-        next?: unknown;
-      }>("GET", `/api/crm/persons/?app=${from}&page_size=100&page=${page}`);
-      optedOut += people.results.filter((p) => p.metadata?.opted_out === true).length;
-      if (!people.next) break;
-    }
-    if (optedOut)
-      refuse(
-        "check",
-        `${optedOut} of the people under ${from} asked not to be contacted. Leaving their records behind would forget that: this platform needs the platform’s own move.`,
-      );
   });
 
-  // 3. Settings: one write carries them across and empties the earlier key.
+  // 3. Who asked not to be contacted, carried into finder's scope: a restriction is never left behind.
+  type Person = { id: string; metadata?: Record<string, unknown> | null } & Record<string, unknown>;
+  const people = async (query: string) => {
+    const rows: Person[] = [];
+    for (let page = 1; ; page++) {
+      const answer = await call<{ results: Person[]; next?: unknown }>(
+        "GET",
+        `/api/crm/persons/?${query}&page_size=100&page=${page}`,
+      );
+      rows.push(...answer.results);
+      if (!answer.next) return rows;
+    }
+  };
+  if (old && counts)
+    await step("the people who asked not to be contacted", async () => {
+      const asked = (await people(`app=${from}&metadata__has_key=opted_out`)).filter(
+        (person) => person.metadata?.opted_out === true,
+      );
+      if (!asked.length) return;
+      const carried = new Set(
+        (await people(`app=${CRM_APP}&metadata__has_key=carried_from`)).map(
+          (person) => person.metadata?.carried_from,
+        ),
+      );
+      const left = asked.filter((person) => !carried.has(person.id));
+      if (!left.length)
+        return void report.done.push(
+          `Do not contact, already carried for ${asked.length} of the people under ${from}`,
+        );
+      await write(
+        `Do not contact, carried into ${CRM_APP}’s scope for ${left.length} of the people under ${from}`,
+        async () => {
+          for (const person of left) {
+            const mark = { opted_out: true, carried_from: person.id };
+            const email = typeof person.primary_email === "string" ? person.primary_email : "";
+            // Someone who wrote in again since the deploy keeps the record they have, marked.
+            const [again] = email
+              ? (
+                  await call<{ results: Person[] }>(
+                    "GET",
+                    `/api/crm/persons/?app=${CRM_APP}&primary_email=${enc(email)}&page_size=1`,
+                  )
+                ).results
+              : [];
+            if (again)
+              await call(
+                "PATCH",
+                `/api/crm/persons/${enc(again.id)}/metadata/?app=${CRM_APP}`,
+                mark,
+              );
+            else
+              await call("POST", `/api/crm/persons/?app=${CRM_APP}`, {
+                ...Object.fromEntries(
+                  CARRIED.map((key) => [key, person[key]]).filter(([, value]) => value != null),
+                ),
+                metadata: { ...person.metadata, ...mark },
+              });
+          }
+        },
+      );
+    });
+
+  // 4. Settings: one write carries them across and empties the earlier key.
   const settings = (old ?? mine)!;
   if (old)
     await step("settings", async () => {
@@ -230,7 +288,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     });
   else report.done.push(`the settings, already under apps.${CRM_APP}`);
 
-  // 4. Agents.
+  // 5. Agents.
   type Agent = { mentor_name?: string; proactive_response?: string | null };
   const [head, tail] = studentGreeting(MARK).split(MARK);
   const headBefore = head.replace(STUDENT_AGENT_NAME, names.agent);
@@ -276,7 +334,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     await rename("the mail relay", settings.outboxAgentId, names.outbox, OUTBOX_NAME, false);
   });
 
-  // 5. Tool servers and channel connectors.
+  // 6. Tool servers and channel connectors.
   await step("tool servers", async () => {
     type Server = { name?: string; description?: string; url?: string };
     const endpoint = `${appUrl}/api/mcp/${enc(platform)}`;
@@ -317,7 +375,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     }
   });
 
-  // 6. The found mark, on the CRM app's own records (no app). A written note leaves the list.
+  // 7. The found mark, on the CRM app's own records (no app). A written note leaves the list.
   await step("the found mark", async () => {
     type Note = { id: number; metadata?: Record<string, unknown> | null };
     const list = `/api/crm/activities/?metadata__has_key=${names.found}&page_size=100`;
@@ -349,7 +407,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     if (marked) report.moved.push(`the found mark, on ${marked} of the CRM app’s notes`);
   });
 
-  // 7. Keys: an earlier one goes only once finder's own exists.
+  // 8. Keys: an earlier one goes only once finder's own exists.
   await step("keys", async () => {
     const tokens = "/api/core/platform/api-tokens/";
     const held = rowsOf(
@@ -368,7 +426,7 @@ export async function moveApp(input: MoveInput): Promise<MoveReport> {
     }
   });
 
-  // 8. What only the platform can remove.
+  // 9. What only the platform can remove.
   report.platformOnly.push(`the emptied settings key apps.${from}`);
   if (counts) report.platformOnly.push(`the records under ${from}: ${counts}`);
   return report;

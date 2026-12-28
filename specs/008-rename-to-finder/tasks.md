@@ -122,6 +122,10 @@ Both stories stand on it.
 - [x] T034 [US2] Add `replace` to `lib/move-app.ts` and `--replace` to `scripts/move-app.ts` (FR-M11, contracts/move.md), to pass T033
 - [x] T035 [US2] Register `mov-10` in `e2e/coverage.json` with `__tests__/move-app.test.ts` as its proof; gates of quickstart §1; commit
 
+- [x] T036 [US2] Replace the refusal's test with `mov-11` in `__tests__/move-app.test.ts`: the people who asked not to be contacted are carried once, one already in Finder's scope by the same email is marked, a run cut short carries nobody twice, and the earlier records are untouched. It fails first
+- [x] T037 [US2] In `lib/move-app.ts` carry them in a step of its own before the settings write (FR-M03, contracts/move.md step 3), to pass T036
+- [x] T038 [US2] Register `mov-11` with its proof, reword `mov-06` in `e2e/coverage.json`; gates of quickstart §1; commit
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

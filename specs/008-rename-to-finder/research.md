@@ -114,8 +114,13 @@ behaviours that mattered most were settled by reading.
   social channel it is also a tag on their copy in the CRM app, which `syncCrmCopy` reads when
   they are kept again (`lib/finder/crm-app.ts`). For anyone else it exists nowhere but the
   record, which stays behind.
-- **Decision**: the move counts the opted-out people under the earlier name and refuses the
-  platform when there is one (FR-M03, mov-06). The demo workspace has none.
+- **Decision**: the move carries each of them into Finder's scope with the mark (FR-M03,
+  mov-11): a made record, or the mark on the record they already have there by the same email.
+  A person's list takes `primary_email` and `metadata__has_key` as filters
+  (`crm/filters/persons.py`), and `PATCH /persons/<id>/metadata/` merges.
+- **Trap**: the first decision was to refuse such a platform, on the reading that the demo
+  workspace has no such person. The seed has none; the demo platform held two, and its first real
+  run stopped there with no way across.
 
 ## R11. What reading the demo platform showed (2026-12-29)
 

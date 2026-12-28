@@ -44,11 +44,31 @@ function platform(over: Partial<ReturnType<typeof seed>> = {}) {
           : { persons: { count: 99 } },
       );
     if (route === "/api/crm/persons/") {
-      const page = Number(new URLSearchParams(query).get("page") ?? 1);
+      const asked = new URLSearchParams(query);
+      const mine = asked.get("app") === "finder";
+      if (method === "POST") {
+        const made = { id: `f${state.finderPeople.length + 1}`, ...(body as Row) };
+        state.finderPeople.push(made);
+        return answer(made);
+      }
+      const key = asked.get("metadata__has_key");
+      const email = asked.get("primary_email")?.toLowerCase();
+      const rows = (mine ? state.finderPeople : state.people).filter(
+        (person) =>
+          (!key || key in ((person.metadata as Row | undefined) ?? {})) &&
+          (!email || String(person.primary_email ?? "").toLowerCase() === email),
+      );
+      const page = Number(asked.get("page") ?? 1);
       return answer({
-        results: state.people.slice((page - 1) * 2, page * 2),
-        next: page * 2 < state.people.length ? "more" : null,
+        results: rows.slice((page - 1) * 2, page * 2),
+        next: page * 2 < rows.length ? "more" : null,
       });
+    }
+    const marked = /^\/api\/crm\/persons\/([^/]+)\/metadata\/$/.exec(route);
+    if (marked) {
+      const row = state.finderPeople.find((person) => person.id === marked[1])!;
+      row.metadata = { ...(row.metadata as Row), ...(body as Row) };
+      return answer(row);
     }
     if (route === "/api/crm/activities/") {
       const key = new URLSearchParams(query).get("metadata__has_key") ?? "";
@@ -155,7 +175,12 @@ function seed() {
       { id: 3, metadata: { [earlier.found]: true } },
       { id: 4, metadata: { other: true } },
     ] as Row[],
-    people: [{ id: "a", metadata: {} }, { id: "b" }, { id: "c", metadata: { opted_out: false } }],
+    people: [
+      { id: "a", metadata: {} },
+      { id: "b" },
+      { id: "c", metadata: { opted_out: false } },
+    ] as Row[],
+    finderPeople: [] as Row[],
   };
 }
 
@@ -326,21 +351,84 @@ describe("the move", () => {
     expect((await p.run(false, true)).displaced).toEqual([]);
   });
 
-  it("mov-06: a platform where someone asked not to be contacted under the earlier name is refused with the count", async () => {
+  it("mov-11: the people who asked not to be contacted are carried into finder's scope with the mark, once however often it runs, and nobody else is", async () => {
+    const found = { platform: "instagram", handle: "cy" };
     const p = platform({
       people: [
-        { id: "a", metadata: { opted_out: true } },
-        { id: "b", metadata: {} },
-        { id: "c", metadata: { opted_out: true } },
+        {
+          id: "a",
+          name: "Ada",
+          primary_email: "ada@example.com",
+          emails: ["ada@example.com"],
+          organization: "school-1",
+          metadata: { opted_out: true, opted_out_at: "2026-11-02T10:00:00Z", gpa: 3.4 },
+        },
+        { id: "b", name: "Bo", metadata: {} },
+        {
+          id: "c",
+          name: "Cy",
+          unique_id: "ig:cy",
+          primary_email: null,
+          metadata: { opted_out: true, found },
+        },
+        { id: "d", name: "Di", primary_email: "di@example.com", metadata: { opted_out: true } },
+        { id: "e", name: "Eve", metadata: { opted_out: false } },
+      ],
+      // Di wrote in again after the deploy: the record she has is marked, not doubled.
+      finderPeople: [
+        {
+          id: "f1",
+          name: "Di",
+          primary_email: "DI@example.com",
+          metadata: { entry_term: "Fall 2027" },
+        },
       ],
     });
-    const refused = await p.run(true).catch((e: unknown) => e);
-    expect(refused).toMatchObject({
-      step: "check",
-      message:
-        "2 of the people under oldname asked not to be contacted. Leaving their records behind would forget that: this platform needs the platform’s own move.",
-    });
+    const before = structuredClone(p.state.people);
+    const label = "Do not contact, carried into finder’s scope for 3 of the people under oldname";
+    const dry = await p.run(true);
     expect(p.writes).toEqual([]);
+    expect(dry.moved[0]).toBe(label);
+    // A run cut short after the carry: the second one carries nobody twice.
+    p.refuseAt(/PUT .*\/metadata\/$/);
+    const stopped = (await p.run().catch((e: unknown) => e)) as Refused;
+    expect(stopped.step).toBe("settings");
+    expect(stopped.moved).toEqual([label]);
+    p.refuseAt(null);
+    p.writes.length = 0;
+    const report = await p.run();
+    expect(p.writes.filter((w) => w.includes("/persons/"))).toEqual([]);
+    expect(report.done[0]).toBe(
+      "Do not contact, already carried for 3 of the people under oldname",
+    );
+    expect(p.state.finderPeople).toEqual([
+      {
+        id: "f1",
+        name: "Di",
+        primary_email: "DI@example.com",
+        metadata: { entry_term: "Fall 2027", opted_out: true, carried_from: "d" },
+      },
+      {
+        id: "f2",
+        name: "Ada",
+        primary_email: "ada@example.com",
+        emails: ["ada@example.com"],
+        metadata: {
+          opted_out: true,
+          opted_out_at: "2026-11-02T10:00:00Z",
+          gpa: 3.4,
+          carried_from: "a",
+        },
+      },
+      {
+        id: "f3",
+        name: "Cy",
+        unique_id: "ig:cy",
+        metadata: { opted_out: true, found, carried_from: "c" },
+      },
+    ]);
+    // The records under the earlier name are as they were.
+    expect(p.state.people).toEqual(before);
   });
 
   it("mov-07: a refusal part-way names the step and what had moved, and a second run finishes without doing anything twice", async () => {

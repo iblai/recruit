@@ -1379,7 +1379,7 @@
         "mov-04": "after the move the chat at /chat/<platform> answers as before and greets “Hi, I’m Finder, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.”, and a page published before the move says it is not available",
         "mov-05": "after Re-sync for the Chief of Staff and for Finder and the command’s second run, each agent has its tools and the only tool keys the platform holds are finder-tools and finder-student-tools",
         "mov-06": {
-          "description": "a platform that already holds settings under finder’s key, or a person who asked not to be contacted under the earlier name, is refused, told which and how many, and nothing changes",
+          "description": "a platform that already holds settings under finder’s key is refused without --replace, told which agents each key holds and the flag, and nothing changes",
           "proof": "__tests__/move-app.test.ts"
         },
         "mov-07": {
@@ -1396,6 +1396,10 @@
         },
         "mov-10": {
           "description": "with --replace a platform whose two keys both hold settings is moved: finder’s key is emptied, the earlier settings take its place, and the report names each agent and tool server displaced",
+          "proof": "__tests__/move-app.test.ts"
+        },
+        "mov-11": {
+          "description": "the people who asked not to be contacted under the earlier name are carried into finder’s scope with who they are and the mark, once however often it runs; one already there by the same email is marked; nobody else is copied",
           "proof": "__tests__/move-app.test.ts"
         }
       }

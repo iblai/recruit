@@ -37,27 +37,30 @@ Each step reads before it writes and is skipped when already done (FR-M07).
    - Finder's key already holds settings: refuse (mov-06), unless `--replace` was given, in
      which case note each agent and tool server it names that the earlier settings do not
      (mov-10);
-   - the platform's CRM answers for the earlier scope, and its people are walked, a page at a
-     time: one who asked not to be contacted, refuse with the count (mov-06);
    - note the counts that stay behind: prospects, schools, open applications, open activities.
-3. **Settings**: one `PUT` with the settings under `apps.finder` and `null` under `apps.<from>`.
+3. **Who asked not to be contacted** (mov-11), while the earlier key holds settings: the people
+   of the earlier scope with the mark are read; each not carried yet is made in Finder's scope
+   with their name, addresses, numbers, own id and the app's fields, and `carried_from` naming
+   the record they came from. One already in Finder's scope by the same email is marked instead.
+   Never their school, their counselor or their activities.
+4. **Settings**: one `PUT` with the settings under `apps.finder` and `null` under `apps.<from>`.
    With `--replace` a `PUT` of `null` under `apps.finder` goes first, since the platform merges a
    write into what is there.
-4. **Agents**: for the public agent and the mail relay named in the settings, when the name is
+5. **Agents**: for the public agent and the mail relay named in the settings, when the name is
    still the earlier one, `PUT` the new name and display name, then read it back; a greeting
    that is the earlier default is rewritten for the institution in the settings (mov-08).
-5. **Tool servers**: for each id in the settings (two tool servers, a connector for each
+6. **Tool servers**: for each id in the settings (two tool servers, a connector for each
    channel), `PATCH` the name and description that hold the earlier name, and for the two tool
    servers the address.
-6. **The found mark**: each activity of the CRM app's own records marked `<from>_found` is
+7. **The found mark**: each activity of the CRM app's own records marked `<from>_found` is
    written again with `finder_found` in its place.
-7. **Keys**: an earlier key is deleted only when Finder's key of the same kind exists; otherwise
+8. **Keys**: an earlier key is deleted only when Finder's key of the same kind exists; otherwise
    it is named as left, with the press that replaces it.
-8. **Report**: what moved, what was already done, what is left that a press removes (the keys),
+9. **Report**: what moved, what was already done, what is left that a press removes (the keys),
    what only the platform can remove (the emptied settings key and the records counted in
    step 2), and what `--replace` displaced.
 
-`--dry-run` runs steps 1 and 2 and prints what steps 3 to 7 would do (mov-01).
+`--dry-run` runs steps 1 and 2 and prints what steps 3 to 8 would do (mov-01).
 
 ## Refusals
 
@@ -65,18 +68,17 @@ Each step reads before it writes and is skipped when already done (FR-M07).
 | --- | --- | --- |
 | The platform refuses the credential | the status, and that nothing was read | nothing |
 | Both keys hold settings, without `--replace` | which agents each names, and the flag | nothing |
-| Someone asked not to be contacted under the earlier name | how many, and that this platform needs the platform's own move | nothing |
 | The app's address is missing or not https | which variable to set | nothing |
 | The platform refuses a step | the step, what had moved, what had not, and that a second run finishes it | nothing further |
 
 ## What it never does
 
-It moves, copies and deletes no CRM record, rewrites no free text, prints no name, address or
-token, and touches nothing on the platform that the settings do not name (FR-M04, FR-M09).
+Beyond the people of step 3 it moves, copies and deletes no CRM record. It rewrites no free
+text, prints no name, address or token, and touches nothing on the platform that the settings do not name (FR-M04, FR-M09).
 
 ## Checkpoints
 
 | Id | Proven by |
 | --- | --- |
-| mov-01, mov-02, mov-06 to mov-10 | `__tests__/move-app.test.ts`, against a stubbed platform and a neutral earlier name |
+| mov-01, mov-02, mov-06 to mov-11 | `__tests__/move-app.test.ts`, against a stubbed platform and a neutral earlier name |
 | mov-03, mov-04, mov-05 | `e2e/journeys/mov.journey.spec.ts`, driven in Chrome on a platform the maintainer has moved |
