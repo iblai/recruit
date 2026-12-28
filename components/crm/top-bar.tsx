@@ -14,7 +14,7 @@ import { AdminModeSwitch } from "@/components/crm/admin-mode-switch";
 import { Breadcrumbs } from "@/components/crm/breadcrumbs";
 import { UserMenu } from "@/components/crm/user-menu";
 import { CreditBadge, creditBadgeVisible } from "@/components/house/credit-badge";
-import { AssistantToggle } from "@/components/recruit/chief-of-staff/assistant-panel";
+import { AssistantToggle } from "@/components/finder/chief-of-staff/assistant-panel";
 import { useSession } from "@/hooks/use-session";
 
 /**

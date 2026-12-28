@@ -73,7 +73,7 @@ export default function UsersAndRolesPage() {
           isAdmin={isAdmin}
           authURL={config.authUrl()}
           currentPlatformBaseDomain={config.platformBaseDomain()}
-          currentSPA="recruit"
+          currentSPA="finder"
           onInviteClick={() => setInviting(true)}
           onClose={close}
           targetTab="management"

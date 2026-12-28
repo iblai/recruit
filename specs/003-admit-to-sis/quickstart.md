@@ -21,7 +21,7 @@
 | Lint | the `lint` script run as `rtk proxy ./node_modules/.bin/oxlint --max-warnings 0`, because the Bash hook rewrites `pnpm lint` |
 | `pnpm format:check` | |
 | `pnpm copy:check` | |
-| `pnpm test:coverage` | `lib/recruit/sis.ts`, `lib/iblai/config.ts`, `lib/mcp/tools.ts` and `lib/recruit/sample/data.ts` at ≥ 95 % lines each; `__tests__/journey-coverage.test.ts` among the tests |
+| `pnpm test:coverage` | `lib/finder/sis.ts`, `lib/iblai/config.ts`, `lib/mcp/tools.ts` and `lib/finder/sample/data.ts` at ≥ 95 % lines each; `__tests__/journey-coverage.test.ts` among the tests   |
 | `pnpm e2e:coverage` | now reading every spec's checkpoints; sis-26 is retired and appears nowhere |
 | `pnpm e2e:coverage --complete` | every checkpoint of each spec with one registered (a spec not started is named, not failed), and the floors: 6 checkpoints per 1,000 app lines, 95 % of app lines reached |
 | `pnpm build` | |

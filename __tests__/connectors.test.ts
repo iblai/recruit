@@ -15,8 +15,8 @@ import {
   missingTools,
   notOurs,
   onChannels,
-} from "@/lib/recruit/connectors";
-import { PLATFORMS } from "@/lib/recruit/found";
+} from "@/lib/finder/connectors";
+import { PLATFORMS } from "@/lib/finder/found";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -69,7 +69,7 @@ describe("each channel's connector (spec 007)", () => {
     vi.stubEnv("NEXT_PUBLIC_APIFY_MCP_URL", "https://stand-ins.example.edu/apify");
     vi.stubEnv("NEXT_PUBLIC_FIRECRAWL_MCP_URL", "https://stand-ins.example.edu/firecrawl");
     vi.resetModules();
-    const fresh = await import("@/lib/recruit/connectors");
+    const fresh = await import("@/lib/finder/connectors");
     expect(fresh.connectorAddress("reddit")).toBe(
       "https://stand-ins.example.edu/apify?tools=trudax/reddit-scraper-lite",
     );
@@ -93,18 +93,18 @@ describe("each channel's connector (spec 007)", () => {
 
   it("names each connector for its channel, no two alike", () => {
     expect(PLATFORMS.map(connectorName)).toEqual([
-      "ibl.ai/recruit · Instagram",
-      "ibl.ai/recruit · Reddit",
-      "ibl.ai/recruit · X",
-      "ibl.ai/recruit · YouTube",
-      "ibl.ai/recruit · Web",
+      "ibl.ai/finder · Instagram",
+      "ibl.ai/finder · Reddit",
+      "ibl.ai/finder · X",
+      "ibl.ai/finder · YouTube",
+      "ibl.ai/finder · Web",
     ]);
   });
 
   it("makes every connector in the platform's scope, a social one keyed and Web's keyed only with a key", () => {
     expect(connectorBody("reddit")).toEqual({
-      name: "ibl.ai/recruit · Reddit",
-      description: "Finds people on Reddit for the Chief of Staff. Made by ibl.ai/recruit.",
+      name: "ibl.ai/finder · Reddit",
+      description: "Finds people on Reddit for the Chief of Staff. Made by ibl.ai/finder.",
       url: "https://mcp.apify.com?tools=trudax/reddit-scraper-lite",
       transport: "streamable_http",
       auth_type: "token",
@@ -135,7 +135,7 @@ describe("each channel's connector (spec 007)", () => {
     expect(missingTools("web", [])).toEqual(["firecrawl_search", "firecrawl_scrape"]);
   });
 
-  it("calls a connector ours only by an id recruit saved", () => {
+  it("calls a connector ours only by an id finder saved", () => {
     const ids = { reddit: 12, web: 15 };
     expect(isOurs(12, ids)).toBe(true);
     expect(isOurs(15, ids)).toBe(true);
@@ -169,7 +169,7 @@ describe("the channels that are on outside the card (FR-C11)", () => {
       expect(attachedIds(none)).toEqual([]);
   });
 
-  it("are those switched on whose connector recruit saved and the Chief of Staff holds", () => {
+  it("are those switched on whose connector finder saved and the Chief of Staff holds", () => {
     const settings = {
       channels: { x: false, web: true },
       channelServerIds: { instagram: 11, reddit: 12, x: 13, web: 15 },

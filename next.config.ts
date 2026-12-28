@@ -54,7 +54,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          // Nothing in recruit uses them; the public chat runs with voice and camera off (chat-06).
+          // Nothing in finder uses them; the public chat runs with voice and camera off (chat-06).
           {
             key: "Permissions-Policy",
             value: "camera=(), geolocation=(), microphone=(), payment=()",

@@ -50,7 +50,7 @@ test.describe("Journey 1: sign-in, signed out", () => {
     expect(sent.get("app")).toBe("mentor");
     expect(sent.get("redirect-to")).toBe(APP);
     expect(sent.get("tenant")).toBe("e2e-asked");
-    expect(hops, "no hop through recruit's server").toEqual([]);
+    expect(hops, "no hop through finder's server").toEqual([]);
     expect((await appStorage(context))["redirect-to"]).toBe(asked);
   });
 
@@ -188,7 +188,7 @@ test.describe("Journey 1: sign-in, admin", () => {
       );
       await page.goto(`${APP_HOST}${home(own)}`);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Recruit couldn’t load your platforms" }),
+        page.getByRole("heading", { level: 1, name: "Finder couldn’t load your platforms" }),
       ).toBeVisible({ timeout: 30_000 });
       await expect(shell(page)).toHaveCount(0);
       // Asked again, the read is held a moment: the spinner alone and nothing of the app.
@@ -398,7 +398,7 @@ test.describe("Journey 1: sign-in, admin", () => {
       await page.goto(`${APP_HOST}${prospects}`);
       const failed = page.getByRole("heading", {
         level: 1,
-        name: "Recruit couldn’t load your platforms",
+        name: "Finder couldn’t load your platforms",
       });
       await expect
         .poll(async () => trips.length > 0 || (await failed.isVisible()), { timeout: 240_000 })

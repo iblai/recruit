@@ -1,10 +1,10 @@
 /**
  * Journey 7 — Landing pages (US6): the list, New landing page, and the editor's Content, Form,
- * Routing and Share tabs with the live preview; and a page drafted by Recruit from a brief (US10).
+ * Routing and Share tabs with the live preview; and a page drafted by Finder from a brief (US10).
  * Pages, funnels and the prospects they make are seeded through the platform as the admin,
- * `E2E`-named and swept after the run; recruit's settings a test sets are put back. What the
+ * `E2E`-named and swept after the run; finder's settings a test sets are put back. What the
  * throwaway platform can't produce (a failed or slow read, a refusal, an unusable answer from
- * Recruit) is stood in for at the network boundary.
+ * Finder) is stood in for at the network boundary.
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
@@ -21,9 +21,9 @@ import {
   visit,
   tabPanel,
 } from "../fixtures/session";
-import { recruitOf, recruitTurns, type TurnAnswer } from "../fixtures/visitor";
+import { finderOf, finderTurns, type TurnAnswer } from "../fixtures/visitor";
 import type { Paginated, Pipeline, PipelineStage, WebForm } from "../../lib/crm/types";
-import { fromWebForm, slugify, wallTime, type PageEvent } from "../../lib/recruit/landing-pages";
+import { fromWebForm, slugify, wallTime, type PageEvent } from "../../lib/finder/landing-pages";
 
 const NONE = { count: 0, next_page: null, previous_page: null, results: [] };
 const FORMS = /\/api\/crm\/web-forms\/\?/;
@@ -568,12 +568,12 @@ test.describe("Journey 7: Landing pages — New landing page", () => {
     });
   });
 
-  test("page-60: until Recruit is set up the dialog has no “From a brief” part", async ({
+  test("page-60: until Finder is set up the dialog has no “From a brief” part", async ({
     page,
   }) => {
-    // A platform without Recruit, as the page reads it: other journeys set one up.
-    await seeSettings(page, (recruit) => {
-      delete recruit.studentAgentId;
+    // A platform without Finder, as the page reads it: other journeys set one up.
+    await seeSettings(page, (finder) => {
+      delete finder.studentAgentId;
     });
     await visit(page, listUrl(org, "?new=1"));
     const dialog = newDialog(page);
@@ -1263,11 +1263,11 @@ test.describe("Journey 7: Landing pages — the editor", () => {
     await expect.poll(async () => (await box()).y).toBeGreaterThan((await tabs()).y + 40);
   });
 
-  test("page-55: once Recruit is set up the preview shows “Ask a question / Our AI agent answers in seconds, at any hour.” where the chat goes", async ({
+  test("page-55: once Finder is set up the preview shows “Ask a question / Our AI agent answers in seconds, at any hour.” where the chat goes", async ({
     page,
   }) => {
     const it = await crm.page(name("Chat"));
-    // Put back as it was: a Recruit set up by another journey stays the platform's.
+    // Put back as it was: a Finder set up by another journey stays the platform's.
     const restore = await change(crm, { studentAgentId: `e2e-${run}` });
     try {
       await openEditor(page, it.slug);
@@ -1339,27 +1339,27 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
   const CREATED = "Landing page created — it is a draft until you publish it";
   const brief = (dialog: Locator) => dialog.getByRole("textbox", { name: "From a brief" });
   const failed = (page: Page, reason: string) =>
-    toast(page, `Recruit could not draft this page. ${reason}`);
+    toast(page, `Finder could not draft this page. ${reason}`);
   const formsCount = async () =>
     (await crm.call<Paginated<WebForm>>("GET", "/web-forms/?page_size=1")).count;
 
   test.beforeEach(async ({ page }) => {
-    // A turn with Recruit takes up to a minute, and Recruit is set up first where there is none.
+    // A turn with Finder takes up to a minute, and Finder is set up first where there is none.
     test.slow();
-    await recruitOf(page, crm, org);
+    await finderOf(page, crm, org);
     await defaultFunnel();
   });
 
   /** The address the editor opened on after a draft; a draft refused says why. */
   async function draftedSlug(page: Page) {
-    const said = toast(page, /Landing page created|Recruit could not draft|Could not create/);
+    const said = toast(page, /Landing page created|Finder could not draft|Could not create/);
     await expect(said.first()).toBeVisible({ timeout: 120_000 });
     await expect(said.first()).toContainText(CREATED);
     await expect(tab(page, "Content")).toBeVisible({ timeout: 60_000 });
     return new URL(page.url()).pathname.split("/").at(-1)!;
   }
 
-  test("page-61: Draft the page reads “Drafting…”, then Recruit's title, headline, subheadline, highlights and button save as a draft with the dialog's funnel, stage, program and term, and the editor opens", async ({
+  test("page-61: Draft the page reads “Drafting…”, then Finder's title, headline, subheadline, highlights and button save as a draft with the dialog's funnel, stage, program and term, and the editor opens", async ({
     page,
   }) => {
     const funnel = await funnelOf(["E2E Inquiry", "E2E Evening"]);
@@ -1397,7 +1397,7 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
       expect(drafted.highlights.length).toBeGreaterThan(0);
       await expect(page.getByRole("heading", { level: 1, name: drafted.title })).toBeVisible();
     } finally {
-      // Recruit names the page, so the sweep may not know it.
+      // Finder names the page, so the sweep may not know it.
       await crm.call("DELETE", `/web-forms/${slug}/`);
     }
   });
@@ -1442,7 +1442,7 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
     const slug = slugify(title);
     await crm.page(title);
     await crm.page(`${title} second`, { slug: `${slug}-2` });
-    await recruitTurns(
+    await finderTurns(
       page,
       JSON.stringify({
         title,
@@ -1457,7 +1457,7 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
     );
     await visit(page, listUrl(org, "?new=1"));
     const dialog = newDialog(page);
-    await brief(dialog).fill("E2E: any brief; Recruit's answer is stood in for.");
+    await brief(dialog).fill("E2E: any brief; Finder's answer is stood in for.");
     await dialog.getByRole("button", { name: "Draft the page" }).click();
     expect(await draftedSlug(page)).toBe(`${slug}-3`);
     expect(await crm.call<WebForm>("GET", `/web-forms/${slug}-3/`)).toMatchObject({
@@ -1466,11 +1466,11 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
     });
   });
 
-  test("page-64: an answer that can't be a page — not one, no title, over a minute, refused — reads “Recruit could not draft this page. <reason>” and nothing is saved", async ({
+  test("page-64: an answer that can't be a page — not one, no title, over a minute, refused — reads “Finder could not draft this page. <reason>” and nothing is saved", async ({
     page,
   }) => {
     test.setTimeout(300_000);
-    const turns = await recruitTurns(page, null);
+    const turns = await finderTurns(page, null);
     const before = await formsCount();
     await visit(page, listUrl(org, "?new=1"));
     const dialog = newDialog(page);
@@ -1501,7 +1501,7 @@ test.describe("Journey 7: Landing pages — a page drafted from a brief (US10)",
     page,
   }) => {
     // Held: the drafting here never ends.
-    const turns = await recruitTurns(page, null);
+    const turns = await finderTurns(page, null);
     const release = await hold(page, /\/api\/crm\/pipelines\/\?(.*&)?is_default=true/);
     await page.goto(listUrl(org, "?new=1"));
     const dialog = newDialog(page);

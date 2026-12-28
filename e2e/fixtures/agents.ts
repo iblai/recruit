@@ -2,16 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
-import { TOOLS_POLICY } from "../../lib/recruit/agent-setup";
-import { readRecruitSettings, type RecruitSettings } from "../../lib/recruit/org-settings";
-import { pageBranding } from "../../lib/recruit/public-page";
+import { TOOLS_POLICY } from "../../lib/finder/agent-setup";
+import { readFinderSettings, type FinderSettings } from "../../lib/finder/org-settings";
+import { pageBranding } from "../../lib/finder/public-page";
 import type { PublicSettings } from "../../lib/security/policy";
 import type { Crm } from "./crm";
 import { APP_HOST, APP_URL, home, visit } from "./session";
 
 /**
  * The agents' side of the journeys: the platform's routes beyond the CRM as the admin's session
- * reaches them, keys minted the way setup mints the tools' key, recruit's tool endpoints called as
+ * reaches them, keys minted the way setup mints the tools' key, finder's tool endpoints called as
  * the platform calls them, and the drafts and handoffs Needs you lists. No token or key is printed.
  */
 
@@ -19,17 +19,17 @@ const enc = encodeURIComponent;
 const rows = <T>(page: { results?: T[] } | T[] | null | undefined): T[] =>
   Array.isArray(page) ? page : (page?.results ?? []);
 
-/** recruit's settings on the platform, as the public side reads them. */
-export async function settingsOf(crm: Crm): Promise<RecruitSettings> {
-  return readRecruitSettings((await crm.publicSettings()).metadata);
+/** finder's settings on the platform, as the public side reads them. */
+export async function settingsOf(crm: Crm): Promise<FinderSettings> {
+  return readFinderSettings((await crm.publicSettings()).metadata);
 }
 
-/** The institution's name as recruit's pages and lines show it. */
+/** The institution's name as finder's pages and lines show it. */
 export async function institutionOf(crm: Crm, platform: string): Promise<string> {
   return pageBranding((await crm.publicSettings()) as PublicSettings, platform).name;
 }
 
-/** Writes `patch` into recruit's settings; answers what puts those keys back as they were. */
+/** Writes `patch` into finder's settings; answers what puts those keys back as they were. */
 export async function change(crm: Crm, patch: Record<string, unknown>) {
   const before = (await settingsOf(crm)) as Record<string, unknown>;
   await crm.settings(patch);
@@ -45,25 +45,25 @@ export const SENDING = {
   mailConnector: { id: 1, name: "E2E Mail" },
 };
 
-/** recruit's settings read by the page: `edit` changes what the SDK's metadata read answers, and the platform keeps its own. */
-export async function seeSettings(page: Page, edit: (recruit: Record<string, unknown>) => void) {
+/** finder's settings read by the page: `edit` changes what the SDK's metadata read answers, and the platform keeps its own. */
+export async function seeSettings(page: Page, edit: (finder: Record<string, unknown>) => void) {
   await page.route(/\/api\/core\/orgs\/[^/]+\/metadata\/(\?|$)/, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
-    const json = (await response.json()) as { metadata?: { apps?: { recruit?: object } } };
+    const json = (await response.json()) as { metadata?: { apps?: { finder?: object } } };
     const apps = ((json.metadata ??= {}).apps ??= {});
-    const recruit = { ...apps.recruit } as Record<string, unknown>;
-    edit(recruit);
-    apps.recruit = recruit;
+    const finder = { ...apps.finder } as Record<string, unknown>;
+    edit(finder);
+    apps.finder = finder;
     await route.fulfill({ response, json });
   });
 }
 
 /** A platform with no Chief of Staff, as the page reads it. */
 export const withoutChief = (page: Page) =>
-  seeSettings(page, (recruit) => {
+  seeSettings(page, (finder) => {
     for (const key of ["agentId", "mcpServerId", "setupCompletedAt", "toolsAccess"])
-      delete recruit[key];
+      delete finder[key];
   });
 
 /** The platform's routes beyond the CRM, as the admin's page reaches them (lib/iblai/platform.ts). */
@@ -113,7 +113,7 @@ export async function platformOf(page: Page, platform: string) {
   }
 
   /**
-   * A key named `name`, minted as lib/recruit/agent-setup.ts#mintKey mints the tools' key: limited
+   * A key named `name`, minted as lib/finder/agent-setup.ts#mintKey mints the tools' key: limited
    * to the CRM User policy where the platform limits keys by role, else the admin's own unless
    * `ownerFallback` is false.
    */
@@ -134,7 +134,7 @@ export async function platformOf(page: Page, platform: string) {
         policies_to_add: [policy.id],
       }).catch(() => null);
       if (scoped?.key) {
-        const works = await page.request.get(`${dm}/api/crm/pipelines/?page_size=1&app=recruit`, {
+        const works = await page.request.get(`${dm}/api/crm/pipelines/?page_size=1&app=finder`, {
           headers: { Authorization: `Api-Token ${scoped.key}` },
         });
         if (works.ok()) return { key: scoped.key, access: "crm-user" as const };
@@ -225,9 +225,9 @@ export interface Answer<T> {
   isError: boolean;
 }
 
-/** recruit's tool endpoint as the platform calls it: JSON-RPC over POST, with the agent's key as the bearer. */
-export function endpointOf(page: Page, platform: string, agent: "chief" | "recruit" = "chief") {
-  const url = `${APP_HOST}/api/mcp/${enc(platform)}${agent === "recruit" ? "/recruit" : ""}`;
+/** finder's tool endpoint as the platform calls it: JSON-RPC over POST, with the agent's key as the bearer. */
+export function endpointOf(page: Page, platform: string, agent: "chief" | "finder" = "chief") {
+  const url = `${APP_HOST}/api/mcp/${enc(platform)}${agent === "finder" ? "/finder" : ""}`;
   let id = 0;
   /** One request to the endpoint; `key` null sends no bearer. */
   const send = (key: string | null, body?: unknown, method = "POST") =>
@@ -384,7 +384,7 @@ export function mailSent(): { to: string; subject: string; body: string }[] {
 }
 
 /**
- * Sets Recruit up while its tool endpoint can't be reached, as at an address the platform can't
+ * Sets Finder up while its tool endpoint can't be reached, as at an address the platform can't
  * call (rec-16, rec-23, prm-06); answers the agent, the school's name and what puts the settings back.
  */
 export async function toolless(page: Page, crm: Crm, platform: string, institution: string) {
@@ -398,15 +398,15 @@ export async function toolless(page: Page, crm: Crm, platform: string, instituti
   try {
     const endpoint = `${APP_URL}/api/mcp/`.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     await page.route(new RegExp(`^${endpoint}`), (route) => route.abort());
-    await visit(page, `${APP_HOST}${home(platform)}/recruit`);
-    const card = page.locator("#main-content").getByRole("region", { name: "Set up Recruit" });
+    await visit(page, `${APP_HOST}${home(platform)}/finder`);
+    const card = page.locator("#main-content").getByRole("region", { name: "Set up Finder" });
     await card.getByLabel("Name of the school").fill(institution);
-    await card.getByRole("button", { name: "Set up Recruit", exact: true }).click();
+    await card.getByRole("button", { name: "Set up Finder", exact: true }).click();
     await expect(
-      page.locator("[data-sonner-toast]").filter({ hasText: "Recruit is set up" }),
+      page.locator("[data-sonner-toast]").filter({ hasText: "Finder is set up" }),
     ).toBeVisible({ timeout: 180_000 });
     const agentId = (await settingsOf(crm)).studentAgentId;
-    if (!agentId) throw new Error("Setup saved no Recruit");
+    if (!agentId) throw new Error("Setup saved no Finder");
     return { agentId, institution, restore };
   } catch (e) {
     await restore();

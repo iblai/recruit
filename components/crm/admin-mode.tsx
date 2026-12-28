@@ -3,9 +3,9 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 /**
- * The OS's User / Admin switch (FR-015): an admin sees recruit as members do in User mode. A view
+ * The OS's User / Admin switch (FR-015): an admin sees finder as members do in User mode. A view
  * preference only; what must stay admin-only keys on `useSession().isAdmin`. Kept per platform
- * under `recruit:user-mode:<platform>`.
+ * under `finder:user-mode:<platform>`.
  */
 type AdminMode = { isAdmin: boolean; adminMode: boolean; setAdminMode: (on: boolean) => void };
 
@@ -24,7 +24,7 @@ export function AdminModeProvider({
   tenantKey: string;
   children: ReactNode;
 }) {
-  const key = `recruit:user-mode:${tenantKey}`;
+  const key = `finder:user-mode:${tenantKey}`;
   const [mode, setMode] = useState(() => localStorage.getItem(key) !== "1");
   const setAdminMode = (on: boolean) => {
     if (on) localStorage.removeItem(key);

@@ -1,6 +1,6 @@
 /**
  * Journey 19, error states (US15): the error notices, an unknown address, a platform whose CRM
- * can't keep recruit's records apart, a lost connection, a refused write and a stale tab. The
+ * can't keep finder's records apart, a lost connection, a refused write and a stale tab. The
  * throwaway platform keeps apps apart, so its refusal is stood in for at the CRM's overview.
  */
 import type { Page } from "@playwright/test";
@@ -20,7 +20,7 @@ import {
 } from "../fixtures/session";
 
 const OVERVIEW = /\/api\/crm\/overview\/(\?|$)/;
-const SCOPE_TITLE = "Recruit can’t open this platform’s CRM";
+const SCOPE_TITLE = "Finder can’t open this platform’s CRM";
 const shell = (page: Page) => page.getByRole("button", { name: "Toggle sidebar" });
 const notice = (page: Page) => page.getByRole("main").getByText(SCOPE_TITLE);
 const toast = (page: Page, text: string) =>
@@ -116,7 +116,7 @@ test.describe("Journey 19: error states", () => {
     // The browser logs the document's own 404 as a console error.
     test.use({ allowedConsoleErrors: [/status of 404/] });
 
-    test("err-06: an address matching no page shows recruit's not-found notice, inside the shell for a platform address and on its own otherwise", async ({
+    test("err-06: an address matching no page shows finder's not-found notice, inside the shell for a platform address and on its own otherwise", async ({
       page,
     }) => {
       const own = await landOnHome(page);
@@ -141,7 +141,7 @@ test.describe("Journey 19: error states", () => {
   test.describe("a platform that answers it can't keep apps apart", () => {
     test.use({ allowedConsoleErrors: [/status of 503/] });
 
-    test("err-09: the page body says “Recruit can’t open this platform’s CRM” with the platform's reason, the sidebar and top bar kept", async ({
+    test("err-09: the page body says “Finder can’t open this platform’s CRM” with the platform's reason, the sidebar and top bar kept", async ({
       page,
     }) => {
       const own = await landOnHome(page);
@@ -165,7 +165,7 @@ test.describe("Journey 19: error states", () => {
     // The refusal must outlive the minute the CRM keeps an unused answer.
     test.slow();
     const own = await landOnHome(page);
-    // A platform whose overview isn't recruit's: it ignores the app scope.
+    // A platform whose overview isn't finder's: it ignores the app scope.
     await page.route(OVERVIEW, (route) => route.fulfill({ json: { app: "crm" } }));
     // The setup wizard first, so the visit can come back to it without a reload.
     await page.goto(`${APP_HOST}${home(own)}/onboarding?flow=admin`);
@@ -192,7 +192,7 @@ test.describe("Journey 19: error states", () => {
     await expect(notice(page)).toHaveCount(0);
   });
 
-  test("err-11: before the first list of a visit recruit asks the platform to confirm the scope, so an empty list is never taken for proof", async ({
+  test("err-11: before the first list of a visit finder asks the platform to confirm the scope, so an empty list is never taken for proof", async ({
     page,
   }) => {
     const own = await landOnHome(page);
@@ -203,7 +203,7 @@ test.describe("Journey 19: error states", () => {
       const url = new URL(r.url());
       if (url.pathname.includes("/api/crm/")) asked.push(`${url.pathname}${url.search}`);
     });
-    // The overview doesn't echo recruit's scope, and the list would read empty.
+    // The overview doesn't echo finder's scope, and the list would read empty.
     await page.route(OVERVIEW, (route) => route.fulfill({ json: {} }));
     await page.route(/\/api\/crm\/persons\/(\?|$)/, (route) =>
       route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } }),
@@ -211,7 +211,7 @@ test.describe("Journey 19: error states", () => {
     await page.goto(`${APP_HOST}${home(own)}/prospects`);
     await expect(notice(page)).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText("No prospects yet")).toHaveCount(0);
-    expect(asked[0]).toMatch(/\/api\/crm\/overview\/\?(.*&)?app=recruit(&|$)/);
+    expect(asked[0]).toMatch(/\/api\/crm\/overview\/\?(.*&)?app=finder(&|$)/);
     expect(asked.filter((path) => path.includes("/persons/"))).toEqual([]);
   });
 

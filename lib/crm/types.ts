@@ -557,7 +557,7 @@ export interface CrmOverviewMonth {
 
 /** `GET /overview/`: the sections the caller may list. Money is decimal strings. */
 export interface CrmOverview {
-  /** The app scope the platform answered for: `recruit` once it keeps recruit's records apart. */
+  /** The app scope the platform answered for: `finder` once it keeps finder's records apart. */
   app?: string;
   persons?: { count: number };
   organizations?: { count: number };

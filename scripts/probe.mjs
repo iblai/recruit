@@ -4,7 +4,7 @@
  * (contracts/platform-api.md, "probe"). No secret is printed. Exit 1 unless every probe passed.
  *
  * iblai.env (from /iblai-vibe-connect): DOMAIN, PLATFORM, TOKEN (a Platform API Token),
- * IBLAI_USERNAME. recruit's address, NEXT_PUBLIC_APP_URL, comes from the environment or iblai.env.
+ * IBLAI_USERNAME. finder's address, NEXT_PUBLIC_APP_URL, comes from the environment or iblai.env.
  */
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -51,7 +51,7 @@ async function getOk(url) {
   return r.body;
 }
 
-/** The browser's preflight from recruit's origin; a wildcard never allows Authorization. */
+/** The browser's preflight from finder's origin; a wildcard never allows Authorization. */
 const preflight = (url, headers) => async () => {
   const r = await call(url(), {
     method: "OPTIONS",
@@ -79,10 +79,10 @@ const PROBES = [
     name: "the CRM app scope",
     needs: ["DOMAIN", "TOKEN"],
     run: async () => {
-      const body = await getOk(`${dm()}/api/crm/overview/?app=recruit`);
-      if (body?.app !== "recruit")
-        throw new Error(`/overview/ echoes app ${JSON.stringify(body?.app)}, not "recruit"`);
-      return '/overview/ echoes app "recruit"';
+      const body = await getOk(`${dm()}/api/crm/overview/?app=finder`);
+      if (body?.app !== "finder")
+        throw new Error(`/overview/ echoes app ${JSON.stringify(body?.app)}, not "finder"`);
+      return '/overview/ echoes app "finder"';
     },
   },
   {
@@ -99,7 +99,7 @@ const PROBES = [
     name: "the board",
     needs: ["DOMAIN", "TOKEN"],
     run: async () => {
-      const r = await call(`${dm()}/api/crm/deals/board/?app=recruit&limit=1`, { headers: auth() });
+      const r = await call(`${dm()}/api/crm/deals/board/?app=finder&limit=1`, { headers: auth() });
       if (r.status === 404 && r.body?.detail?.startsWith("No default pipeline"))
         return "no funnel yet";
       if (r.status !== 200) throw refused(r);
@@ -111,7 +111,7 @@ const PROBES = [
     name: "member search",
     needs: ["DOMAIN", "TOKEN"],
     run: async () => {
-      const body = await getOk(`${dm()}/api/crm/members/?query=a&app=recruit`);
+      const body = await getOk(`${dm()}/api/crm/members/?query=a&app=finder`);
       const rows = rowsOf(body);
       if (!Array.isArray(rows)) throw new Error("the answer holds no list");
       return `${body.count ?? rows.length} members match "a"`;
@@ -122,7 +122,7 @@ const PROBES = [
     needs: ["DOMAIN", "PLATFORM"],
     run: async () => {
       const r = await call(
-        `${dm()}/api/crm/orgs/${encodeURIComponent(env.PLATFORM)}/web-forms/probe-${randomUUID()}/?app=recruit`,
+        `${dm()}/api/crm/orgs/${encodeURIComponent(env.PLATFORM)}/web-forms/probe-${randomUUID()}/?app=finder`,
       );
       if (r.status !== 404 || r.body?.detail !== "Not found.")
         throw new Error(`an unknown slug answers ${refused(r).message}, not 404 "Not found."`);
@@ -133,8 +133,8 @@ const PROBES = [
     name: "the public form submit",
     needs: ["DOMAIN", "PLATFORM", "NEXT_PUBLIC_APP_URL"],
     run: async () => {
-      // An unknown page, so nothing is filed; the visitor's browser posts JSON from recruit's origin.
-      const url = `${dm()}/api/crm/orgs/${encodeURIComponent(env.PLATFORM)}/web-forms/probe-${randomUUID()}/submissions/?app=recruit`;
+      // An unknown page, so nothing is filed; the visitor's browser posts JSON from finder's origin.
+      const url = `${dm()}/api/crm/orgs/${encodeURIComponent(env.PLATFORM)}/web-forms/probe-${randomUUID()}/submissions/?app=finder`;
       await preflight(() => url, ["content-type"])();
       const r = await call(url, {
         method: "POST",
@@ -150,7 +150,7 @@ const PROBES = [
     },
   },
   {
-    name: "recruit's origin: opening an agent session",
+    name: "finder's origin: opening an agent session",
     needs: ["DOMAIN", "PLATFORM", "IBLAI_USERNAME", "NEXT_PUBLIC_APP_URL"],
     run: preflight(
       () =>
@@ -159,7 +159,7 @@ const PROBES = [
     ),
   },
   {
-    name: "recruit's origin: the agent chat socket",
+    name: "finder's origin: the agent chat socket",
     needs: ["DOMAIN", "NEXT_PUBLIC_APP_URL"],
     run: () =>
       new Promise((resolve, reject) => {
@@ -184,13 +184,13 @@ const PROBES = [
       }),
   },
   {
-    name: "recruit's origin: the agent chat over HTTP (the fallback)",
+    name: "finder's origin: the agent chat over HTTP (the fallback)",
     needs: ["DOMAIN", "NEXT_PUBLIC_APP_URL"],
     optional: true,
     run: preflight(() => `https://asgi.data.${env.DOMAIN}/api/mentor/chat/`, ["content-type"]),
   },
   {
-    name: "recruit's origin: the token routes",
+    name: "finder's origin: the token routes",
     needs: ["DOMAIN", "NEXT_PUBLIC_APP_URL"],
     run: preflight(
       () => `${dm()}/api/core/platform/api-tokens/`,
@@ -198,7 +198,7 @@ const PROBES = [
     ),
   },
   {
-    name: "recruit's tool endpoint over https",
+    name: "finder's tool endpoint over https",
     needs: ["PLATFORM", "NEXT_PUBLIC_APP_URL"],
     run: async () => {
       const url = new URL(`/api/mcp/${encodeURIComponent(env.PLATFORM)}`, env.NEXT_PUBLIC_APP_URL);
@@ -221,7 +221,7 @@ const results = await Promise.all(
     try {
       return { mark: "✓", name, line: await run() };
     } catch (e) {
-      // An optional probe reports a route recruit doesn't rely on; it never fails the run.
+      // An optional probe reports a route finder doesn't rely on; it never fails the run.
       return { mark: optional ? "~" : "✗", name, line: e.cause?.message ?? e.message };
     }
   }),

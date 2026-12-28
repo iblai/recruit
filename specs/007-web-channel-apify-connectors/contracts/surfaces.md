@@ -6,7 +6,7 @@ the channel. Nothing is added that competes for attention: the Finding card's ro
 of its address and Copy, in the card's own quiet list style, and a status is grey text, never a
 coloured chip.
 
-## Settings → Connectors → Finding (`components/recruit/settings/connectors-tab.tsx`)
+## Settings → Connectors → Finding (`components/finder/settings/connectors-tab.tsx`)
 
 The card keeps its title and "Why the school may contact people it finds". Its body loses the
 clause that is no longer true, "through an Apify connector limited to the scrapers below":
@@ -55,7 +55,7 @@ Below them, in place of the address, Copy and Share the key:
 | `firecrawl.replaced` | Firecrawl key replaced | toast |
 | `firecrawl.removed` | Firecrawl key removed | toast |
 | `firecrawl.removeFailed` | The key wasn’t removed: {why} | where they pressed |
-| `notOurs` | {name} wasn’t set up by recruit: remove it in the list below, then connect here | a connector recruit didn't make |
+| `notOurs` | {name} wasn’t set up by finder: remove it in the list below, then connect here  | a connector finder didn't make  |
 | `stray` | {name} was made but couldn’t be saved or removed: remove it in the list below, then try again. | where they pressed, when a new connector's id couldn't be saved and its removal was refused too |
 
 Removed, seven keys of the card (conn-08, conn-10): `address`, `copy`, `copied`, `addressHint`,
@@ -83,7 +83,7 @@ and whose connector is on the Chief of Staff (contract `connections.md`, "The sa
 reads"). With no basis written, the form is disabled with sched-08's sentence alone, whatever
 the channels. Nothing else of 006's form changes.
 
-## The shortlist's review (`components/recruit/needs-you/shortlist-dialog.tsx`)
+## The shortlist's review (`components/finder/needs-you/shortlist-dialog.tsx`)
 
 | Key | Text | Was, for a social channel |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ the channels. Nothing else of 006's form changes.
 
 `{site}` is the page's host. The line links to the page, as a handle links to a profile.
 
-## A prospect's Found (`components/recruit/found-card.tsx`)
+## A prospect's Found (`components/finder/found-card.tsx`)
 
 | Key | Text | Note |
 | --- | --- | --- |
@@ -113,14 +113,14 @@ four social channels: it would be untrue of someone found on the Web.
 
 ## A channel's name where a record carries it
 
-Not catalog keys: written into records by recruit's code, beside feature 001's own
-(`lib/recruit/found.ts`, `lib/recruit/crm-app.ts`, `lib/recruit/follow-ups.ts`).
+Not catalog keys: written into records by finder's code, beside feature 001's own
+(`lib/finder/found.ts`, `lib/finder/crm-app.ts`, `lib/finder/follow-ups.ts`).
 
 | Where | Text |
 | --- | --- |
-| a channel connector's name and description, which the platform's own connector list shows | ibl.ai/recruit · <label>, and "Finds people on <label> for the Chief of Staff. Made by ibl.ai/recruit." |
-| the tag on a kept person, in recruit and in the CRM app, and the title of the CRM app's note | Found on the Web, the channel's own `tag` (data-model): its label alone would give "Found on Web" |
-| the CRM app's note | Found on the Web by Recruit: “<words>” <page> |
+| a channel connector's name and description, which the platform's own connector list shows | ibl.ai/finder · <label>, and "Finds people on <label> for the Chief of Staff. Made by ibl.ai/finder."   |
+| the tag on a kept person, in finder and in the CRM app, and the title of the CRM app's note  | Found on the Web, the channel's own `tag` (data-model): its label alone would give "Found on Web" |
+| the CRM app's note | Found on the Web by Finder: “<words>” <page>  |
 | what a tool answers when an email or a text is refused | They were found on the Web: they are never written to. |
 | the Scoreboard's row, a saved search's tick, the run's closing line | Web |
 

@@ -21,7 +21,7 @@ import {
 import { BrandBand } from "@/components/landing/landing-page-view";
 import { LoadingScreen } from "@/components/loading-screen";
 import config from "@/lib/iblai/config";
-import type { Branding } from "@/lib/recruit/public-page";
+import type { Branding } from "@/lib/finder/public-page";
 import { iblaiStore } from "@/store/iblai-store";
 
 export interface PublicChatProps {
@@ -32,12 +32,12 @@ export interface PublicChatProps {
   metadata: Record<string, unknown>;
   /** Its tools are connected: the notice offers a counselor (chat-01, chat-02). */
   tools: boolean;
-  /** What Recruit is told about where the visitor is, and the page's address if any. */
+  /** What Finder is told about where the visitor is, and the page's address if any. */
   pageContent: string;
   page?: string;
   /** Sites that may show the chat in a frame. */
   websiteOrigins: string[];
-  /** Inside one of recruit's landing pages, which already carries the band (chat-15). */
+  /** Inside one of finder's landing pages, which already carries the band (chat-15). */
   framed?: boolean;
 }
 
@@ -69,7 +69,7 @@ const visitor = {
 };
 
 /**
- * Recruit for a visitor who isn't signed in (FR-131): the SDK's `Chat` under the school's band,
+ * Finder for a visitor who isn't signed in (FR-131): the SDK's `Chat` under the school's band,
  * every extra feature off. The app's own providers would send a visitor to sign in, so this gives
  * the chat the two contexts it reads and nothing else, in English (chat-18).
  */
@@ -107,7 +107,7 @@ function Visitor({
     setReady(true);
   }, [dispatch, platform, agentId]);
 
-  // Recruit reads this on every turn and hands `conversation` to its tools (chat-16).
+  // Finder reads this on every turn and hands `conversation` to its tools (chat-16).
   const onSessionChange = useCallback(
     (conversation: string) => {
       const embedded = window.self !== window.top;

@@ -1,18 +1,18 @@
-# Contract: recruit's channel connectors on the platform
+# Contract: finder's channel connectors on the platform
 
-Every call exists in production (research R2). Recruit's setup already makes the writes, for
+Every call exists in production (research R2). Finder's setup already makes the writes, for
 its own tool endpoints, and `pnpm e2e:accounts` the check. The read of one connector, the
-filtered read of a connection and the two deletes are in the platform's source and new to recruit.
+filtered read of a connection and the two deletes are in the platform's source and new to finder.
 `<as>` is `/api/ai-mentor/orgs/<p>/users/<u>`, in the admin's own session. Nothing here goes
-through recruit's server.
+through finder's server.
 
 ## The pieces
 
 | Piece | Call | Body or reading |
 | --- | --- | --- |
 | read ours | `GET <as>/mcp-servers/<id>/` for a saved id | a 404 means: make one |
-| make | `POST <as>/mcp-servers/` | `{name: "ibl.ai/recruit · <label>", description, url: <the channel's address>, transport: "streamable_http", auth_type: "token" (Web: "none"), auth_scope: "platform", is_enabled: true, is_featured: false}` |
-| remember | `PUT /api/core/orgs/<p>/metadata/` | `channelServerIds.<channel>`, as soon as the connector exists. Refused: the connector just made is deleted, `DELETE <as>/mcp-servers/<id>/`, and the press stops with the platform's reason. If that delete is refused too, the press names the connector it couldn't save or remove, for the admin to remove in the platform's list (contract `surfaces.md`): recruit can't find it again, and the next press makes another |
+| make | `POST <as>/mcp-servers/` | `{name: "ibl.ai/finder · <label>", description, url: <the channel's address>, transport: "streamable_http", auth_type: "token" (Web: "none"), auth_scope: "platform", is_enabled: true, is_featured: false}`  |
+| remember | `PUT /api/core/orgs/<p>/metadata/` | `channelServerIds.<channel>`, as soon as the connector exists. Refused: the connector just made is deleted, `DELETE <as>/mcp-servers/<id>/`, and the press stops with the platform's reason. If that delete is refused too, the press names the connector it couldn't save or remove, for the admin to remove in the platform's list (contract `surfaces.md`): finder can't find it again, and the next press makes another  |
 | mend | `PATCH <as>/mcp-servers/<id>/` | `{url}` when the address isn't the channel's; `{auth_type}` when Web's type doesn't match whether it holds a key |
 | its key | `GET <as>/mcp-server-connections/?server=<id>&scope=platform` | that connector's own connection in the platform's scope, asked for by the platform's `server` and `scope` filters; a row that is active means it holds a key |
 | key | its key, then `POST <as>/mcp-server-connections/` or `PATCH …/<connection>/` | `{server, scope: "platform", auth_type: "token", credentials: <the key>, authorization_scheme: "Bearer"}`; `PATCH` with `{credentials, authorization_scheme: "Bearer", is_active: true}` |
@@ -23,8 +23,8 @@ through recruit's server.
 
 - A connection is never looked for in a page of every connection: the platform's list is capped
   at 30 rows, and a capped list is not a lookup table (constitution II). The same read replaces
-  the page of 100 that feature 001's setup reads for recruit's own connector
-  (`lib/recruit/agent-setup.ts`, step `connection`). Setup's step `server` asks for the id it
+  the page of 100 that feature 001's setup reads for finder's own connector
+  (`lib/finder/agent-setup.ts`, step `connection`). Setup's step `server` asks for the id it
   saved first, `GET <as>/mcp-servers/<id>/`, and searches by name only when it saved none or
   that id is gone.
 - Before `make` or `mend`, the address is measured: one over the platform's length stops there
@@ -94,9 +94,9 @@ A key added while Web is off is kept on the connector and used when Web goes on.
 
 ## The card's status, when it opens
 
-1. `GET /api/core/orgs/<p>/metadata/`: recruit's settings.
+1. `GET /api/core/orgs/<p>/metadata/`: finder's settings.
 2. `GET <as>/mentors/<chief>/settings/`: what is on the Chief of Staff.
-3. For each connector recruit saved: read ours, and its key.
+3. For each connector finder saved: read ours, and its key.
 4. For each of those whose switch is on, and which holds a key or is Web's: check.
 
 Nothing is written. A connector on the Chief of Staff that is not ours (data-model, "Channel
@@ -109,7 +109,7 @@ the card's status error with its reason (conn-11); a check it refuses shows that
 Reads 1 and 2 above, and nothing else: a channel is offered when its switch is on and its
 connector is on the Chief of Staff (chan-17).
 
-## What recruit never does
+## What finder never does
 
 - change, key, attach or remove a connector whose id it didn't save, but for the one it made a
   moment before and couldn't save;

@@ -83,7 +83,7 @@ export function isTrialUser(
 export const isSampleOrg = (org: string | null | undefined, main = mainOrg()): boolean =>
   !!org && org === main;
 
-/** The sign-in page with recruit nested inside: where the platform returns a user after a checkout. */
+/** The sign-in page with finder nested inside: where the platform returns a user after a checkout. */
 export function loginReturnUrl(origin: string, app = config.iblPlatform()): string {
   return `${config.authUrl()}/login?app=${encodeURIComponent(app)}&redirect-to=${encodeURIComponent(origin)}`;
 }
@@ -91,7 +91,7 @@ export function loginReturnUrl(origin: string, app = config.iblPlatform()): stri
 /**
  * ibl.ai's own $0 sign-up, the checkout `ibl.ai/join` resolves to, told to come back here. The
  * platform merges its return parameters into `redirect_url` without disturbing the nested address;
- * the sign-in signs the new platform's admin in and hands back to recruit, and a cancelled checkout
+ * the sign-in signs the new platform's admin in and hands back to finder, and a cancelled checkout
  * returns the same way. The email prefills and locks the checkout, so the new platform attaches to
  * this account.
  */

@@ -28,11 +28,11 @@ import {
 import { APP, APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import { formatNumber } from "../../lib/crm/format";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
-import { RECRUIT_TOOLS } from "../../lib/mcp/tools";
-import { eventMessage, foundLine, sendLink, withLine } from "../../lib/recruit/follow-ups";
-import { dmLine } from "../../lib/recruit/found";
-import type { PageEvent } from "../../lib/recruit/landing-pages";
-import { opensAt, sendCheck } from "../../lib/recruit/quiet-hours";
+import { FINDER_TOOLS } from "../../lib/mcp/tools";
+import { eventMessage, foundLine, sendLink, withLine } from "../../lib/finder/follow-ups";
+import { dmLine } from "../../lib/finder/found";
+import type { PageEvent } from "../../lib/finder/landing-pages";
+import { opensAt, sendCheck } from "../../lib/finder/quiet-hours";
 
 const DAY = 24 * 60 * 60 * 1000;
 const HTTPS = APP_URL.startsWith("https://");
@@ -40,7 +40,7 @@ const SOURCE = "https://e2e.example.edu/counselors";
 const NO_CONSENT = "This can’t be sent: No consent to email";
 const OPTED_OUT = "This can’t be sent: Asked not to be contacted";
 const BY_HAND =
-  "Recruit sends nothing itself. Send it from your own mail or phone, then mark it sent.";
+  "Finder sends nothing itself. Send it from your own mail or phone, then mark it sent.";
 
 const main = (page: Page) => page.locator("#main-content");
 const drafts = (page: Page) => main(page).getByRole("region", { name: /^Messages to send · / });
@@ -150,7 +150,7 @@ async function eventPage(what: string, days: number) {
 async function signUp(page: Page, slug: string, who: string) {
   const email = mail(who);
   const response = await page.request.post(
-    `${platform.dm}/api/crm/orgs/${encodeURIComponent(org)}/web-forms/${slug}/submissions/?app=recruit`,
+    `${platform.dm}/api/crm/orgs/${encodeURIComponent(org)}/web-forms/${slug}/submissions/?app=finder`,
     {
       data: {
         answers: { first_name: "E2E", last_name: `Out ${who} ${run}`, email, email_consent: true },
@@ -259,22 +259,22 @@ test.describe("Journey 16: Outreach — who is due", () => {
   test.fixme("out-04: when a step of an open application's stage comes due, that step is drafted once", async () => {
     // A step comes due days after the application entered its stage, by the platform's own
     // "Stage changed" note or the application's creation, which a journey can't date back;
-    // lib/recruit/outreach.ts's unit tests prove the cadence (FR-173).
+    // lib/finder/outreach.ts's unit tests prove the cadence (FR-173).
   });
 
   test.fixme("out-05: a course step offers a published taster course in the prospect's program, not the one they came through, else it is skipped", async () => {
     // A cadence step (Inquiry, day 2): it comes due only days into the stage, which a journey can't
-    // date back; lib/recruit/outreach.ts's unit tests prove the choice of course.
+    // date back; lib/finder/outreach.ts's unit tests prove the choice of course.
   });
 
   test.fixme("out-06: an event step offers the soonest published event still open for sign-up, for their program or for all, that they have not joined", async () => {
     // A cadence step (Inquiry day 9, Engaged day 3, Applied day 19): it comes due only days into
-    // the stage, which a journey can't date back; lib/recruit/outreach.ts's unit tests prove it.
+    // the stage, which a journey can't date back; lib/finder/outreach.ts's unit tests prove it.
   });
 
   test.fixme("out-07: a step more than 30 days past due when outreach is first switched on is not drafted", async () => {
     // A step 30 days past due needs an application a month into its stage, which a journey can't
-    // date back; lib/recruit/outreach.ts's unit tests prove the window.
+    // date back; lib/finder/outreach.ts's unit tests prove the window.
   });
 
   test("out-08: no nudge is drafted for someone with an open handoff", async () => {
@@ -345,7 +345,7 @@ test.describe("Journey 16: Outreach — who is due", () => {
     }
   });
 
-  test("out-12: a course link is recruit's own page, tagged with where the person was found and who it is for, offered only at an https address", async () => {
+  test("out-12: a course link is finder's own page, tagged with where the person was found and who it is for, offered only at an https address", async () => {
     const program = `E2E Nursing ${run}`;
     const course = await crm.page(name("Taster"), {
       program,
@@ -393,7 +393,7 @@ test.describe("Journey 16: Outreach — who is due", () => {
     expect(String((await platform.agent(agent)).system_prompt ?? "")).not.toContain(
       "list_outreach_due",
     );
-    expect(RECRUIT_TOOLS.find((t) => t.name === "list_outreach_due")!.description).toMatch(
+    expect(FINDER_TOOLS.find((t) => t.name === "list_outreach_due")!.description).toMatch(
       /^Who is due a message today, on which channel and why/,
     );
     // The tool a member's question reaches answers with the key the agent holds.
@@ -583,7 +583,7 @@ test.describe("Journey 16: Outreach — what may be drafted", () => {
     }
   });
 
-  test("out-15: a draft linking anywhere but recruit's pages or the school's sites, bare domains included, is refused: “Leave it out: a person can add it when they review the draft.”", async () => {
+  test("out-15: a draft linking anywhere but finder's pages or the school's sites, bare domains included, is refused: “Leave it out: a person can add it when they review the draft.”", async () => {
     const person = await prospectOf(crm, name("Linked"), { email: mail("linked"), consent: true });
     try {
       for (const [body, host] of [
@@ -592,7 +592,7 @@ test.describe("Journey 16: Outreach — what may be drafted", () => {
       ]) {
         const refused = await queue(person, { body });
         expect(refused.text).toBe(
-          `Not queued. The link to ${host} is not on recruit's pages or the school's own sites. Leave it out: a person can add it when they review the draft.`,
+          `Not queued. The link to ${host} is not on finder's pages or the school's own sites. Leave it out: a person can add it when they review the draft.`,
         );
       }
       const ours = await queue(person, {
@@ -661,12 +661,12 @@ test.describe("Journey 16: Outreach — what may be drafted", () => {
     }
   });
 
-  test("out-37: when a visitor tells Recruit not to contact them, email and texts stop at once", async ({
+  test("out-37: when a visitor tells Finder not to contact them, email and texts stop at once", async ({
     page,
   }) => {
-    const recruitKey = `e2e-out-recruit-${run}`;
-    const { key: visitorKey } = await platform.mintKey(recruitKey, { ownerFallback: false });
-    const recruit = endpointOf(page, org, "recruit");
+    const finderKey = `e2e-out-finder-${run}`;
+    const { key: visitorKey } = await platform.mintKey(finderKey, { ownerFallback: false });
+    const finder = endpointOf(page, org, "finder");
     const email = mail("stop");
     const person = await prospectOf(crm, name("Stop"), {
       email,
@@ -676,7 +676,7 @@ test.describe("Journey 16: Outreach — what may be drafted", () => {
     });
     try {
       const draft = await draftOf(crm, person, { title: name("Waiting") });
-      const said = await recruit.call(visitorKey, "save_inquiry", {
+      const said = await finder.call(visitorKey, "save_inquiry", {
         email,
         summary: "E2E: asked us not to write again.",
         email_ok: false,
@@ -693,14 +693,14 @@ test.describe("Journey 16: Outreach — what may be drafted", () => {
       await expect(dialog.getByText(OPTED_OUT, { exact: true })).toBeVisible();
       await expect(button(dialog, "Mark sent")).toBeDisabled();
     } finally {
-      await platform.dropKey(recruitKey);
+      await platform.dropKey(finderKey);
       await clearRecords(crm, [person.id]);
     }
   });
 });
 
 test.describe("Journey 16: Outreach — review", () => {
-  test("out-17: Review shows To, Subject and Message, and for someone found the line recruit adds", async ({
+  test("out-17: Review shows To, Subject and Message, and for someone found the line finder adds", async ({
     page,
   }) => {
     const person = await prospectOf(crm, name("Reviewed"), {

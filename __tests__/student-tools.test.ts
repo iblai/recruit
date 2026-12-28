@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DELETE, GET, POST } from "@/app/api/mcp/[tenantKey]/recruit/route";
+import { DELETE, GET, POST } from "@/app/api/mcp/[tenantKey]/finder/route";
 import { callTool, type ToolResult } from "@/lib/mcp/protocol";
 import {
   FAILED,
@@ -9,7 +9,7 @@ import {
   studentFailure,
   type StudentToolContext,
 } from "@/lib/mcp/student-tools";
-import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
+import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 import { fakePlatform, json, toolContext, type Row, type Seed } from "./lib/mcp/fake-platform";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -103,7 +103,7 @@ const BOOKED = {
 
 const rpc = (key: string, method: string, params?: Row, tenantKey = "northfield") =>
   POST(
-    new Request(`https://recruit.example.edu/api/mcp/${tenantKey}/recruit`, {
+    new Request(`https://finder.example.edu/api/mcp/${tenantKey}/finder`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -114,7 +114,7 @@ const rpc = (key: string, method: string, params?: Row, tenantKey = "northfield"
     { params: Promise.resolve({ tenantKey }) },
   );
 
-describe("Recruit's endpoint", () => {
+describe("Finder's endpoint", () => {
   it("offers exactly four tools, none of which reads a person", async () => {
     platform();
     const { result } = (await (await rpc("k", "tools/list")).json()) as Row;
@@ -158,7 +158,7 @@ describe("Recruit's endpoint", () => {
     ).toBe(403);
     expect(fake.writes()).toEqual([]);
     const params = { params: Promise.resolve({ tenantKey: "northfield" }) };
-    expect((await GET(new Request("https://x/api/mcp/northfield/recruit"), params)).status).toBe(
+    expect((await GET(new Request("https://x/api/mcp/northfield/finder"), params)).status).toBe(
       405,
     );
     expect((await DELETE(new Request("https://x", { method: "DELETE" }), params)).status).toBe(204);
@@ -248,7 +248,7 @@ describe("book_visit", () => {
       lifecycle_stage: "qualified",
       owner: 31,
       metadata: {
-        source: "recruit-chat",
+        source: "finder-chat",
         conversations: [CONVERSATION],
         email_consent: true,
         email_consent_at: NOW.toISOString(),
@@ -279,7 +279,7 @@ describe("book_visit", () => {
       location: "Simulation lab",
       schedule_from: "2027-03-13T15:00:00Z",
       schedule_to: "2027-03-13T18:00:00Z",
-      comment: "Signed up in chat with Recruit (AI).",
+      comment: "Signed up in chat with Finder (AI).",
       person: id,
       deal: dealId,
       owner: 31,
@@ -296,7 +296,7 @@ describe("book_visit", () => {
         follow_up: {
           channel: "email",
           kind: "confirmation",
-          by: "Recruit (AI)",
+          by: "Finder (AI)",
           event: "nursing-open-house",
         },
       },
@@ -487,7 +487,7 @@ describe("book_visit", () => {
     expect(r).toEqual({ content: [{ type: "text", text: FAILED }], isError: true });
     expect(text(r)).not.toMatch(/duplicate|crm_person|500/);
     expect(silent).toHaveBeenCalledExactlyOnceWith(
-      "Recruit public tool failed:",
+      "Finder public tool failed:",
       "Platform request failed (500)",
     );
     expect(studentFailure("odd")).toBe(FAILED);
@@ -523,7 +523,7 @@ describe("save_inquiry", () => {
       {
         type: "note",
         title: "Inquiry in chat",
-        comment: "Asked about aid.\n\nSaid in chat with Recruit (AI).",
+        comment: "Asked about aid.\n\nSaid in chat with Finder (AI).",
         person: fake.rows.persons[0].id,
         owner: 44,
         is_done: true,
@@ -635,7 +635,7 @@ describe("save_inquiry", () => {
     });
     expect(fake.posted("persons")[0]).toMatchObject({
       contact_numbers: ["+1 (555) 010-2030"],
-      metadata: { source: "recruit-chat", sms_consent: true },
+      metadata: { source: "finder-chat", sms_consent: true },
     });
   });
 
@@ -668,7 +668,7 @@ describe("request_counselor", () => {
       {
         type: "task",
         title: "Talk to kai@example.edu",
-        comment: "Aid appeal\n\n…\n\nHanded over by Recruit (AI).",
+        comment: "Aid appeal\n\n…\n\nHanded over by Finder (AI).",
         schedule_from: NOW.toISOString(),
         person: fake.rows.persons[0].id,
         owner: 44,

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-/** Google's and Meta's tag scripts, and every host their tags report to (lib/recruit/ad-tags.ts). */
+/** Google's and Meta's tag scripts, and every host their tags report to (lib/finder/ad-tags.ts). */
 const SCRIPTS = /^https:\/\/(www\.googletagmanager\.com\/gtag\/js|connect\.facebook\.net\/)/;
 const VENDORS =
   /^https:\/\/([a-z0-9-]+\.)*(googletagmanager|google-analytics|googleadservices|googlesyndication|doubleclick|google|facebook)\.(com|net)\//;

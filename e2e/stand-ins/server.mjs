@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm e2e:stand-ins — test-only stand-ins for recruit's third parties (FR-272), never shipped:
+// pnpm e2e:stand-ins — test-only stand-ins for finder's third parties (FR-272), never shipped:
 // `/apify` offers the scrapers its address names, as Apify's connector does, over the synthetic
 // people in fixtures/; `/firecrawl` a web search and a page reader over fixtures/firecrawl.json;
 // `/mail` records each send instead of sending. Each writes what it was asked to
@@ -38,7 +38,7 @@ const links = (description) => ({
 const count = (description) => ({ type: "integer", minimum: 1, description });
 const input = (properties) => ({ type: "object", properties });
 
-/** recruit's `FINDING_ACTORS`; `profile` finds the handles a call that reads profiles names. */
+/** finder's `FINDING_ACTORS`; `profile` finds the handles a call that reads profiles names. */
 const SCRAPER_TOOLS = {
   "apify/instagram-scraper": {
     description: "Instagram Scraper: profiles, posts, hashtags and places from Instagram.",
@@ -281,7 +281,7 @@ function respond(path, url, key, { method, params = {} }) {
         protocolVersion:
           typeof params.protocolVersion === "string" ? params.protocolVersion : "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "recruit-e2e-stand-ins", version: "1.0.0" },
+        serverInfo: { name: "finder-e2e-stand-ins", version: "1.0.0" },
       },
     };
   if (method === "ping") return { result: {} };

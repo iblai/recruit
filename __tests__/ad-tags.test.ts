@@ -10,7 +10,7 @@ import {
   tagGate,
   tagKinds,
   viewCalls,
-} from "@/lib/recruit/ad-tags";
+} from "@/lib/finder/ad-tags";
 
 const ATTACKS = [
   `G-ABC123'`,
@@ -112,7 +112,7 @@ describe("the consent gate (brand-09, pub-31)", () => {
   });
 
   it("keeps the choice per platform", () => {
-    expect(choiceKey("acme")).toBe("recruit:ad-tags:acme");
+    expect(choiceKey("acme")).toBe("finder:ad-tags:acme");
     expect(choiceKey("acme")).not.toBe(choiceKey("other"));
   });
 });

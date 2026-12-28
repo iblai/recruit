@@ -9,8 +9,8 @@ import { PersonAvatar } from "@/components/crm/people/person-avatar";
 import { useSession } from "@/hooks/use-session";
 import { formatDate, sortTags } from "@/lib/crm/format";
 import type { Person } from "@/lib/crm/types";
-import { readMeta } from "@/lib/recruit/fields";
-import { lifecycleLabel } from "@/lib/recruit/vocabulary";
+import { readMeta } from "@/lib/finder/fields";
+import { lifecycleLabel } from "@/lib/finder/vocabulary";
 import { cn } from "@/lib/utils";
 
 /** The columns after Name and Stage; a school's Prospects tab shows fewer. */

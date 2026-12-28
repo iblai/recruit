@@ -4,7 +4,7 @@ import { expect, type BrowserContext, type Locator, type Page } from "@playwrigh
 
 export const APP_HOST = process.env.APP_HOST || "http://localhost:3000";
 export const APP = new URL(APP_HOST).origin;
-/** Recruit's one address, the build's NEXT_PUBLIC_APP_URL (e2e/playwright.config.ts). */
+/** Finder's one address, the build's NEXT_PUBLIC_APP_URL (e2e/playwright.config.ts). */
 export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || APP_HOST).replace(/\/+$/, "");
 export const MAIN = process.env.NEXT_PUBLIC_MAIN_TENANT_KEY || "main";
 
@@ -34,7 +34,7 @@ export const PAGES = [
 export const ADMIN_PAGES = [
   "/conversations",
   "/scoreboard",
-  "/recruit",
+  "/finder",
   "/settings",
   "/admin/users",
 ];
@@ -48,14 +48,14 @@ export async function visit(page: Page, url: string) {
   await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
 }
 
-/** Answers a navigation off recruit's origin that a test only inspects. */
+/** Answers a navigation off finder's origin that a test only inspects. */
 export const STUB = { contentType: "text/html", body: "<title>stub</title>" };
 
 /** The sign-in app's page at `path`. */
 export const signInApp = (path: string) => (url: URL) =>
   url.origin !== APP && url.pathname === path;
 
-/** The platform memberships read, by recruit and by the SDK. */
+/** The platform memberships read, by finder and by the SDK. */
 export const MEMBERSHIPS = /\/api\/core\/users\/platforms\/\?/;
 
 /** Opens `/` and lands on the user's platform; returns its key. */
@@ -92,7 +92,7 @@ export function sessionPayload(page: Page, tenant?: string): Promise<string> {
 export const landing = (data: string, query = "") =>
   `${APP_HOST}/sso-login-complete?${query}${query ? "&" : ""}data=${encodeURIComponent(data)}`;
 
-/** Recruit's local storage in this context. */
+/** Finder's local storage in this context. */
 export async function appStorage(context: BrowserContext): Promise<Record<string, string>> {
   const { origins } = await context.storageState();
   const entries = origins.find((o) => o.origin === APP)?.localStorage ?? [];

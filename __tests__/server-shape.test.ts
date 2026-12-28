@@ -7,7 +7,7 @@ const ROOT = join(__dirname, "..");
 const SOURCE_DIRS = ["app", "components", "lib", "hooks", "providers", "store"];
 const ROUTE_HANDLERS = [
   "app/api/mcp/[tenantKey]/route.ts",
-  "app/api/mcp/[tenantKey]/recruit/route.ts",
+  "app/api/mcp/[tenantKey]/finder/route.ts",
 ];
 const PUBLIC_PAGES = [
   "app/(public)/p/[tenantKey]/[slug]/page.tsx",

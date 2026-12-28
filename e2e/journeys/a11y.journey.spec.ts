@@ -18,7 +18,7 @@ import {
   visit,
 } from "../fixtures/session";
 
-/** Recruit's rows and their pages, the admin rows last. */
+/** Finder's rows and their pages, the admin rows last. */
 const ROWS = [
   ["Home", ""],
   ["Funnel", "/dashboard"],
@@ -31,12 +31,12 @@ const ROWS = [
   ["Needs you", "/needs-you"],
   ["Conversations", "/conversations"],
   ["Scoreboard", "/scoreboard"],
-  ["Recruit", "/recruit"],
+  ["Finder", "/finder"],
   ["Settings", "/settings"],
 ] as const;
 const ERRORS = ["/error/400", "/error/403", "/error/404", "/error/500"];
 const OVERVIEW = /\/api\/crm\/overview\/(\?|$)/;
-const SCOPE_TITLE = "Recruit can’t open this platform’s CRM";
+const SCOPE_TITLE = "Finder can’t open this platform’s CRM";
 const REFUSAL = {
   status: 503,
   json: {
@@ -49,7 +49,7 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const url = (org: string, path = "") => `${APP_HOST}${home(org)}${path}`;
 const mainNav = (page: Page) => page.getByRole("navigation", { name: "Main navigation" });
 const focused = (page: Page) => page.locator(":focus");
-// Recruit's own titles: the SDK chat's welcome heading is an h1 of its own (spec, Waiting).
+// Finder's own titles: the SDK chat's welcome heading is an h1 of its own (spec, Waiting).
 const h1 = (page: Page) =>
   page
     .getByRole("heading", { level: 1 })
@@ -76,7 +76,7 @@ async function collapse(page: Page) {
   );
 }
 
-/** The name recruit gives the platform: its own, else "Platform <key>" (lib/iblai/platform-name.ts). */
+/** The name finder gives the platform: its own, else "Platform <key>" (lib/iblai/platform-name.ts). */
 function platformNameOf(page: Page, org: string): Promise<string> {
   return page.evaluate((key) => {
     const all = JSON.parse(localStorage.getItem("tenants") ?? "[]") as Record<string, string>[];

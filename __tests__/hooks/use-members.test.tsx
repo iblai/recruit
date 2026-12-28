@@ -35,7 +35,7 @@ beforeEach(() => {
     asked.push(`${url.pathname.replace(/^.*\/api\/crm/, "")}${url.search}`);
     const query = url.searchParams.get("query") ?? "";
     const body = url.pathname.endsWith("/overview/")
-      ? { app: "recruit" }
+      ? { app: "finder" }
       : {
           count: 4,
           next_page: null,

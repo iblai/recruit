@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { PublicChat } from "@/components/chat/public-chat";
-import { chatMetadata, readPublicChat } from "@/lib/recruit/public-chat";
+import { chatMetadata, readPublicChat } from "@/lib/finder/public-chat";
 import { forwardedSettings } from "@/lib/security/policy";
 import messages from "@/messages/en.json";
 
@@ -42,7 +42,7 @@ export async function generateMetadata({
 }
 
 /**
- * `/chat/<platform>` (FR-131): Recruit for a visitor, no sign-in. `?page=<slug>` tells it which
+ * `/chat/<platform>` (FR-131): Finder for a visitor, no sign-in. `?page=<slug>` tells it which
  * published page the visitor came from, `&frame=page` that the chat sits inside that page.
  */
 export default async function PublicChatPage({

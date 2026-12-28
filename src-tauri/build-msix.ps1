@@ -26,7 +26,7 @@ $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectRoot = Resolve-Path "$ScriptDir\.."
 $TauriDir = $ScriptDir
-$AppName = "ibl-recruit"
+$AppName = "ibl-finder"
 
 # Map Architecture to Rust target triple
 $RustTargetMap = @{

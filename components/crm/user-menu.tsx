@@ -68,7 +68,7 @@ export function UserMenu({ onCredits }: { onCredits?: () => void }) {
       showPlatformName
       helpCenterUrl={config.helpCenterUrl()}
       enableGravatarOnProfilePic={config.enableGravatarOnProfilePic()}
-      currentSPA="recruit"
+      currentSPA="finder"
       currentPlan=""
       metadata={
         metadata as

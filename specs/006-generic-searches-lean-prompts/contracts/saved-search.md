@@ -1,7 +1,7 @@
 # Contract: a saved search
 
 A saved search is still one task of the Chief of Staff on the platform, made and read through the
-calls feature 001 uses (`lib/recruit/schedule.ts`, `components/recruit/settings/saved-searches.tsx`).
+calls feature 001 uses (`lib/finder/schedule.ts`, `components/finder/settings/saved-searches.tsx`).
 This feature changes what it is made from and how it is read back.
 
 ## The form
@@ -52,7 +52,7 @@ Channels: <the chosen channels>. Where to look: <where to look, or "public hasht
 
 - It is a run's own request, not the agent's standing instructions, so it names the tool the run
   ends with (contract `instructions.md`).
-- The first line is how recruit reads the search back. Who to look for holds no line break, so the
+- The first line is how finder reads the search back. Who to look for holds no line break, so the
   line is whole.
 - "at most 50 results a call, public posts only" is the phrase feature 001's sched-11 reads in a
   search's request, kept.
@@ -75,7 +75,7 @@ isn't shown.
 
 - A page that fails shows the platform's message, as today, and never a shorter list.
 - **A search that is turned off isn't listed** (srch-14). `enabled` is what drops the tasks Run
-  now spent. Nothing in recruit turns a search off, and neither does the platform's task list
+  now spent. Nothing in finder turns a search off, and neither does the platform's task list
   below the card, which lists, makes and deletes tasks (research R7). One turned off some other
   way still shows in that list, and is deleted there.
 
@@ -102,15 +102,15 @@ to 300 characters. The task it files is titled `People found: <criteria>` (contr
 
 ## The first message's closing line
 
-`dmLine` (`lib/recruit/found.ts`):
+`dmLine` (`lib/finder/found.ts`):
 
 ```text
-This is the recruiter team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.
+This is the outreach team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.
 ```
 
 - Beside it, `found.ts` gives a closing line as it read before this feature: the same line with
-  "the admissions team" where "the recruiter team" stands, and nothing for any other line.
-- `withLine(body, line)` (`lib/recruit/follow-ups.ts`) keeps its two arguments. It takes the line
+  "the admissions team" where "the outreach team" stands, and nothing for any other line.
+- `withLine(body, line)` (`lib/finder/follow-ups.ts`) keeps its two arguments. It takes the line
   and the line as it read before out of the text, wherever they stand, and puts the line at the
   foot once. An email's line has no earlier wording, so nothing else changes.
 - A draft's stored text is not rewritten. Its review (`follow-up-dialog.tsx`) shows it in the

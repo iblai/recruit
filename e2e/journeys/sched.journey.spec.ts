@@ -34,7 +34,7 @@ import {
   shortlistsSince,
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { PLATFORMS, shortlistOf } from "../../lib/recruit/found";
+import { PLATFORMS, shortlistOf } from "../../lib/finder/found";
 import {
   OUTREACH_PROMPT,
   OUTREACH_TASK,
@@ -42,7 +42,7 @@ import {
   findingPrompt,
   findingTitle,
   type SavedSearch,
-} from "../../lib/recruit/schedule";
+} from "../../lib/finder/schedule";
 
 const NO_ZONE = "Set the school’s time zone in Settings → Schedule first.";
 const TASKS = /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/periodic-agents\/$/;
@@ -501,7 +501,7 @@ test.describe("Journey 25: Settings → Schedule — saved searches", () => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);

@@ -1,6 +1,6 @@
 /**
  * Journey 31 — Branding and ad tags (US21): Settings → Branding as an admin in Admin mode, and a
- * published page as a signed-out visitor deciding on the school's tags. Recruit's settings a test
+ * published page as a signed-out visitor deciding on the school's tags. Finder's settings a test
  * changes are put back; pages and the prospects a sign-up files are `E2E`-named and swept. Google's
  * and Meta's scripts are held back at the network boundary: the journeys read what the page told
  * its tags, and nothing reaches Google or Meta.
@@ -12,8 +12,8 @@ import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import { pollShowing } from "../fixtures/kept";
 import { APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
 import { STAFF_LOOKUPS, withoutChat } from "../fixtures/visitor";
-import { choiceKey } from "../../lib/recruit/ad-tags";
-import { readRecruitSettings } from "../../lib/recruit/org-settings";
+import { choiceKey } from "../../lib/finder/ad-tags";
+import { readFinderSettings } from "../../lib/finder/org-settings";
 
 const NO_BRANDING = { institutionName: null, logoUrl: null, accentColor: null, contactEmail: null };
 const METADATA = /\/api\/core\/orgs\/[^/]+\/metadata\//;
@@ -40,7 +40,7 @@ const brandingTab = () => `${APP_HOST}${home(org)}/settings?tab=branding`;
 const pub = (slug: string) => `${APP_HOST}/p/${encodeURIComponent(org)}/${slug}`;
 const field = (page: Page, label: string) => main(page).getByLabel(label, { exact: true });
 const ads = (page: Page) => main(page).getByRole("region", { name: "Ad measurement" });
-const stored = async () => readRecruitSettings((await crm.publicSettings()).metadata);
+const stored = async () => readFinderSettings((await crm.publicSettings()).metadata);
 
 /** Opens Settings › Branding and waits for its settings, which the platform may throttle. */
 async function openBranding(page: Page) {

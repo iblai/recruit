@@ -76,13 +76,13 @@ const signedIn = () => !!(localStorage.getItem("axd_token") || localStorage.getI
 const onPlatform = (url: URL) =>
   url.href.startsWith(APP_HOST) && url.pathname.startsWith("/platform/");
 
-/** Recruit's own local storage in a kept state. */
+/** Finder's own local storage in a kept state. */
 function appItems(state: State): Record<string, string> {
   const entries = state.origins.find((o) => o.origin === APP)?.localStorage ?? [];
   return Object.fromEntries(entries.map((e) => [e.name, e.value]));
 }
 
-/** The accounts a kept state's storage names, at any of recruit's addresses. */
+/** The accounts a kept state's storage names, at any of finder's addresses. */
 function usersOf(state: State): string[] {
   return state.origins.flatMap(({ localStorage }) => {
     const data = localStorage.find((e) => e.name === "userData")?.value;
@@ -107,7 +107,7 @@ function keptState(account: Account, email: string): State | null {
   return null;
 }
 
-/** Both of recruit's tokens in `state` outlast `until`. */
+/** Both of finder's tokens in `state` outlast `until`. */
 function lasting(state: State, until: number) {
   const items = appItems(state);
   const outlasts = (expires: string | undefined) => Date.parse(expires ?? "") > until;
@@ -119,7 +119,7 @@ function lasting(state: State, until: number) {
   );
 }
 
-/** Opens recruit: signed in when the sign-in app's own session hands it new tokens, else its form. */
+/** Opens finder: signed in when the sign-in app's own session hands it new tokens, else its form. */
 async function opened(page: Page): Promise<"signed in" | "form"> {
   await page.goto(APP_HOST, { waitUntil: "domcontentloaded", timeout: 30_000 });
   const form = page
@@ -181,12 +181,12 @@ async function refusal(page: Page, box: Locator, email: string): Promise<string>
       "not store its password: ask your ibl.ai operator to let the user API set passwords."
     );
   return origin === APP
-    ? `Signed in, but recruit stopped at ${pathname} instead of a platform page.`
+    ? `Signed in, but finder stopped at ${pathname} instead of a platform page.`
     : `Sign-in did not return to ${APP_HOST} (stopped at ${origin}${pathname}): the platform must ` +
         "allow it as a sign-in return (/iblai-vibe-connect --origin adds it).";
 }
 
-/** Sends the password once and waits for recruit's platform page. */
+/** Sends the password once and waits for finder's platform page. */
 async function sendPassword(page: Page, box: Locator, email: string, password: string) {
   await page
     .locator(EMAIL_FIELD)
@@ -273,7 +273,7 @@ async function walkFirstRun(page: Page) {
   await expect(name.or(sector).or(invite).or(home).first()).toBeVisible({ timeout: 90_000 });
   if (await home.isVisible()) return;
   if (await name.isVisible()) {
-    await name.fill("E2E Recruit");
+    await name.fill("E2E Finder");
     await page.getByRole("button", { name: "Continue" }).click();
   }
   await expect(sector.or(invite).first()).toBeVisible({ timeout: 30_000 });
@@ -302,7 +302,7 @@ async function establish(browser: Browser, account: Account): Promise<string> {
   }
   const kept = keptState(account, email);
   if (kept && lasting(kept, Date.now() + A_RUN)) return stateOf(account);
-  // Without recruit's own storage, the SDK asks the sign-in app, whose session the state keeps.
+  // Without finder's own storage, the SDK asks the sign-in app, whose session the state keeps.
   const storageState = kept && {
     ...kept,
     origins: kept.origins.filter((o) => o.origin !== APP),

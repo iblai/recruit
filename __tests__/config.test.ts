@@ -58,12 +58,12 @@ describe("hosted iblai.app defaults", () => {
     expect(config.platformBaseDomain()).toBe("iblai.app");
     expect(config.baseWsUrl()).toBe("wss://asgi.data.iblai.app");
     expect(config.legacyLmsUrl()).toBe("https://learn.iblai.app");
-    expect(config.appName()).toBe("ibl.ai/recruit");
+    expect(config.appName()).toBe("ibl.ai/finder");
     expect(config.supportEmail()).toBe("support@ibl.ai");
-    expect(config.documentationUrl()).toBe("https://github.com/iblai/recruit#readme");
+    expect(config.documentationUrl()).toBe("https://github.com/iblai/finder#readme");
     expect(config.helpCenterUrl()).toBe("https://ibl.ai/support");
     expect(config.osUrl()).toBe("https://os.ibl.ai");
-    expect(config.tauriCustomScheme()).toBe("iblai-recruit");
+    expect(config.tauriCustomScheme()).toBe("iblai-finder");
     expect(config.defaultCurrency()).toBe("USD");
     expect(config.defaultAgentId()).toBe("");
     expect(config.enableRBAC()).toBe(false);
@@ -113,10 +113,10 @@ describe("build-time overrides", () => {
   });
 });
 
-describe("recruit's one address (FR-017)", () => {
+describe("finder's one address (FR-017)", () => {
   it("is NEXT_PUBLIC_APP_URL without trailing slashes", async () => {
-    const config = await loadConfig({ NEXT_PUBLIC_APP_URL: "https://recruit.example.edu///" });
-    expect(config.appUrl()).toBe("https://recruit.example.edu");
+    const config = await loadConfig({ NEXT_PUBLIC_APP_URL: "https://finder.example.edu///" });
+    expect(config.appUrl()).toBe("https://finder.example.edu");
   });
 
   it("fails loudly when it isn't set", async () => {

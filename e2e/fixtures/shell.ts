@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 /**
- * The Tauri shell, stood in for in the browser: the commands recruit and the SDK ask it, answered
+ * The Tauri shell, stood in for in the browser: the commands finder and the SDK ask it, answered
  * as a build would answer them, and any other refused. Installed before the page's scripts run, so
  * `lib/iblai/native.ts` reads it at start as it reads the shell.
  */

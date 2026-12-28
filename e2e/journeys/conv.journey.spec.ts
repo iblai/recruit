@@ -1,5 +1,5 @@
 /**
- * Journey 28 — Conversations (US19): Recruit's chats for an admin in Admin mode, one conversation
+ * Journey 28 — Conversations (US19): Finder's chats for an admin in Admin mode, one conversation
  * opened from a handoff, from a prospect's tab or by its address, and the community platform's
  * sample. A transcript's turns, which only a visitor's chat with the model makes, are stood in for
  * at the network boundary; handoffs and prospects are seeded through the platform, `E2E`-named and
@@ -10,10 +10,10 @@ import { test, expect, allowConsole } from "../fixtures/test";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import { seeSettings } from "../fixtures/agents";
 import { APP_HOST, MAIN, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
-import { recruitOf } from "../fixtures/visitor";
+import { finderOf } from "../fixtures/visitor";
 import { formatDateTime } from "../../lib/crm/format";
 import type { Person } from "../../lib/crm/types";
-import { sampleChats } from "../../lib/recruit/sample/chats";
+import { sampleChats } from "../../lib/finder/sample/chats";
 
 // Matched against a request's address and a console error's bare source alike.
 const DETAILS = /\/api\/analytics\/messages\/details\//;
@@ -59,12 +59,12 @@ test.afterAll(async ({ browser }) => {
 });
 
 test.describe("Journey 28: Conversations — the list", () => {
-  test("conv-01: for an admin in Admin mode with Recruit set up, Conversations shows the platform’s list of Recruit’s chats", async ({
+  test("conv-01: for an admin in Admin mode with Finder set up, Conversations shows the platform’s list of Finder’s chats", async ({
     page,
   }) => {
-    // Setup runs every step against the platform when it has no Recruit yet.
+    // Setup runs every step against the platform when it has no Finder yet.
     test.slow();
-    const agent = await recruitOf(page, crm, org);
+    const agent = await finderOf(page, crm, org);
     const listed = page.waitForResponse(
       (r) => {
         const url = new URL(r.url());
@@ -74,7 +74,7 @@ test.describe("Journey 28: Conversations — the list", () => {
     );
     await visit(page, at(org, "/conversations"));
     const answer = await listed;
-    expect(answer.ok(), "the platform's list of Recruit's chats").toBe(true);
+    expect(answer.ok(), "the platform's list of Finder's chats").toBe(true);
     const { results = [] } = (await answer.json()) as { results?: unknown[] };
     // The SDK's history list, one row a chat the platform answered.
     if (results.length)
@@ -87,19 +87,19 @@ test.describe("Journey 28: Conversations — the list", () => {
       await expect(main(page).getByText("No conversations found", { exact: true })).toBeVisible();
   });
 
-  test("conv-02: with Recruit not set up, Conversations says “Recruit is not set up yet” / “An admin sets it up under Recruit.”", async ({
+  test("conv-02: with Finder not set up, Conversations says “Finder is not set up yet” / “An admin sets it up under Finder.”", async ({
     page,
   }) => {
-    await seeSettings(page, (recruit) => {
+    await seeSettings(page, (finder) => {
       for (const key of ["studentAgentId", "studentMcpServerId", "studentSetupCompletedAt"])
-        delete recruit[key];
+        delete finder[key];
     });
     await visit(page, at(org, "/conversations"));
     await expect(
-      main(page).getByRole("heading", { level: 2, name: "Recruit is not set up yet" }),
+      main(page).getByRole("heading", { level: 2, name: "Finder is not set up yet" }),
     ).toBeVisible();
     await expect(
-      main(page).getByText("An admin sets it up under Recruit.", { exact: true }),
+      main(page).getByText("An admin sets it up under Finder.", { exact: true }),
     ).toBeVisible();
   });
 
@@ -147,7 +147,7 @@ test.describe("Journey 28: Conversations — a transcript", () => {
     // A browser in French: the start time stays in English.
     test.use({ locale: "fr-FR" });
 
-    test("conv-05: Open conversation on a handoff shows the whole conversation — the visitor’s and Recruit’s turns, “From: <sources>”, “Did: <actions>”, the start time in English — and hides the context Recruit was given", async ({
+    test("conv-05: Open conversation on a handoff shows the whole conversation — the visitor’s and Finder’s turns, “From: <sources>”, “Did: <actions>”, the start time in English — and hides the context Finder was given", async ({
       page,
     }) => {
       const session = `e2e-conv-${run}-${++serial}`;
@@ -156,7 +156,7 @@ test.describe("Journey 28: Conversations — a transcript", () => {
       const turns = [
         {
           human: `What do I need to apply to the nursing program?\n${context}`,
-          ai: "I’m Recruit, an AI agent. The nursing program asks for biology and chemistry.",
+          ai: "I’m Finder, an AI agent. The nursing program asks for biology and chemistry.",
           documents: [
             { title: "E2E Undergraduate catalog" },
             { title: "E2E Admissions deadlines" },
@@ -194,7 +194,7 @@ test.describe("Journey 28: Conversations — a transcript", () => {
         timeout: 30_000,
       });
       await expect(main(page).getByText("Visitor", { exact: true })).toHaveCount(2);
-      await expect(main(page).getByText("Recruit", { exact: true })).toHaveCount(2);
+      await expect(main(page).getByText("Finder", { exact: true })).toHaveCount(2);
       for (const said of [
         "What do I need to apply to the nursing program?",
         "Can I talk to someone about aid?",
@@ -213,7 +213,7 @@ test.describe("Journey 28: Conversations — a transcript", () => {
     page,
   }) => {
     const chats = [`e2e-chat-${run}-a`, `e2e-chat-${run}-b`];
-    // As Recruit's tools link a visitor's chats to their record.
+    // As Finder's tools link a visitor's chats to their record.
     const person = await crm.call<Person>("POST", "/persons/", {
       name: name("Chatted"),
       metadata: { conversations: chats },

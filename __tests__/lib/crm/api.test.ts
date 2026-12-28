@@ -34,16 +34,16 @@ let answer: (call: Call) => Response | Promise<Response>;
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** A platform that keeps apps apart: its reads hold only recruit's rows, its writes succeed. */
+/** A platform that keeps apps apart: its reads hold only finder's rows, its writes succeed. */
 const keepsApart = (call: Call) =>
   call.method === "DELETE"
     ? new Response(null, { status: 204 })
     : json({
         id: 1,
-        app: "recruit",
+        app: "finder",
         count: 1,
         next_page: null,
-        results: [{ id: 1, app: "recruit" }],
+        results: [{ id: 1, app: "finder" }],
       });
 
 /** The browser on `pathname`, with the session's storage. */
@@ -210,7 +210,7 @@ const CALLS: [endpoint: string, arg: unknown, request: string][] = [
 ];
 
 describe("the CRM client", () => {
-  it("sends every call to the platform's path with the session token and recruit's scope", async () => {
+  it("sends every call to the platform's path with the session token and finder's scope", async () => {
     freshPlatform();
     const { store } = newStore();
     const requests: string[] = [];
@@ -220,13 +220,13 @@ describe("the CRM client", () => {
     }
     expect(requests).toEqual(CALLS.map(([endpoint, , request]) => `${endpoint}: ${request}`));
     expect(Object.keys(crmApi.endpoints)).toHaveLength(CALLS.length);
-    expect(calls.every((c) => c.app === "recruit" && c.token === "Token t0k3n")).toBe(true);
+    expect(calls.every((c) => c.app === "finder" && c.token === "Token t0k3n")).toBe(true);
     expect(calls.find((c) => c.path === "/persons/p1/invite/")?.body).toEqual({});
     expect(calls.find((c) => c.path === "/deals/301/metadata/")?.body).toEqual({ term: null });
   });
 });
 
-describe("recruit's scope (FR-005, err-11)", () => {
+describe("finder's scope (FR-005, err-11)", () => {
   it("is asked once a visit, before the first list, and kept per platform", async () => {
     freshPlatform();
     const { store } = newStore();
@@ -302,7 +302,7 @@ describe("on the community platform (FR-220)", () => {
     const page = (await run(store, "listPersons", { page_size: 5 })) as { count: number };
     // The seed's twelve and spec 003's five enrolled students.
     expect(page.count).toBe(17);
-    expect(await run(store, "getOverview")).toMatchObject({ app: "recruit" });
+    expect(await run(store, "getOverview")).toMatchObject({ app: "finder" });
     await expect(run(store, "getPerson", "nope")).rejects.toEqual({ status: 404, detail: "" });
     expect(seen).not.toContainEqual(setOpenPricingModal(true));
     expect(calls).toEqual([]);

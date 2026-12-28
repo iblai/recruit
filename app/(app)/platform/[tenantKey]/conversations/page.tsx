@@ -9,20 +9,20 @@ import { useBreadcrumbs } from "@/components/crm/breadcrumbs";
 import { EmptyState } from "@/components/crm/empty-state";
 import { PageHeader } from "@/components/crm/page-header";
 import { LoadingScreen } from "@/components/loading-screen";
-import { AgentFrame } from "@/components/recruit/agent-frame";
+import { AgentFrame } from "@/components/finder/agent-frame";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { formatDateTime } from "@/lib/crm/format";
-import { sampleChats } from "@/lib/recruit/sample/chats";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import { sampleChats } from "@/lib/finder/sample/chats";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 
-/** Conversations (FR-210, conv-01 to conv-04): every chat Recruit had, as the platform lists them. */
+/** Conversations (FR-210, conv-01 to conv-04): every chat Finder had, as the platform lists them. */
 export default function ConversationsPage() {
   const t = useTranslations("conversations");
   const tn = useTranslations("nav");
   const { href } = useSession();
   const sample = useSampleMode();
-  const { settings, isLoading } = useRecruitSettings();
+  const { settings, isLoading } = useFinderSettings();
   const [chats] = useState(() => sampleChats(new Date()));
   useBreadcrumbs([{ label: tn("conversations"), href: href("/conversations") }]);
   const agentId = settings.studentAgentId ?? "";
@@ -57,7 +57,7 @@ export default function ConversationsPage() {
       ) : agentId ? (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto bg-white">
           <AgentFrame agentId={agentId}>
-            <AgentHistoryTab currentSPA="recruit" />
+            <AgentHistoryTab currentSPA="finder" />
           </AgentFrame>
         </div>
       ) : (

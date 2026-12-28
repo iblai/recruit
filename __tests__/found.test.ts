@@ -21,9 +21,9 @@ import {
   shortlistOf,
   uniqueIdOf,
   webLink,
-} from "@/lib/recruit/found";
-import { FINDING_ACTORS } from "@/lib/recruit/connectors";
-import { contactRefusal, followUpOf } from "@/lib/recruit/follow-ups";
+} from "@/lib/finder/found";
+import { FINDING_ACTORS } from "@/lib/finder/connectors";
+import { contactRefusal, followUpOf } from "@/lib/finder/follow-ups";
 
 const maya = {
   name: "Maya Park",
@@ -202,7 +202,7 @@ describe("a found person", () => {
 
   it("gets a line saying who writes, where they were seen, and how to stop", () => {
     expect(dmLine("Northfield University", "reddit")).toBe(
-      "This is the recruiter team at Northfield University. We saw your public post on Reddit. If you would rather not hear from us, say so and we will not message you again.",
+      "This is the outreach team at Northfield University. We saw your public post on Reddit. If you would rather not hear from us, say so and we will not message you again.",
     );
   });
 });
@@ -506,9 +506,9 @@ describe("the closing line as it read before", () => {
   it("is the same line with the team's earlier name, for each channel", () => {
     for (const p of PLATFORMS) {
       const line = dmLine("Northfield University", p);
-      expect(line).toMatch(/^This is the recruiter team at Northfield University\. /);
+      expect(line).toMatch(/^This is the outreach team at Northfield University\. /);
       expect(lineBefore(line)).toBe(
-        line.replace("This is the recruiter team at ", "This is the admissions team at "),
+        line.replace("This is the outreach team at ", "This is the admissions team at "),
       );
     }
   });
@@ -516,6 +516,6 @@ describe("the closing line as it read before", () => {
   it("is nothing for a line that had no earlier wording", () => {
     expect(lineBefore("")).toBe("");
     expect(lineBefore("This message is from Northfield. We found your address…")).toBe("");
-    expect(lineBefore("PS: This is the recruiter team at Northfield.")).toBe("");
+    expect(lineBefore("PS: This is the outreach team at Northfield.")).toBe("");
   });
 });

@@ -12,7 +12,7 @@ import { chiefOf, platformOf, withoutChief } from "../fixtures/agents";
 import { APP, APP_HOST, APP_URL, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
 import { formatNumber } from "../../lib/crm/format";
 import type { CrmOverview, Paginated, Person, WebForm } from "../../lib/crm/types";
-import { sampleResponse } from "../../lib/recruit/sample/respond";
+import { sampleResponse } from "../../lib/finder/sample/respond";
 
 const METADATA = /\/api\/core\/orgs\/[^/]+\/metadata\/(\?|$)/;
 const OVERVIEW = /\/api\/crm\/overview\//;
@@ -20,9 +20,9 @@ const PERMISSIONS = /\/api\/core\/rbac\/permissions\/check\//;
 const SETUP_CALLS =
   /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/(mentors\/[^/]+\/settings|mentor-with-settings)\//;
 const NONE = { count: 0, next_page: null, previous_page: null, results: [] };
-const REACHABLE = "The platform can reach recruit’s tools over https.";
+const REACHABLE = "The platform can reach finder’s tools over https.";
 const UNREACHABLE =
-  "The platform can’t reach recruit’s tools over https, so the Chief of Staff would get no tools.";
+  "The platform can’t reach finder’s tools over https, so the Chief of Staff would get no tools.";
 const WIDE = { width: 1440, height: 900 };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -196,7 +196,7 @@ test.describe("Journey 11: Home — the conversation", () => {
     page,
   }) => {
     // The panel was left open on another page.
-    await page.addInitScript(() => localStorage.setItem("recruit.assistant.open", "1"));
+    await page.addInitScript(() => localStorage.setItem("finder.assistant.open", "1"));
     await visit(page, homeUrl(org));
     await expect(toggle(page)).toHaveCount(0);
     await expect(panel(page)).toHaveCount(0);
@@ -274,13 +274,13 @@ test.describe("Journey 11: Home — today's brief", () => {
     await today.click();
     await expect(brief(page)).toBeHidden();
     await expect(today).toHaveAttribute("aria-pressed", "false");
-    expect(await page.evaluate(() => localStorage.getItem("recruit.home.brief"))).toBe("0");
+    expect(await page.evaluate(() => localStorage.getItem("finder.home.brief"))).toBe("0");
     await page.reload();
     await expect(today).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
     await expect(brief(page)).toBeHidden();
     await today.click();
     await expect(brief(page)).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("recruit.home.brief"))).toBe("1");
+    expect(await page.evaluate(() => localStorage.getItem("finder.home.brief"))).toBe("1");
   });
 
   test("home-07: the brief shows Open applications, Due today with “N overdue”, Prospects and Live landing pages, each linking to its list", async ({
@@ -492,11 +492,11 @@ test.describe("Journey 11: Home — the setup card", () => {
       () => (window as unknown as { e2eSetupLog: string[] }).e2eSetupLog,
     );
     expect(log[0]).toMatch(/^(Agent \S+ is there: using it\.|Made the agent \S+\.)$/);
-    expect(log).toContain("Gave it recruit’s prompt and settings.");
+    expect(log).toContain("Gave it finder’s prompt and settings.");
     expect(log).toContain(
       APP_URL.startsWith("https://")
         ? "Wired the tools to the agent."
-        : "No tools: the platform can’t reach recruit’s tools over https.",
+        : "No tools: the platform can’t reach finder’s tools over https.",
     );
     expect(log.at(-1)).toBe("Saved the setup for every member.");
   });

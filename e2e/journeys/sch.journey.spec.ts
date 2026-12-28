@@ -524,7 +524,7 @@ test.describe("Journey 10: Schools — a school’s record", () => {
     await expect(panel.getByText("2 prospects", { exact: true })).toBeVisible();
   });
 
-  test("sch-13: a school with no prospects says “No prospects from here yet” and “Add the students you are recruiting from <school>…”", async ({
+  test("sch-13: a school with no prospects says “No prospects from here yet” and “Add the students you are reaching at <school>…”", async ({
     page,
   }) => {
     const empty = await school("Empty");
@@ -533,7 +533,7 @@ test.describe("Journey 10: Schools — a school’s record", () => {
       main(page).getByRole("heading", { name: "No prospects from here yet" }),
     ).toBeVisible();
     await expect(
-      main(page).getByText(`Add the students you are recruiting from ${empty.name}`),
+      main(page).getByText(`Add the students you are reaching at ${empty.name}`),
     ).toBeVisible();
     await expect(tabPanel(main(page)).getByRole("button", { name: "Add prospect" })).toBeVisible();
   });

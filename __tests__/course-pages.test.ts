@@ -9,7 +9,7 @@ import {
   toWebForm,
   validateLandingPage,
   type PageCourse,
-} from "@/lib/recruit/landing-pages";
+} from "@/lib/finder/landing-pages";
 
 const now = new Date("2026-12-02T20:00:00Z");
 const course: PageCourse = {
@@ -39,7 +39,7 @@ describe("a taster course on a landing page (FR-111)", () => {
     expect(back.course).toEqual(course);
     expect(back.extra).toEqual({});
     expect(back.dealExtra).toEqual({});
-    const served = { app: "recruit", ...form } as unknown as PublicWebForm;
+    const served = { app: "finder", ...form } as unknown as PublicWebForm;
     expect(fromPublicWebForm(served).course).toEqual(course);
   });
 

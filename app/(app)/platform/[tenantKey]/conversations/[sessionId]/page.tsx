@@ -15,8 +15,8 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { useSampleMode } from "@/hooks/use-sample-mode";
 import { useSession } from "@/hooks/use-session";
 import { formatDateTime } from "@/lib/crm/format";
-import { sampleChat, type SampleTurn } from "@/lib/recruit/sample/chats";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import { sampleChat, type SampleTurn } from "@/lib/finder/sample/chats";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 
 // The platform keeps the context it appended to a visitor's message; a reader doesn't need it (conv-05).
 const said = (text: string) =>
@@ -26,7 +26,7 @@ const named = (list: { title?: string | null; source?: string | null; name?: str
 
 /**
  * One conversation as a counselor reads it before stepping in (conv-05 to conv-09): what was asked,
- * what Recruit answered, from which sources, and what it did.
+ * what Finder answered, from which sources, and what it did.
  */
 export default function ConversationPage() {
   const t = useTranslations("conversations");
@@ -36,7 +36,7 @@ export default function ConversationPage() {
   const { tenantKey, href } = useSession();
   const { adminMode } = useAdminMode();
   const sample = useSampleMode();
-  const { settings } = useRecruitSettings();
+  const { settings } = useFinderSettings();
   const read = useGetTranscriptsMessagesDetailsQuery(
     {
       session_id: sessionId,

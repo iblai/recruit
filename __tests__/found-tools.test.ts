@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callTool, type ToolResult } from "@/lib/mcp/protocol";
-import { RECRUIT_MCP_INFO, RECRUIT_TOOLS, type ToolContext } from "@/lib/mcp/tools";
-import { SHORTLIST_HOLDER } from "@/lib/recruit/found";
+import { FINDER_MCP_INFO, FINDER_TOOLS, type ToolContext } from "@/lib/mcp/tools";
+import { SHORTLIST_HOLDER } from "@/lib/finder/found";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -13,12 +13,7 @@ const BASIS = "They posted in public that they want to study nursing with us.";
 const text = (r: ToolResult) => r.content[0].text;
 const out = (r: ToolResult) => r.structuredContent as Row;
 const run = async (name: string, args: Row, ctx: ToolContext) =>
-  callTool(
-    { info: RECRUIT_MCP_INFO, tools: RECRUIT_TOOLS, open: async () => ctx },
-    name,
-    args,
-    ctx,
-  );
+  callTool({ info: FINDER_MCP_INFO, tools: FINDER_TOOLS, open: async () => ctx }, name, args, ctx);
 
 const maya = {
   name: "Maya Park",

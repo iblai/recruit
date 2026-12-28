@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * pnpm copy:check — the one English catalog, and no copy outside it (constitution V, FR-241).
- * Ported from the rebuilt CRM's, with recruit's banned words and no baseline: recruit starts clean.
+ * Ported from the rebuilt CRM's, with finder's banned words and no baseline: finder starts clean.
  *
  * Fails on:
  *   - a literal key used with a translator but missing from messages/en.json

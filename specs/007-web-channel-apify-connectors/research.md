@@ -1,4 +1,4 @@
-# Research: a Web channel, and a connector for each channel made by recruit
+# Research: a Web channel, and a connector for each channel made by finder
 
 Read on 2026-12-22 from this checkout, the DM at iblai-dm-pro `303898b40` (the `dm/v2` checkout;
 DM paths are under `web/ibl-ai-apps/ibl-ai-mentor-app/ibl_ai_mentor/`), `@iblai/iblai-js` 3.12.0
@@ -29,7 +29,7 @@ code and the platform's source, and R19 is new. Where a line says "006's", it me
   the account the key belongs to, so whichever copy the model gets does the same thing.
 - **Connectors need names of their own**: the clients are keyed by name (`mcp_clients[server.name]
   = …`) and OpenAI's label is made from it.
-- **Decision**: one connector for each channel, named `ibl.ai/recruit · <channel>`. No change to
+- **Decision**: one connector for each channel, named `ibl.ai/finder · <channel>`. No change to
   the platform.
 - **Not verified**: a turn with several of them attached. Probe P1 (R17).
 - **Cost**: one `tools/list` to each connector at the start of each turn, asked together; one
@@ -41,8 +41,8 @@ code and the platform's source, and R19 is new. Where a line says "006's", it me
 
 ## R2. The calls that make, key, attach and check a connector
 
-Recruit's own setup already makes a connector and keys it, in production, for its tool
-endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
+Finder's own setup already makes a connector and keys it, in production, for its tool
+endpoints (`lib/finder/agent-setup.ts`, steps `server`, `connection`, `wire`):
 
 | Step | Call | As setup has it |
 | --- | --- | --- |
@@ -51,12 +51,12 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
 | key | `GET` then `POST` or `PATCH <as>/mcp-server-connections/` | `{server, scope: "platform", auth_type: "token", credentials, authorization_scheme: "Bearer"}`; `PATCH` with `{credentials, authorization_scheme, is_active: true}` |
 | attach | `GET` then `PUT <as>/mentors/<agent>/settings/` | `mcp_servers` merged, `tool_slugs` with `mcp`, `can_use_tools: true` |
 
-- The attach is a merge on recruit's side because the platform replaces the list:
+- The attach is a merge on finder's side because the platform replaces the list:
   `mentor.mcp_servers.set(MCPServer.objects.filter(Q(platform__key=org) | …, id__in=mcp_server_ids))`
   (`views/mentor_views.py`).
 - **The check** is `POST <as>/mcp-servers/<id>/verify/`, which answers `tools` (sorted names),
   `tools_error` and `tools_failure` (`views/mentor_views.py` `verify`,
-  `services/mcp_server_credentials.py`). It writes nothing. Recruit's `pnpm e2e:accounts` already
+  `services/mcp_server_credentials.py`). It writes nothing. Finder's `pnpm e2e:accounts` already
   reads it on a platform ("E2E Apify stand-in: registered, 7 tools", `smooth show 03c92882`).
 - **A connector with no key** is `auth_type: "none"`: the model has `none`, `token` and `oauth2`,
   and the `credentials` route answers "This MCP server does not use credentials." for it. No
@@ -82,16 +82,16 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
   setup sends is dropped and its two connectors have the default too. A channel's connector
   returns strangers' posts and pages, and the default is what it should have: nothing is sent.
 - **A connector can be deleted**: the connector viewset is a model viewset with its own
-  `destroy` (`views/mentor_views.py`), which the platform's connector list already uses. Recruit
+  `destroy` (`views/mentor_views.py`), which the platform's connector list already uses. Finder
   calls it in one case, for a connector it made a moment before whose id it couldn't save (R3).
 - **Removing the key**: `DELETE <as>/mcp-server-connections/<id>/`, a hard delete†.
 - **Alternatives**: the `credentials` route feature 005 chose (`PUT …/mcp-servers/<id>/credentials/`,
-  `smooth show 18b2d29b`): one call, never run from recruit. The connection route is the one
-  recruit already runs on platforms.
+  `smooth show 18b2d29b`): one call, never run from finder. The connection route is the one
+  finder already runs on platforms.
 
-## R3. Which connectors are recruit's
+## R3. Which connectors are finder's
 
-- **Decision**: the ones whose ids recruit saved, a key of its settings for each channel
+- **Decision**: the ones whose ids finder saved, a key of its settings for each channel
   (`channelServerIds`, data-model). An id whose row is gone (404) is made again and saved. Any
   other connector is never changed or removed, whatever its address (FR-C08), as feature 005's
   R6 decided for one connector.
@@ -99,11 +99,11 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
   one for the channel (FR-C08, SC-003). So the connector just made is deleted and the press
   stops with the platform's reason. Finding it again by name would be a search of a capped list.
   If the delete is refused too, the press names the connector for the admin to remove by hand:
-  that one case leaves a connector recruit can't find.
-- **Rationale**: a name or an address can be copied by hand; an id recruit wrote can't be taken
+  that one case leaves a connector finder can't find.
+- **Rationale**: a name or an address can be copied by hand; an id finder wrote can't be taken
   for another's. A saved id is read with `GET <as>/mcp-servers/<id>/`, never looked up in a
   capped list (constitution II).
-- **Connectors recruit didn't make** (chan-14) are read from the Chief of Staff's own settings,
+- **Connectors finder didn't make** (chan-14) are read from the Chief of Staff's own settings,
   which list what is attached, and told by address: one on `mcp.apify.com` or
   `mcp.firecrawl.dev`, or one that begins with a base address the build is configured with. The
   host alone would not do in the journeys' build, where the Apify, Firecrawl and mail stand-ins
@@ -111,13 +111,13 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
 
 ## R4. The switches, and what "on" means
 
-- **Decision**: the switch positions are a second key of recruit's settings (`channels`). Unset
+- **Decision**: the switch positions are a second key of finder's settings (`channels`). Unset
   reads as the four social channels on and Web off (FR-C12).
 - **On** is derived, never stored: the switch is on, the channel's connector is attached to the
   Chief of Staff, and the check passes, which is `verify` listing that channel's own tools.
   The card shows a channel on only then (FR-C09).
 - **Outside the card**, on is the first two of those and no check: the saved-search form and
-  the count of searches read recruit's settings and the Chief of Staff's, two reads a page
+  the count of searches read finder's settings and the Chief of Staff's, two reads a page
   already affords, where a check for each channel would be five calls to third parties each
   time the Schedule tab opens.
 - **Why store the position**: Disconnect keeps it for the next connection (chan-12), and a switch
@@ -133,11 +133,11 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
   is when it is most wanted.
 - **A second admin switching at the same moment**: the attach reads the settings back after its
   write and says so when its change isn't there (constitution III).
-- **The finding tool reads the switch** (FR-C15), from recruit's settings, which reach it on
+- **The finding tool reads the switch** (FR-C15), from finder's settings, which reach it on
   the server as the basis does (`ctx.settings`). Taking a channel's tools away is not enough to
   make off mean off: Web's page reader opens any public page, a Reddit thread among them, and a
-  connector recruit didn't make can hold any tool. The tool reads the position alone, so a
-  platform that never connected Apify through recruit, whose social switches are on at first,
+  connector finder didn't make can hold any tool. The tool reads the position alone, so a
+  platform that never connected Apify through finder, whose social switches are on at first,
   keeps working with a connector made by hand. It follows that a channel switched on but not
   connected is not refused: asking whether a connector is on the Chief of Staff would take a
   read of the agent's settings with the tools' own key on every call, which nothing has shown
@@ -168,12 +168,12 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
 
 ## R6. Apify's key
 
-- **Decision**: at Connect Apify recruit makes all four social channels' connectors, keys each
+- **Decision**: at Connect Apify finder makes all four social channels' connectors, keys each
   and has the platform check each, whatever their switches say, and attaches those that are on
   and passed. A switch moved later only checks and attaches, or detaches, so it never needs the
   key (FR-C05).
 - **The key's path**: from the field's state into the body of the connection writes, in the
-  admin's own session, straight to the platform. Recruit's server has no route that could receive
+  admin's own session, straight to the platform. Finder's server has no route that could receive
   it, and the page drops it once the last write is answered (FR-C02).
 - **Replace key**: Connect Apify's own steps again, so a connector deleted in the platform's
   list is made again by the one press that has the key to give it.
@@ -184,7 +184,7 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
   Apify tools (chan-03). When some pass and some fail, those that pass go on and the card names
   the rest (chan-16).
 - **A keyed connector for a channel that is off** sits on the platform attached to no agent of
-  recruit's. Another agent could be given it in the platform's own dialog, as any platform
+  finder's. Another agent could be given it in the platform's own dialog, as any platform
   connector can.
 
 ## R7. Web through Firecrawl, with no key or with the school's
@@ -216,7 +216,7 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
 - **What holds the rule with a key** (FR-W12): the Chief of Staff's instructions (the sentence
   R10 adds, "never look a found person up … not on the web", and never a tool that acts as
   someone), and a sentence on the card where the key is given (chan-19). Nothing else: the connector's list holds nothing
-  back, and recruit's own tools are no guard, since one of them takes a name and an email from
+  back, and finder's own tools are no guard, since one of them takes a name and an email from
   any source (R19).
 - **Holding it harder, not chosen**: the platform lets an agent run only pre-approved tools
   without asking (`tool_permission_mode: "manual"` with `tool_permission_rules`, each an exact
@@ -242,7 +242,7 @@ endpoints (`lib/recruit/agent-setup.ts`, steps `server`, `connection`, `wire`):
 
 ## R8. A person found on the Web
 
-Today a found person is `platform:handle` (`lib/recruit/found.ts` `uniqueIdOf`), the candidate a
+Today a found person is `platform:handle` (`lib/finder/found.ts` `uniqueIdOf`), the candidate a
 tool takes needs a `handle` that fits its channel (`cleanCandidate`), a post's link must be on
 that channel's hosts (`postOn`), and the profile's address is built from the handle.
 
@@ -258,13 +258,13 @@ that channel's hosts (`postOn`), and the profile's address is built from the han
   runs the same in the browser, where the browser's own hashes are asynchronous. The id is
   stored, so the rule is fixed in the data model. Written the way a handle's id is, so "already on file",
   "passed over" and "listed twice" work unchanged: all three compare ids, and the passed-over
-  list already holds ids only (`lib/recruit/scoreboard.ts`: `passed.filter((u) =>
+  list already holds ids only (`lib/finder/scoreboard.ts`: `passed.filter((u) =>
   u.startsWith(`${platform}:`))`).
 - **The digest** is a small pure function, the same in the browser and on the server, since the
   reviewer's page builds the prospect (`foundPerson`). Two people colliding would read as
   "already on file", the safe side.
 - **The CRM app's copy** is found by an id built from `metadata.found` alone, since "the
-  record's own `unique_id` is a field staff edit" (`lib/recruit/crm-app.ts` `copyIdOf`). That
+  record's own `unique_id` is a field staff edit" (`lib/finder/crm-app.ts` `copyIdOf`). That
   function knows four channels and needs a handle, so for a Web person it answers nothing, and
   `syncCrmCopy` then makes no copy and skips Do not contact's. A kept Web person therefore keeps
   the name as the page showed it in `metadata.found.name`, and the id is rebuilt from that and
@@ -303,10 +303,10 @@ that channel's hosts (`postOn`), and the profile's address is built from the han
   own first words: "Nothing saved. A person found on the Web is not looked up beyond the page
   they wrote on."
 - **An email or a text** is refused for anyone found on a channel with the reason "written to
-  there, by hand" (`lib/recruit/follow-ups.ts` `contactProblem`, `found_social`), which is
+  there, by hand" (`lib/finder/follow-ups.ts` `contactProblem`, `found_social`), which is
   untrue of the Web. A Web person gets a reason of their own, `found_page`.
 - **A first message**: `list_outreach_due` already leaves out a channel that takes none
-  (`lib/recruit/outreach.ts`: `if (f?.platform && !CHANNELS[f.platform].dm) continue;`), so Web
+  (`lib/finder/outreach.ts`: `if (f?.platform && !CHANNELS[f.platform].dm) continue;`), so Web
   is left out as YouTube is. Email and text are already refused for anyone found on a channel
   (find-17).
 
@@ -340,12 +340,12 @@ that channel's hosts (`postOn`), and the profile's address is built from the han
   no other search, and the other channels go on (FR-W13, web-13).
 - **In the chat** a refusal is covered by a sentence 006 already has: "Never work around a
   refusal: when a tool refuses, say why and stop."
-- **The limits** (FR-W09) are told, not enforced: recruit sees neither the searches nor the
+- **The limits** (FR-W09) are told, not enforced: finder sees neither the searches nor the
   reads. What is enforced is what the finding tool takes: 50 people, with a page each.
 
 ## R11. Saved searches and the channels that are on
 
-- 006's form offers every channel (`components/recruit/settings/saved-searches.tsx`, built from
+- 006's form offers every channel (`components/finder/settings/saved-searches.tsx`, built from
   the list of channels, so Web shows there from Phase 2). It now offers those that are on, all
   ticked, and its search type takes `web` (chan-17). On is R4's meaning outside the card.
 - **With no basis written** the form is disabled whatever the channels, as today, so sched-08
@@ -377,10 +377,10 @@ that channel's hosts (`postOn`), and the profile's address is built from the han
 
 ## R13. The card
 
-Settings → Connectors' Finding card (`components/recruit/settings/connectors-tab.tsx`) loses the
+Settings → Connectors' Finding card (`components/finder/settings/connectors-tab.tsx`) loses the
 address and Copy and gains five rows and the key (contract `surfaces.md`). Its state is derived
-(data-model). The card's own reads when it opens: recruit's settings; the Chief of Staff's
-settings; each connector recruit saved, with its connection, which is how the card knows that
+(data-model). The card's own reads when it opens: finder's settings; the Chief of Staff's
+settings; each connector finder saved, with its connection, which is how the card knows that
 one off the Chief of Staff holds a key; and one `verify` for each whose switch is on. Its body
 loses "through an Apify connector limited to the scrapers below", which is no longer true.
 
@@ -391,10 +391,10 @@ shows (conn-01). No sample answer is added.
 
 ## R15. The constitution
 
-- **II**: every call exists and recruit already makes it. No route, no server state.
+- **II**: every call exists and finder already makes it. No route, no server state.
 - **III**: a channel reads on only after the platform's check; a refused switch says why; the
   address check refuses loudly. The probes come before anything relies on them.
-- **IV**: recruit keeps no key. Its settings gain two public values, switch positions and
+- **IV**: finder keeps no key. Its settings gain two public values, switch positions and
   connector ids, neither a secret.
 - **V**: every string is a catalog key; "Web" is the maintainer's word, the rest proposals.
 - **VII**: names the channels a found person may be written to on and YouTube as the one where
@@ -408,7 +408,7 @@ shows (conn-01). No sample answer is added.
   step, and the Chief of Staff's instructions, four sentences changed and one added, with the
   unit test that holds that text against 006's contract.
 - **`FINDING_ACTORS` has readers 006 added**: `__tests__/mcp.test.ts`, `__tests__/found.test.ts`,
-  `__tests__/lib/recruit/agent-setup.test.ts` and `e2e/journeys/prm.journey.spec.ts` use it to
+  `__tests__/lib/finder/agent-setup.test.ts` and `e2e/journeys/prm.journey.spec.ts` use it to
   hold that no instruction or description names a scraper, and `e2e/fixtures/found.ts` to check
   the stand-in's tools. It stays exported, built from the channel table; only the one address
   made from it goes.
@@ -418,7 +418,7 @@ shows (conn-01). No sample answer is added.
   with the spec's rows.
 - **005** loses its User Story 4, its `findingServerId`, its paired DM change and its web search
   through Apify. Its `lock` step and "Connect another agent" are untouched; both features touch
-  `lib/recruit/agent-setup.ts` in different places.
+  `lib/finder/agent-setup.ts` in different places.
 - **Eleven journey tests put the Apify stand-in onto the Chief of Staff themselves**
   (`apifyStandIn` with `connectorsOn`): find-02, find-03, find-04, sched-11, enr-02 and enr-07
   of feature 001, and srch-04, srch-05, srch-09, srch-15 and prm-10, which 006 added. Each moves
@@ -426,7 +426,7 @@ shows (conn-01). No sample answer is added.
   ids, as Connect does.
 - **Feature 001's setup** reads its connector's key from a page of every connection (R2). It
   changes to the filtered read in this feature, in a file this feature already edits. Its step
-  `server` finds its connector in one page of a search for "ibl.ai/recruit", by address or by
+  `server` finds its connector in one page of a search for "ibl.ai/finder", by address or by
   saved id; this feature's five connectors carry that name too. It now asks for the saved id
   first and searches only when it has none.
 
@@ -468,15 +468,15 @@ shows (conn-01). No sample answer is added.
 
 - Enabling a channel by a saved search's tick: the connector is one for the platform, and a chat
   request has no tick.
-- Adopting a connector someone made by hand: recruit can't know what else uses it.
+- Adopting a connector someone made by hand: finder can't know what else uses it.
 - Falling back from Firecrawl to another search when it refuses: two providers behind one
   channel, and a refusal that hides (FR-W13).
-- A Web person with a first message through the page: there is no channel recruit can name.
+- A Web person with a first message through the page: there is no channel finder can name.
 - A person's tick before any contact with a published address is added, while Web is on: it
   would close what R19 leaves to an instruction, and would change how feature 001 adds a
   counselors' list. Left to the maintainer.
 - Refusing to switch Web on until the Chief of Staff holds this feature's instructions: the
-  stored text would have to be compared with recruit's, and an admin may have edited it in the
+  stored text would have to be compared with finder's, and an admin may have edited it in the
   Agentic OS on purpose. The hand-over says to run setup first (tasks T041), and the spec lists
   the gap as a reading for the maintainer.
 
@@ -484,15 +484,15 @@ shows (conn-01). No sample answer is added.
 
 - `add_found_prospects` (feature 001, find-26) takes a `source`, "a name, or an https URL", and
   people with `name` and `email` required (`lib/mcp/tools.ts`). It needs a basis and no person's
-  tick, and a contact it adds is due one introduction email (`lib/recruit/outreach.ts`).
+  tick, and a contact it adds is due one introduction email (`lib/finder/outreach.ts`).
 - With a web search and a page reader on the Chief of Staff, that is a path from a page a
   person wrote about themselves to an email, which Principle VII rules out for found people.
-  The first draft of this spec said recruit's tools take no contact detail; this one does.
+  The first draft of this spec said finder's tools take no contact detail; this one does.
 - **Decision** (the maintainer's, 2026-12-22: "Refuse it in the tool"): the tool refuses the
   people it can recognise. When its source passes the check of a page's address, it makes R8's
   id from the source and each name, and refuses anyone under that id who is waiting on a
   shortlist, kept, or passed over in the last 90 days. All three are reads the finding tool
-  already makes, through recruit's own client; nothing changes in the SDK or the platform.
+  already makes, through finder's own client; nothing changes in the SDK or the platform.
 - **What it can't recognise**: the tool sees a source, names and addresses, never where an
   address was read. A writer who was never proposed, a source given as a name, or another
   spelling passes. That half is an instruction: the instructions' "even when their profile or

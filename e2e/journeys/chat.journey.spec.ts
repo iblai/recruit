@@ -1,9 +1,9 @@
 /**
- * Journey 13 — The public chat (US10): Recruit for a signed-out visitor at /chat/<platform>, inside
- * a landing page and in the launcher on a school's own site. What Recruit is told rides on each
- * turn the page sends, read at the chat's socket and held there (fixtures/visitor.ts recruitTurns)
- * unless a test needs Recruit's own reply; a billing refusal and a guardrail's block are stood in
- * for at the socket. Recruit is set up through its page when the platform has none; pages are
+ * Journey 13 — The public chat (US10): Finder for a signed-out visitor at /chat/<platform>, inside
+ * a landing page and in the launcher on a school's own site. What Finder is told rides on each
+ * turn the page sends, read at the chat's socket and held there (fixtures/visitor.ts finderTurns)
+ * unless a test needs Finder's own reply; a billing refusal and a guardrail's block are stood in
+ * for at the socket. Finder is set up through its page when the platform has none; pages are
  * `E2E`-named and swept after the run, and settings a test changes are put back. A school's site is
  * served by the test at an address the browser never reaches.
  */
@@ -13,14 +13,14 @@ import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import { change, institutionOf, platformOf, settingsOf } from "../fixtures/agents";
 import { openShowing, pollShowing } from "../fixtures/kept";
 import { APP_URL, landOnHome, stamp } from "../fixtures/session";
-import { chatUrl, publicUrl, recruitOf, recruitTurns, STAFF_LOOKUPS } from "../fixtures/visitor";
+import { chatUrl, publicUrl, finderOf, finderTurns, STAFF_LOOKUPS } from "../fixtures/visitor";
 import {
   STUDENT_PROMPTS,
   STUDENT_SAFETY_PROMPT,
   STUDENT_SAFETY_RESPONSE,
   studentGreeting,
-} from "../../lib/recruit/agent-setup";
-import { eventWhen, type PageEvent } from "../../lib/recruit/landing-pages";
+} from "../../lib/finder/agent-setup";
+import { eventWhen, type PageEvent } from "../../lib/finder/landing-pages";
 
 // The visitor holds no session.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -52,19 +52,19 @@ let org: string;
 let agent: string;
 
 test.beforeEach(async ({ pageAs }) => {
-  // A platform with no Recruit yet has it set up first, every step against the platform.
+  // A platform with no Finder yet has it set up first, every step against the platform.
   test.slow();
   admin = await pageAs("admin");
   org = await landOnHome(admin);
   crm = await crmOf(admin, org);
-  agent = await recruitOf(admin, crm, org);
+  agent = await finderOf(admin, crm, org);
 });
 
 test.afterAll(async ({ browser }) => {
   await sweep(browser);
 });
 
-/** What a turn tells Recruit, as the page sends it at the socket. */
+/** What a turn tells Finder, as the page sends it at the socket. */
 type Told = {
   prompt?: string;
   session_id?: string;
@@ -93,7 +93,7 @@ async function say(scope: Scope, text: string) {
   await send.click();
 }
 
-/** Recruit's own reply to `text`, once it has finished. */
+/** Finder's own reply to `text`, once it has finished. */
 async function ask(scope: Scope, text: string) {
   const replies = scope.getByTestId("ai-message-body");
   const before = await replies.count();
@@ -161,7 +161,7 @@ async function browserIn(browser: Browser, locale: string) {
 }
 
 test.describe("Journey 13: The public chat — the chat page", () => {
-  test("chat-01: with Recruit set up, a signed-out visitor sees the band, “You’re chatting with an AI agent, not a person. It answers from <institution>’s published information and can bring in a counselor.” and the chat", async ({
+  test("chat-01: with Finder set up, a signed-out visitor sees the band, “You’re chatting with an AI agent, not a person. It answers from <institution>’s published information and can bring in a counselor.” and the chat", async ({
     page,
   }) => {
     // Over http setup connects no tools; the line follows the saved tool server alone.
@@ -183,7 +183,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     }
   });
 
-  test("chat-02: with Recruit’s tools not connected the line ends at “…published information.”", async ({
+  test("chat-02: with Finder’s tools not connected the line ends at “…published information.”", async ({
     page,
   }) => {
     const restore = await change(crm, { studentMcpServerId: null });
@@ -195,7 +195,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     }
   });
 
-  test("chat-03: with no Recruit, or an unknown platform, “This chat is not available” / “The link may be out of date. Please contact the admissions office directly.” shows, with no AI line", async ({
+  test("chat-03: with no Finder, or an unknown platform, “This chat is not available” / “The link may be out of date. Please contact the admissions office directly.” shows, with no AI line", async ({
     page,
   }) => {
     const unavailable = async () => {
@@ -224,7 +224,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
   });
 
   test("chat-04: while the chat starts the SDK spinner shows alone", async ({ page }) => {
-    // chat-03 has just put Recruit back.
+    // chat-03 has just put Finder back.
     await pollShowing(async () => (await served(page)).title).toMatch(/^Chat with admissions/);
     // The page's scripts held: the chat as the server sends it, before it starts.
     let release = () => {};
@@ -248,7 +248,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     await expect(spinner).toHaveCount(0);
   });
 
-  test("chat-05: once ready the chat greets “Hi, I’m Recruit, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.” and offers its four starters", async ({
+  test("chat-05: once ready the chat greets “Hi, I’m Finder, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.” and offers its four starters", async ({
     page,
   }) => {
     const school = await institutionOf(crm, org);
@@ -293,7 +293,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
         const seen = `${r.url()} ${Object.values(r.headers()).join(" ")}`;
         if (secrets.some((s) => seen.includes(s))) carried.push(r.url().split(/[?#]/)[0]);
       });
-      const { sent } = await recruitTurns(admin, null);
+      const { sent } = await finderTurns(admin, null);
       const started = admin.waitForResponse(startsSession, { timeout: 60_000 });
       await admin.goto(chatUrl(org));
       expect(new URL((await started).url()).pathname).toMatch(/\/users\/anonymous\/sessions\/$/);
@@ -311,7 +311,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
   test("chat-09: a returning visitor starts a new conversation, and earlier messages are not shown", async ({
     page,
   }) => {
-    await recruitTurns(page, null);
+    await finderTurns(page, null);
     const sessions: string[] = [];
     page.on("response", (r) => {
       if (startsSession(r))
@@ -335,7 +335,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     await expect(page.getByText(earlier, { exact: true })).toHaveCount(0);
   });
 
-  test("chat-10: Recruit says it is an AI in its first reply, answers only from the school’s documents naming them, offers a counselor when they don’t answer, promises nothing, replies in the visitor’s language and asks for no social security number, password, payment or health details", async ({
+  test("chat-10: Finder says it is an AI in its first reply, answers only from the school’s documents naming them, offers a counselor when they don’t answer, promises nothing, replies in the visitor’s language and asks for no social security number, password, payment or health details", async ({
     page,
   }) => {
     // What it is told on every turn, as the platform holds it; the model's keeping to it is the
@@ -377,7 +377,7 @@ test.describe("Journey 13: The public chat — the chat page", () => {
     );
   });
 
-  test("chat-18: in a browser set to Spanish, French or Chinese the chat page’s own words stay in English, and Recruit replies in the visitor’s language", async ({
+  test("chat-18: in a browser set to Spanish, French or Chinese the chat page’s own words stay in English, and Finder replies in the visitor’s language", async ({
     browser,
   }) => {
     const school = await institutionOf(crm, org);
@@ -424,7 +424,7 @@ test.describe("Journey 13: The public chat — refusals", () => {
   test("chat-07: when the platform refuses for billing the line reads “The agent can’t answer right now. Please contact the admissions office.”", async ({
     page,
   }) => {
-    await recruitTurns(page, { error: "E2E: payment required.", status: 402 });
+    await finderTurns(page, { error: "E2E: payment required.", status: 402 });
     await page.goto(chatUrl(org));
     await expect(page.getByText(AI_LINE)).toBeVisible({ timeout: 60_000 });
     await say(page, `E2E: a question ${run}`);
@@ -468,11 +468,11 @@ test.describe("Journey 13: The public chat — refusals", () => {
   });
 });
 
-test.describe("Journey 13: The public chat — what Recruit is told", () => {
+test.describe("Journey 13: The public chat — what Finder is told", () => {
   // chat-16's school page loads the script from localhost: Chrome asks before a public page reaches loopback.
   test.use({ permissions: ["local-network-access"] });
 
-  test("chat-12: on a landing page Recruit is told the page, its event’s date and place, its lessons, and whether the form beside it is still open", async ({
+  test("chat-12: on a landing page Finder is told the page, its event’s date and place, its lessons, and whether the form beside it is still open", async ({
     page,
   }) => {
     const place = "E2E Health Sciences Hall";
@@ -493,7 +493,7 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
     const closed = await crm.page(name("Closed"), {
       event: { ...event, signUpBy: "2021-01-04T00:00:00.000Z" },
     });
-    const { sent } = await recruitTurns(page, null);
+    const { sent } = await finderTurns(page, null);
     await page.goto(publicUrl(org, open.slug));
     await say(await chatOnPage(page), "E2E: When is it, and what will I learn?");
     const told = (await turn(sent, 0)).page_content ?? "";
@@ -511,11 +511,11 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
     );
   });
 
-  test("chat-13: a chat link that names a page but is not framed in it tells Recruit the visitor came from that page", async ({
+  test("chat-13: a chat link that names a page but is not framed in it tells Finder the visitor came from that page", async ({
     page,
   }) => {
     const it = await crm.page(name("Came from"));
-    const { sent } = await recruitTurns(page, null);
+    const { sent } = await finderTurns(page, null);
     await page.goto(chatUrl(org, `?page=${it.slug}`));
     await say(page, "E2E: Tell me more.");
     const told = await turn(sent);
@@ -523,7 +523,7 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
     expect(told.metadata).toMatchObject({ source: "chat-page", page: it.slug });
   });
 
-  test("chat-14: a link naming a draft or a malformed page tells Recruit only the institution and the admissions email", async ({
+  test("chat-14: a link naming a draft or a malformed page tells Finder only the institution and the admissions email", async ({
     page,
   }) => {
     const email = `e2e.admissions.${run}@example.edu`;
@@ -534,7 +534,7 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
       await pollShowing(async () =>
         (await served(page, chatUrl(org, `?page=${draft.slug}`))).html.includes(email),
       ).toBe(true);
-      const { sent } = await recruitTurns(page, null);
+      const { sent } = await finderTurns(page, null);
       for (const [n, query] of [`?page=${draft.slug}`, "?page=Not%20a%20page!"].entries()) {
         await page.goto(chatUrl(org, query));
         await say(page, `E2E: Hello ${n}.`);
@@ -558,14 +558,14 @@ test.describe("Journey 13: The public chat — what Recruit is told", () => {
     await expect(chat.getByRole("banner")).toHaveCount(0);
   });
 
-  test("chat-16: each turn tells Recruit the conversation id and where it runs: chat page, landing page or site widget", async ({
+  test("chat-16: each turn tells Finder the conversation id and where it runs: chat page, landing page or site widget", async ({
     page,
   }) => {
     const it = await crm.page(name("Where"));
     const restore = await change(crm, { websiteOrigins: [SITE] });
     try {
       await framable(page, SITE);
-      const { sent } = await recruitTurns(page, "E2E: noted.");
+      const { sent } = await finderTurns(page, "E2E: noted.");
       await page.goto(chatUrl(org));
       await say(page, "E2E: One.");
       await say(page, "E2E: Two.");
@@ -649,21 +649,21 @@ test.describe("Journey 13: The public chat — the launcher", () => {
     }
   });
 
-  test("chat-20: a launcher without its platform shows no button and logs “Recruit: the embed script needs a data-platform attribute.”", async ({
+  test("chat-20: a launcher without its platform shows no button and logs “Finder: the embed script needs a data-platform attribute.”", async ({
     page,
   }) => {
     const said = page.waitForEvent(
       "console",
       (m) =>
         m.type() === "error" &&
-        m.text() === "Recruit: the embed script needs a data-platform attribute.",
+        m.text() === "Finder: the embed script needs a data-platform attribute.",
     );
     await site(page, `${SITE}/`, "");
     await said;
     await expect(page.getByRole("button", { name: "Ask admissions" })).toHaveCount(0);
   });
 
-  test("chat-21: a site not listed under Recruit → Website can’t show the chat: the browser refuses it", async ({
+  test("chat-21: a site not listed under Finder → Website can’t show the chat: the browser refuses it", async ({
     page,
   }) => {
     const restore = await change(crm, { websiteOrigins: [SITE] });
@@ -687,14 +687,14 @@ test.describe("Journey 13: The public chat — the launcher", () => {
     }
   });
 
-  test("chat-22: on a listed site the chat loads with the band and the AI line, and Recruit knows it runs as a site widget", async ({
+  test("chat-22: on a listed site the chat loads with the band and the AI line, and Finder knows it runs as a site widget", async ({
     page,
   }) => {
     const restore = await change(crm, { websiteOrigins: [SITE] });
     try {
       await framable(page, SITE);
       const school = await institutionOf(crm, org);
-      const { sent } = await recruitTurns(page, null);
+      const { sent } = await finderTurns(page, null);
       await site(page, `${SITE}/`, `data-platform="${org}"`);
       await page.getByRole("button", { name: "Ask admissions", exact: true }).click();
       const chat = page.frameLocator(LAUNCHER);

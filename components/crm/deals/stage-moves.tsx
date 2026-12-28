@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/crm/confirm-dialog";
 import { LostDialog } from "@/components/crm/deals/lost-dialog";
 import { LoadingScreen } from "@/components/loading-screen";
-import { useSayInvited } from "@/components/recruit/sis/sis-invite-button";
+import { useSayInvited } from "@/components/finder/sis/sis-invite-button";
 import { useSession } from "@/hooks/use-session";
 import {
   useMarkDealLostMutation,
@@ -21,8 +21,8 @@ import { stageTransition } from "@/lib/crm/deals";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { dealValue, formatCurrency } from "@/lib/crm/format";
 import type { Deal, PipelineStage } from "@/lib/crm/types";
-import { canInvite, sisBlock } from "@/lib/recruit/sis";
-import { useInviteToSis, useSisStatus } from "@/lib/recruit/use-sis";
+import { canInvite, sisBlock } from "@/lib/finder/sis";
+import { useInviteToSis, useSisStatus } from "@/lib/finder/use-sis";
 import { usePermissionsLoaded } from "@/providers/iblai-providers";
 import type { IblaiRootState } from "@/store/iblai-store";
 

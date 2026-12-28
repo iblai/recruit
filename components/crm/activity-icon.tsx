@@ -20,7 +20,7 @@ const ICONS: Record<ActivityType, LucideIcon> = {
   email: Mail,
   note: MessageSquareText,
   task: SquareCheckBig,
-  // The CRM's `lunch` is recruit's visit.
+  // The CRM's `lunch` is finder's visit.
   lunch: Landmark,
   deadline: CalendarClock,
 };

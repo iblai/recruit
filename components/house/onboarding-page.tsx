@@ -74,7 +74,7 @@ function Onboarding() {
   );
 }
 
-/** The member flow's last step: the agent the platform hands over, then recruit (house-06, house-07, house-09). */
+/** The member flow's last step: the agent the platform hands over, then finder (house-06, house-07, house-09). */
 function MeetAgentStep({
   agent,
   goBack,
@@ -113,7 +113,7 @@ function MeetAgentStep({
   );
 }
 
-/** The setup flow's last step: the SDK ships none, so recruit does (house-02). */
+/** The setup flow's last step: the SDK ships none, so finder does (house-02). */
 function AllSetStep({ answers, goBack, complete }: OnboardingFinalStepContext) {
   const t = useTranslations("house.onboarding");
   return (

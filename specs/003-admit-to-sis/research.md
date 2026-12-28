@@ -25,16 +25,16 @@ are this repo's unless they name another.
 
 From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
 
-| Answer | When | Recruit (contract `sis-invitation.md`) |
+| Answer | When | Finder (contract `sis-invitation.md`)  |
 | --- | --- | --- |
 | 201 `{invitation_email, created, redirect_to, …}` | sent | "Invited <email> to the SIS"; recorded with when and by whom |
 | 409 `{invitation_id, …}` | an active invitation for that email on the platform exists, whoever sent it (the SIS, the old prospect page) | "An invitation is already waiting for <email>"; recorded with the email only (sis-05) |
 | 422 | the prospect is linked to an account | the status is read again and reads In the SIS; nothing is recorded |
-| 400 | no primary email (recruit never sends one without it, R5) | the platform's message |
+| 400 | no primary email (finder never sends one without it, R5)  | the platform's message |
 | 403 | the caller lacks `Ibl.CRM/Invite/action` | the permission message; nothing is recorded |
 
 - **Rights:** `is_admin` and `is_staff` need `Ibl.Catalog/PlatformInvitations/action`, and every
-  API key is refused them. Recruit never sends either (FR-A02).
+  API key is refused them. Finder never sends either (FR-A02).
 - **`redirect_to`:** a `CharField(max_length=255, allow_blank=True)` with no URL check. The email
   pastes it unencoded into `https://<auth>/signup?redirect-to=<redirect_to>`
   (`ibl-axd-notification-consumer/src/notification_consumer/callbacks/core.py:228`), and only
@@ -48,19 +48,19 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
   (`AvailableNotificationTypesView`, `notification_consumer/views/preferences.py`, behind
   `Ibl.Notifications/Notification/read`) lists only the platform's own settings, without that
   fallback. Production's settings weren't read.
-  - **Decision**: recruit doesn't probe. A probe that misses the fallback would be a stand-in for
-    the platform's answer (constitution III), and nothing recruit does relies on the email: the
+  - **Decision**: finder doesn't probe. A probe that misses the fallback would be a stand-in for
+    the platform's answer (constitution III), and nothing finder does relies on the email: the
     student joins by signing up with the invited email. So no copy says an email went, the
     confirmation says when one goes, and the spec lists the answer under Waiting (FR-A04).
 - **Metadata:** the view fixes the invitation's metadata (`source`, `crm_person_id`,
   `invited_by_user_id`), so the platform can't say which application sent it
-  (`smooth show 498a91ae`). Recruit keeps that itself (R3).
+  (`smooth show 498a91ae`). Finder keeps that itself (R3).
 - **No withdrawal:** an invitation's DELETE is a stub, and `active=False` means accepted
   (`smooth show ae14692d`).
 
 ## R3. The invitation record: deal metadata `sis_invitation`
 
-- **Decision**: recruit records each invitation it sends (201), or finds waiting (409), in the deal
+- **Decision**: finder records each invitation it sends (201), or finds waiting (409), in the deal
   metadata key `sis_invitation` = `{ email, sent_at, sent_by, sent_by_name }`.
   - It goes on the application acted on (US1), or on every selected application of that student
     (US2).
@@ -70,7 +70,7 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
     earlier record's date beside a new email (sis-05, sis-29).
 - **Rationale**:
   - The spec puts the record on the application (FR-A05).
-  - Deal metadata is recruit's own store on the platform (constitution II).
+  - Deal metadata is finder's own store on the platform (constitution II).
   - The deal list returns `metadata`, so the table's column needs no further call (sis-25).
   - `metadata__has_key` finds a student's records in one read (R4).
   - A plain deal PATCH replaces `metadata` whole, so only the merge route writes it.
@@ -94,7 +94,7 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
     The person comes from `GET /persons/{id}/`.
 - **Rationale**: the platform links the prospect when the student joins (`link_persons_for_user`,
   queued on the new membership, `smooth show 9503b3b5`). The link is the platform's word that
-  they're in; the record only says what recruit sent. A link made by a counselor (pro-37), or a
+  they're in; the record only says what finder sent. A link made by a counselor (pro-37), or a
   join as admin or staff, reads the same (sis-28, Edge Cases).
 - **Alternatives**: the platform's invitation list: rejected, because it is a platform-admin read.
   The platform's member list: rejected, because it can't be read by user id (R7).
@@ -125,9 +125,9 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
   - Invite to the SIS on the application and in the table shows to everyone who sees them, and the
     platform's 403 speaks (sis-12, sis-23).
 - **Rationale**:
-  - `can_crm_invite` is `Ibl.CRM/Invite/action`, in the map recruit already reads for
+  - `can_crm_invite` is `Ibl.CRM/Invite/action`, in the map finder already reads for
     `can_view_crm_activities` (`ibl-dm-core-app/core/rbac_permissions/instance_permissions.py:182,186`;
-    `lib/recruit/needs-you-query.ts:47`).
+    `lib/finder/needs-you-query.ts:47`).
   - Constitution IV: the gate mirrors the check and never replaces it.
   - The box is the one place a missing right would end in a refusal nobody asked for, a known
     trigger (constitution III). So only the box is gated.
@@ -141,7 +141,7 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
 
 - **Decision**: `config.sisUrl()` reads `NEXT_PUBLIC_SIS_URL`, with no default.
   - **With the address**:
-    - Recruit sends `redirect_to = <sis>/platform/<key>`, the SIS's page for the platform, but only
+    - Finder sends `redirect_to = <sis>/platform/<key>`, the SIS's page for the platform, but only
       when it is 255 characters or fewer and holds no `?`, `&` or `#`.
     - Open in the SIS opens `<sis>/platform/<key>/students` in a new tab, and shows only to an
       admin (`useSession().isAdmin`).
@@ -149,19 +149,19 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
     (FR-A09).
   - The production deployment names `https://sis.iblai.me` (`smooth show a8a4c39a`).
 - **Rationale**:
-  - Recruit and the SIS each serve every platform under their own address, so the SIS's address is
+  - Finder and the SIS each serve every platform under their own address, so the SIS's address is
     a deployment setting (spec Assumptions). A school that doesn't run the SIS gets no link into it.
   - The email pastes `redirect_to` unencoded (R2), so `&` or `#` would break its link. A platform
     key is a slug and needs no encoding.
   - The SIS's own page for a student is `students/[username]` (`sis/revamp`
-    `app/platform/[tenantKey]/students/[username]`). Recruit can't learn the username: the
+    `app/platform/[tenantKey]/students/[username]`). Finder can't learn the username: the
     prospect names only its account's id, and `/members/` takes only `query`, a substring of
     username or name (`crm/views/members.py:44,77`). That is a Waiting row.
   - The SIS opens its Students page to admins only (`sis/revamp` `lib/sis/permissions.ts:16-17`,
     `canOpen`; `smooth show 9ccb0b46`), and its layout's `AccessGate` sends anyone else home
-    without a word. Its `isAdmin` is `isTenantAdmin(tenantKey)`, as recruit's is
+    without a word. Its `isAdmin` is `isTenantAdmin(tenantKey)`, as finder's is
     (`hooks/use-session.ts:49`), so the link mirrors that gate (constitution IV). A student's own
-    page is open to that student (line 15), but recruit can't name it (above).
+    page is open to that student (line 15), but finder can't name it (above).
 - **Alternatives**: a default of the production SIS, as `osUrl` defaults to the OS: rejected,
   because it would link every deployment's students into an app their school may not run.
 
@@ -298,7 +298,7 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
 - **Decision**: no tool sends an invitation, and none is added. The `mark_enrolled` description
   says it sends no invitation into the SIS and that a person invites from the application. Its
   result carries `sis: "No invitation sent: a person invites the student into the SIS from the
-  application in recruit."` (sis-31). That line says what the tool did, not the student's status:
+  application in finder."` (sis-31). That line says what the tool did, not the student's status:
   a student already linked, or invited before, isn't "Not invited", and the tool reads neither.
   `update_application` can't write `sis_invitation`: its
   schema lists the application's fields only, with `additionalProperties: false`
@@ -310,12 +310,12 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
 
 - **Decision**: `settings.about.crmRoles.manager.mandate` drops "inviting prospects to the ibl.ai
   platform" for "inviting enrolled students into the SIS". `….inviter.mandate` says the role
-  reads and lists prospects and sends nothing in recruit. The words are the maintainer's to confirm
+  reads and lists prospects and sends nothing in finder. The words are the maintainer's to confirm
   (FR-X01).
 
 ## R15. The community sample
 
-- **Decision**: `lib/recruit/sample/data.ts` gains enrolled applications in each status:
+- **Decision**: `lib/finder/sample/data.ts` gains enrolled applications in each status:
   - one with a `sis_invitation` record;
   - one whose prospect is linked (`platform_user` set, `active: false`, as a join leaves it);
   - one neither.
@@ -324,7 +324,7 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
   `metadata__has_key`, and the person by id. Each press of Invite to the SIS checks
   `useSampleMode()` and opens the house upgrade, as the other house openers do, before any read
   (sis-14, sis-24).
-- **Rationale**: constitution II: every read recruit adds has a sample answer, and a sample write
+- **Rationale**: constitution II: every read finder adds has a sample answer, and a sample write
   never reaches the DM.
 
 ## R16. The journey registry
@@ -376,7 +376,7 @@ From `crm/views/persons.py` (`invite`) and `crm/serializers/persons.py:200`:
   that DM user (`verify_user_creation`). This is a code reading; sis-06's first run proves it.
 - **Leftovers**: the CRM records are `E2E` and swept as always. The prospects a join retires go
   too: the persons list the sweep reads has no default `active` filter (`crm/views/persons.py:193`;
-  recruit's own lists pass `active: true`). A waiting invitation can't be removed (R2), so the run
+  finder's own lists pass `active: true`). A waiting invitation can't be removed (R2), so the run
   leaves its invitations, and the accounts it made, on the throwaway platform: plan, Complexity
   Tracking.
 
@@ -387,10 +387,10 @@ Another session has these files modified in the working tree:
 - `messages/en.json`
 - `e2e/coverage.json`
 - `e2e/journeys/{app,mem,pro,set}.journey.spec.ts`
-- `specs/001-bootstrap-recruit/spec.md`
+- `specs/001-bootstrap-finder/spec.md`
 
 The rest of the touch list is committed: the pages, `components/crm/*`, `lib/mcp/tools.ts`,
-`lib/iblai/config.ts`, `lib/recruit/sample/data.ts`, `e2e/scripts/check-journey-coverage.mjs`,
+`lib/iblai/config.ts`, `lib/finder/sample/data.ts`, `e2e/scripts/check-journey-coverage.mjs`,
 `__tests__/mcp.test.ts` and `__tests__/config.test.ts`. The new `e2e/fixtures/sis.ts` is imported
 by its journey directly, as `e2e/fixtures/agents.ts`'s helpers are, so no other fixture file
 changes. This feature needs no change to

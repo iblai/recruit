@@ -15,7 +15,7 @@ import { TopBar } from "@/components/crm/top-bar";
 import {
   AssistantPanel,
   AssistantPanelProvider,
-} from "@/components/recruit/chief-of-staff/assistant-panel";
+} from "@/components/finder/chief-of-staff/assistant-panel";
 import { CreditsProvider } from "@/components/house/credit-exhaustion";
 import { FirstRunGate } from "@/components/house/first-run-gate";
 import { OrganizationPreview } from "@/components/house/organization-preview";
@@ -110,7 +110,7 @@ export default function PlatformLayout({ children }: { children: ReactNode }) {
 
 // The admin pages and the conversation list; one conversation stays open to its counselor.
 // Settings opens to CRM Managers too, so it decides its own access (FR-090).
-const ADMIN_PAGES = /\/platform\/[^/]+\/((admin|recruit|scoreboard)(\/|$)|conversations\/?$)/;
+const ADMIN_PAGES = /\/platform\/[^/]+\/((admin|finder|scoreboard)(\/|$)|conversations\/?$)/;
 
 /** The admin pages need Admin mode (reference: The admin gate); anyone else, or a switch out of it, goes Home. */
 function AdminGate({ children }: { children: ReactNode }) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicWebForm, WebForm, WebFormInput } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
-import { entryTerms, graduationYears } from "@/lib/recruit/fields";
+import { entryTerms, graduationYears } from "@/lib/finder/fields";
 import {
   MAPPINGS,
   copySlug,
@@ -25,8 +25,8 @@ import {
   type FieldMapping,
   type FormField,
   type LandingPage,
-} from "@/lib/recruit/landing-pages";
-import { CONSENT_KEY, isConsentField } from "@/lib/recruit/sign-up";
+} from "@/lib/finder/landing-pages";
+import { CONSENT_KEY, isConsentField } from "@/lib/finder/sign-up";
 
 const now = new Date("2026-10-15T12:00:00Z");
 
@@ -70,12 +70,12 @@ describe("an address (page-17, page-14)", () => {
     expect(long.endsWith("a-copy")).toBe(true);
   });
 
-  it("builds the public link from recruit's one address, and the platform's submit route", () => {
-    expect(landingPageUrl("north field", "open-house", "https://recruit.example.edu")).toBe(
-      "https://recruit.example.edu/p/north%20field/open-house",
+  it("builds the public link from finder's one address, and the platform's submit route", () => {
+    expect(landingPageUrl("north field", "open-house", "https://finder.example.edu")).toBe(
+      "https://finder.example.edu/p/north%20field/open-house",
     );
     expect(submissionUrl("acme", "open-house")).toBe(
-      `${config.dmUrl()}/api/crm/orgs/acme/web-forms/open-house/submissions/?app=recruit`,
+      `${config.dmUrl()}/api/crm/orgs/acme/web-forms/open-house/submissions/?app=finder`,
     );
   });
 
@@ -423,7 +423,7 @@ describe("the problems (page-42 to page-48)", () => {
 
 describe("the public side's page (pub-05, pub-18)", () => {
   const form: PublicWebForm = {
-    app: "recruit",
+    app: "finder",
     slug: "open-house",
     name: "Open House",
     metadata: {

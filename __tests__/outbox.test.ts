@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Activity, Person } from "@/lib/crm/types";
-import { NotStarted, TurnLost } from "@/lib/recruit/agent-turn";
+import { NotStarted, TurnLost } from "@/lib/finder/agent-turn";
 import {
   NotAMailbox,
   NotSent,
@@ -11,8 +11,8 @@ import {
   sendApproved,
   setupOutbox,
   turnOutcome,
-} from "@/lib/recruit/outbox";
-import type { RecruitSettings } from "@/lib/recruit/org-settings";
+} from "@/lib/finder/outbox";
+import type { FinderSettings } from "@/lib/finder/org-settings";
 
 describe("what the outbox is asked and what it answered", () => {
   it("hands the email over as data, whatever its text says", () => {
@@ -61,7 +61,7 @@ describe("what the outbox is asked and what it answered", () => {
 });
 
 const NOW = new Date("2027-03-10T16:00:00Z");
-const settings: RecruitSettings = {
+const settings: FinderSettings = {
   outboxAgentId: "outbox-1",
   mailConnector: { id: 5, name: "Admissions mail" },
   timeZone: "America/New_York",
@@ -271,14 +271,14 @@ function fakePlatform(metadata: Record<string, unknown> = {}, gone = false) {
     if (method === "GET" && pathname.endsWith("/metadata/")) return reply({ metadata });
     if (pathname.endsWith("/mcp-servers/5/")) return reply({ id: 5, name: "Admissions mail" });
     if (pathname.endsWith("/mcp-servers/6/")) return reply({ id: 6, name: " " });
-    if (pathname.endsWith("/mcp-servers/7/")) return reply({ id: 7, name: "ibl.ai/recruit tools" });
+    if (pathname.endsWith("/mcp-servers/7/")) return reply({ id: 7, name: "ibl.ai/finder tools" });
     if (pathname.endsWith("/mcp-servers/"))
       return reply(
         searchParams.get("page") === "1"
           ? {
               results: [
                 { id: 5, name: "Admissions mail", platform_key: "northfield" },
-                { id: 7, name: "ibl.ai/recruit tools", platform_key: "northfield" },
+                { id: 7, name: "ibl.ai/finder tools", platform_key: "northfield" },
                 // The MCP Registry's, which only `registry=false` leaves out.
                 ...(searchParams.get("registry") === "false"
                   ? []
@@ -304,9 +304,9 @@ const puts = (calls: Call[], agent: string) =>
 const saved = (calls: Call[]) =>
   (
     calls.findLast((c) => c.method === "PUT" && c.path.endsWith("/metadata/"))?.body as {
-      metadata: { apps: { recruit: Record<string, unknown> } };
+      metadata: { apps: { finder: Record<string, unknown> } };
     }
-  )?.metadata.apps.recruit;
+  )?.metadata.apps.finder;
 
 describe("setting the outbox up (conn-03 to conn-05)", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -314,7 +314,7 @@ describe("setting the outbox up (conn-03 to conn-05)", () => {
     setupOutbox({ platform: "northfield", username: "admin", connectorId, chiefId });
 
   it("gives a new outbox the mail connector alone and takes it off the Chief of Staff", async () => {
-    const calls = fakePlatform({ apps: { recruit: { agentId: "chief-1" } } });
+    const calls = fakePlatform({ apps: { finder: { agentId: "chief-1" } } });
     expect(await setup(5)).toEqual({
       agentId: "outbox-2",
       connector: { id: 5, name: "Admissions mail" },
@@ -339,7 +339,7 @@ describe("setting the outbox up (conn-03 to conn-05)", () => {
   });
 
   it("names a connector without a name by its id, and makes a new outbox when the old one is gone", async () => {
-    const calls = fakePlatform({ apps: { recruit: { outboxAgentId: "outbox-1" } } }, true);
+    const calls = fakePlatform({ apps: { finder: { outboxAgentId: "outbox-1" } } }, true);
     expect(await setup(6, "")).toEqual({
       agentId: "outbox-2",
       connector: { id: 6, name: "Connector 6" },
@@ -347,15 +347,15 @@ describe("setting the outbox up (conn-03 to conn-05)", () => {
     expect(puts(calls, "chief-1")).toEqual([]);
   });
 
-  it("refuses recruit's own tool endpoint as a mailbox, before it changes anything", async () => {
-    const calls = fakePlatform({ apps: { recruit: { agentId: "chief-1" } } });
+  it("refuses finder's own tool endpoint as a mailbox, before it changes anything", async () => {
+    const calls = fakePlatform({ apps: { finder: { agentId: "chief-1" } } });
     await expect(setup(7)).rejects.toBeInstanceOf(NotAMailbox);
     expect(calls.some((c) => c.method !== "GET")).toBe(false);
   });
 
   it("takes the connector away again, leaving an outbox that can send nothing", async () => {
     const calls = fakePlatform({
-      apps: { recruit: { outboxAgentId: "outbox-1", mailConnector: { id: 5, name: "x" } } },
+      apps: { finder: { outboxAgentId: "outbox-1", mailConnector: { id: 5, name: "x" } } },
     });
     await setup(null);
     expect(puts(calls, "outbox-1")).toContainEqual({ tool_slugs: [], mcp_servers: [] });
@@ -369,7 +369,7 @@ describe("setting the outbox up (conn-03 to conn-05)", () => {
     expect(saved(calls)).toEqual({ mailConnector: null });
   });
 
-  it("lists the platform's own connectors from every page, recruit's tools left out (conn-02)", async () => {
+  it("lists the platform's own connectors from every page, finder's tools left out (conn-02)", async () => {
     fakePlatform();
     expect((await mailConnectors("northfield", "admin")).map((c) => c.id)).toEqual([5]);
   });

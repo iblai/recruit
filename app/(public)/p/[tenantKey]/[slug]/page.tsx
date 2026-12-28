@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { cache } from "react";
 import { LandingPageView } from "@/components/landing/landing-page-view";
-import { pageMetadata, readPublicPage } from "@/lib/recruit/public-page";
+import { pageMetadata, readPublicPage } from "@/lib/finder/public-page";
 import { forwardedSettings } from "@/lib/security/policy";
 import messages from "@/messages/en.json";
 

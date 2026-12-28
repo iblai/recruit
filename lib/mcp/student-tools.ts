@@ -1,5 +1,5 @@
 /**
- * Recruit's four tools (FR-132; contracts/tool-endpoints.md): what the agent students talk to may
+ * Finder's four tools (FR-132; contracts/tool-endpoints.md): what the agent students talk to may
  * do for a visitor who is not signed in. The visitor steers the model, so the boundary is here and
  * not in the prompt: no tool returns a person's data; a person on file gains only notes, a linked
  * conversation, email consent where it is empty, and less contact; arguments carry length and
@@ -16,23 +16,23 @@ import type {
   Pipeline,
   WebForm,
 } from "@/lib/crm/types";
-import { applicationTitle } from "@/lib/recruit/admissions";
-import { bookedEvent, contactRefusal, eventMessage } from "@/lib/recruit/follow-ups";
-import { foundOf } from "@/lib/recruit/found";
+import { applicationTitle } from "@/lib/finder/admissions";
+import { bookedEvent, contactRefusal, eventMessage } from "@/lib/finder/follow-ups";
+import { foundOf } from "@/lib/finder/found";
 import {
   eventIsOpen,
   eventWhen,
   fromWebForm,
   toWebForm,
   type LandingPage,
-} from "@/lib/recruit/landing-pages";
-import type { RecruitSettings } from "@/lib/recruit/org-settings";
+} from "@/lib/finder/landing-pages";
+import type { FinderSettings } from "@/lib/finder/org-settings";
 import type { Crm, Platform } from "./platform";
 import { errorResult, type JsonSchema, type ToolDefinition } from "./protocol";
 
 export type StudentToolContext = Platform;
 
-const AI = "Recruit (AI)";
+const AI = "Finder (AI)";
 /** What the model reads of any failure: no platform words reach a visitor (rec-13). */
 export const FAILED =
   "That did not go through. Tell the person plainly that it was not saved, and offer a counselor.";
@@ -58,7 +58,7 @@ const CONVERSATION: JsonSchema = {
 
 /** Who a chat's record goes to: the program's counselor, else `fallback`, else the handoff person (FR-136). */
 export function counselorFor(
-  settings: Pick<RecruitSettings, "counselors" | "handoffCounselorId">,
+  settings: Pick<FinderSettings, "counselors" | "handoffCounselorId">,
   program?: string | null,
   fallback?: number | null,
 ): number | null {
@@ -68,7 +68,7 @@ export function counselorFor(
 
 /** The status only, for the server's log: a body can carry what the visitor typed. */
 export function studentFailure(e: unknown): string {
-  console.error("Recruit public tool failed:", e instanceof Error ? e.message : "unknown");
+  console.error("Finder public tool failed:", e instanceof Error ? e.message : "unknown");
   return FAILED;
 }
 
@@ -130,7 +130,7 @@ async function personFor(
     lifecycle_stage: "lead",
     ...fields,
     metadata: {
-      source: "recruit-chat",
+      source: "finder-chat",
       ...(phone && { sms_consent: args.text_ok === true }),
       ...(conversation && { conversations: [conversation] }),
       ...fields.metadata,
@@ -365,7 +365,7 @@ export const STUDENT_TOOLS: ToolDefinition<StudentToolContext>[] = [
               type: "note",
               title: "Not marked in the CRM app",
               comment:
-                "They asked not to be contacted, and Recruit could not mark their copy in the CRM app. Tag it Do not contact there by hand.",
+                "They asked not to be contacted, and Finder could not mark their copy in the CRM app. Tag it Do not contact there by hand.",
               person: person.id,
               owner,
               is_done: true,
@@ -441,9 +441,9 @@ export const STUDENT_TOOLS: ToolDefinition<StudentToolContext>[] = [
 ];
 
 export const STUDENT_MCP_INFO = {
-  name: "iblai-recruit-public",
-  title: "ibl.ai/recruit public tools",
+  name: "iblai-finder-public",
+  title: "ibl.ai/finder public tools",
   version: "0.1.0",
   instructions:
-    "What Recruit may do for a visitor: list events, sign them up, record an inquiry, hand over to a counselor. Nothing here reads a person's record.",
+    "What Finder may do for a visitor: list events, sign them up, record an inquiry, hand over to a counselor. Nothing here reads a person's record.",
 };

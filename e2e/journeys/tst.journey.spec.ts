@@ -1,11 +1,11 @@
 /**
- * Journey 27 — Events and taster courses (US18): a course drafted by Recruit from a program (US10)
+ * Journey 27 — Events and taster courses (US18): a course drafted by Finder from a program (US10)
  * and its lessons in the editor, and the course as a signed-out visitor reads it on a large screen
- * and on a phone, with the form and Recruit beside it and the course remembered on a sign-up's
+ * and on a phone, with the form and Finder beside it and the course remembered on a sign-up's
  * application. Events are in the page and pub journeys (page-33 to page-36, page-67, pub-24 to
  * pub-26). Pages, funnels and the prospects a sign-up files are seeded or read through the platform
- * as the admin, `E2E`-named and swept after the run; recruit's settings a test sets are put back.
- * Recruit's answer to a draft is stood in for at the socket; its answer to a visitor is its own.
+ * as the admin, `E2E`-named and swept after the run; finder's settings a test sets are put back.
+ * Finder's answer to a draft is stood in for at the socket; its answer to a visitor is its own.
  */
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../fixtures/test";
@@ -13,7 +13,7 @@ import { change } from "../fixtures/agents";
 import { crmOf, sweep, type Crm } from "../fixtures/crm";
 import { openShowing, pollShowing } from "../fixtures/kept";
 import { APP_HOST, home, landOnHome, stamp, visit, tabPanel } from "../fixtures/session";
-import { defaultFunnel, recruitOf, recruitTurns, withoutChat } from "../fixtures/visitor";
+import { defaultFunnel, finderOf, finderTurns, withoutChat } from "../fixtures/visitor";
 import type {
   Deal,
   Paginated,
@@ -22,12 +22,7 @@ import type {
   PipelineStage,
   WebForm,
 } from "../../lib/crm/types";
-import {
-  fromWebForm,
-  slugify,
-  type Lesson,
-  type PageCourse,
-} from "../../lib/recruit/landing-pages";
+import { fromWebForm, slugify, type Lesson, type PageCourse } from "../../lib/finder/landing-pages";
 
 const run = stamp();
 let serial = 0;
@@ -71,9 +66,9 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
 
   const programField = (dialog: Locator) => dialog.getByLabel("Program", { exact: true });
 
-  /** New landing page on “A taster course”, Recruit set up first where there is none. */
+  /** New landing page on “A taster course”, Finder set up first where there is none. */
   async function courseDialog(page: Page) {
-    await recruitOf(page, crm, org);
+    await finderOf(page, crm, org);
     await defaultFunnel(crm);
     await visit(page, `${APP_HOST}${home(org)}/landing-pages?new=1`);
     const dialog = page.getByRole("dialog", { name: "New landing page" });
@@ -81,7 +76,7 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
     return dialog;
   }
 
-  test("tst-01: with Recruit set up, “A taster course” labels the field Program, and its hint asks for the program until one is typed, then says Recruit writes a few short lessons for review", async ({
+  test("tst-01: with Finder set up, “A taster course” labels the field Program, and its hint asks for the program until one is typed, then says Finder writes a few short lessons for review", async ({
     page,
   }) => {
     test.slow();
@@ -90,20 +85,20 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
     await expect(dialog.getByLabel("Program (optional)")).toHaveCount(0);
     await expect(
       dialog.getByText(
-        "Enter the program below, then draft the course. Recruit writes its lessons from your sources.",
+        "Enter the program below, then draft the course. Finder writes its lessons from your sources.",
         { exact: true },
       ),
     ).toBeVisible();
     await programField(dialog).fill("E2E Nursing");
     await expect(
       dialog.getByText(
-        "Recruit writes a few short lessons about this program from your sources. You review them before anything is published.",
+        "Finder writes a few short lessons about this program from your sources. You review them before anything is published.",
         { exact: true },
       ),
     ).toBeVisible();
   });
 
-  test("tst-02: Draft the course, with a program of 120 characters at most and an emphasis, saves Recruit's 2 to 6 lessons, title, headline, subheadline and button (else “Ask about this program”) at <program>-taster-course and opens the editor", async ({
+  test("tst-02: Draft the course, with a program of 120 characters at most and an emphasis, saves Finder's 2 to 6 lessons, title, headline, subheadline and button (else “Ask about this program”) at <program>-taster-course and opens the editor", async ({
     page,
   }) => {
     test.slow();
@@ -115,7 +110,7 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
       body: [`E2E: the first paragraph of part ${i + 1}.`, `E2E: the second of part ${i + 1}.`],
       ...(i === 0 && { question: "Which shore would you study first?" }),
     }));
-    const turns = await recruitTurns(
+    const turns = await finderTurns(
       page,
       JSON.stringify({
         title,
@@ -149,7 +144,7 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
       published: false,
     });
     expect(drafted.course?.lessons).toEqual(written.slice(0, 6));
-    // What Recruit was asked: a course about this program, with the emphasis, as a draft.
+    // What Finder was asked: a course about this program, with the emphasis, as a draft.
     expect(turns.sent).toHaveLength(1);
     expect(turns.sent[0].prompt).toContain(
       `Draft a short taster course about the program "${program}"`,
@@ -158,12 +153,12 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
     expect(turns.sent[0].metadata).toEqual({ purpose: "draft" });
   });
 
-  test("tst-03: an answer with fewer than two usable lessons reads “Recruit could not draft this page. Its answer had too few lessons: the documents may say too little about <program>.” and saves nothing", async ({
+  test("tst-03: an answer with fewer than two usable lessons reads “Finder could not draft this page. Its answer had too few lessons: the documents may say too little about <program>.” and saves nothing", async ({
     page,
   }) => {
     test.slow();
     const program = `E2E Glassblowing ${run}`;
-    await recruitTurns(
+    await finderTurns(
       page,
       JSON.stringify({
         title: name("Thin"),
@@ -181,7 +176,7 @@ test.describe("Journey 27: Events and taster courses — the editor", () => {
     await expect(
       toast(
         page,
-        `Recruit could not draft this page. Its answer had too few lessons: the documents may say too little about ${program}.`,
+        `Finder could not draft this page. Its answer had too few lessons: the documents may say too little about ${program}.`,
       ),
     ).toBeVisible({ timeout: 60_000 });
     await expect(dialog).toBeVisible();
@@ -347,7 +342,7 @@ test.describe("Journey 27: Events and taster courses — the visitor", () => {
     const it = await crm.page(name("Phone"), {
       course: { lessons: [{ title: long, body: [long] }, lesson(2)] },
     });
-    // Put back as it was: a Recruit set up by another journey stays the platform's.
+    // Put back as it was: a Finder set up by another journey stays the platform's.
     const restore = await change(crm, { studentAgentId: `e2e-${run}` });
     try {
       // Only the frame's box is this checkpoint's: the chat inside it is the chat journey's.
@@ -374,14 +369,14 @@ test.describe("Journey 27: Events and taster courses — the visitor", () => {
     }
   });
 
-  test("tst-10: Recruit on the course answers a question about a lesson from that lesson's own text", async ({
+  test("tst-10: Finder on the course answers a question about a lesson from that lesson's own text", async ({
     page,
     pageAs,
   }) => {
-    // Recruit may be set up first, then answers in its own time.
+    // Finder may be set up first, then answers in its own time.
     test.setTimeout(300_000);
-    const agent = await recruitOf(await pageAs("admin"), crm, org);
-    // tst-09 put Recruit back within the minute: its chat opens once the server serves it.
+    const agent = await finderOf(await pageAs("admin"), crm, org);
+    // tst-09 put Finder back within the minute: its chat opens once the server serves it.
     await pollShowing(async () =>
       (
         await (await page.request.get(`${APP_HOST}/chat/${encodeURIComponent(org)}`)).text()
@@ -406,7 +401,7 @@ test.describe("Journey 27: Events and taster courses — the visitor", () => {
     const frame = page.getByTitle("Ask a question");
     await frame.scrollIntoViewIfNeeded();
     const chat = frame.contentFrame();
-    await expect(chat.getByText(/^Hi, I’m Recruit\b/)).toBeVisible({ timeout: 60_000 });
+    await expect(chat.getByText(/^Hi, I’m Finder\b/)).toBeVisible({ timeout: 60_000 });
     const replies = chat.getByTestId("ai-message-body");
     const before = await replies.count();
     const input = chat.locator("#chat-input-textarea");

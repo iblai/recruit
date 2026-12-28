@@ -5,30 +5,30 @@ import type { Crm } from "./crm";
 import { APP_HOST, APP_URL, home } from "./session";
 
 /**
- * Recruit's side of the journeys: the agent set up as an admin sets it up, its turns from a page
+ * Finder's side of the journeys: the agent set up as an admin sets it up, its turns from a page
  * stood in for at the socket, and the addresses a signed-out visitor opens.
  */
 
-/** Recruit's id: the one set up, else set up now on Recruit's page, as an admin does. */
-export async function recruitOf(page: Page, crm: Crm, platform: string): Promise<string> {
+/** Finder's id: the one set up, else set up now on Finder's page, as an admin does. */
+export async function finderOf(page: Page, crm: Crm, platform: string): Promise<string> {
   const saved = (await settingsOf(crm)).studentAgentId;
   if (saved) return saved;
-  await page.goto(`${APP_HOST}${home(platform)}/recruit`);
-  await page.getByRole("button", { name: "Set up Recruit", exact: true }).click();
+  await page.goto(`${APP_HOST}${home(platform)}/finder`);
+  await page.getByRole("button", { name: "Set up Finder", exact: true }).click();
   await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: "Recruit is set up" }),
+    page.locator("[data-sonner-toast]").filter({ hasText: "Finder is set up" }),
   ).toBeVisible({ timeout: 180_000 });
   const made = (await settingsOf(crm)).studentAgentId;
-  if (!made) throw new Error("Setup saved no Recruit");
+  if (!made) throw new Error("Setup saved no Finder");
   return made;
 }
 
-/** The chat page at recruit's one address; `query` names a page, framed in it or not (`?page=<slug>&frame=page`). */
+/** The chat page at finder's one address; `query` names a page, framed in it or not (`?page=<slug>&frame=page`). */
 export const chatUrl = (platform: string, query = "") =>
   `${APP_URL}/chat/${encodeURIComponent(platform)}${query}`;
 
 /**
- * SDK defect, allowed until its fix: in a browser signed in to recruit, the visitor chat asks for that staff
+ * SDK defect, allowed until its fix: in a browser signed in to finder, the visitor chat asks for that staff
  * member's memory status and disclaimers with no token (401), as web-utils' `useMentorSettings` and
  * `useUserAgreement` read `useUsername()`, not `Chat`'s `username={null}`. Remove with the fix.
  */
@@ -39,7 +39,7 @@ export const STAFF_LOOKUPS = [
   /^\{status: 401, data: Object\} /,
 ];
 
-/** A public page at recruit's one address. */
+/** A public page at finder's one address. */
 export const publicUrl = (platform: string, slug: string) =>
   `${APP_URL}/p/${encodeURIComponent(platform)}/${slug}`;
 
@@ -60,11 +60,11 @@ export async function withoutChat(page: Page) {
 export type TurnAnswer = string | { error: string; status: number } | null;
 
 /**
- * Recruit's turns from this page answered at the socket (lib/recruit/agent-turn.ts), the platform
+ * Finder's turns from this page answered at the socket (lib/finder/agent-turn.ts), the platform
  * never asked: each with `answer` as it stands when the page asks, which a test may change between
  * turns; `sent` holds the frames the page sent, their prompts among them.
  */
-export async function recruitTurns(page: Page, answer: TurnAnswer) {
+export async function finderTurns(page: Page, answer: TurnAnswer) {
   const turns = {
     answer,
     sent: [] as { prompt?: string; metadata?: Record<string, unknown> }[],

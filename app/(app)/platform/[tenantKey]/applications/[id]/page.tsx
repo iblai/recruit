@@ -38,8 +38,8 @@ import { useStageMoves, type RunMove } from "@/components/crm/deals/stage-moves"
 import { StageStepper } from "@/components/crm/deals/stage-stepper";
 import { SchoolSelect } from "@/components/crm/people/school-select";
 import { LoadingScreen } from "@/components/loading-screen";
-import { SisInviteButton } from "@/components/recruit/sis/sis-invite-button";
-import { SisStatusItem } from "@/components/recruit/sis/sis-status";
+import { SisInviteButton } from "@/components/finder/sis/sis-invite-button";
+import { SisStatusItem } from "@/components/finder/sis/sis-status";
 import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
@@ -62,10 +62,10 @@ import {
   isOverdue,
 } from "@/lib/crm/format";
 import type { Deal, DealInput } from "@/lib/crm/types";
-import { applicationFields } from "@/lib/recruit/admissions";
-import { metaPatch, readMeta, type MetaField } from "@/lib/recruit/fields";
-import { sisBlock } from "@/lib/recruit/sis";
-import { useSisStatus } from "@/lib/recruit/use-sis";
+import { applicationFields } from "@/lib/finder/admissions";
+import { metaPatch, readMeta, type MetaField } from "@/lib/finder/fields";
+import { sisBlock } from "@/lib/finder/sis";
+import { useSisStatus } from "@/lib/finder/use-sis";
 import { cn } from "@/lib/utils";
 
 const CARD = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";

@@ -11,11 +11,11 @@ import {
   type Endpoint,
   type ToolResult,
 } from "@/lib/mcp/protocol";
-import { RECRUIT_MCP_INFO, RECRUIT_TOOLS, type ToolContext } from "@/lib/mcp/tools";
+import { FINDER_MCP_INFO, FINDER_TOOLS, type ToolContext } from "@/lib/mcp/tools";
 import { SCOPE_MISSING } from "@/lib/crm/app";
-import { FINDING_ACTORS } from "@/lib/recruit/connectors";
-import { PLATFORMS, lookGuide } from "@/lib/recruit/found";
-import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
+import { FINDING_ACTORS } from "@/lib/finder/connectors";
+import { PLATFORMS, lookGuide } from "@/lib/finder/found";
+import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 import { fakePlatform, json, toolContext, type Row } from "./lib/mcp/fake-platform";
 
 afterEach(() => {
@@ -61,7 +61,7 @@ const echo: Endpoint<Ctx> = {
 };
 
 const post = (body: unknown, key = "key-1234") =>
-  new Request("https://recruit.example.edu/api/mcp/northfield", {
+  new Request("https://finder.example.edu/api/mcp/northfield", {
     method: "POST",
     headers: { "content-type": "application/json", ...(key && { authorization: `Bearer ${key}` }) },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -172,7 +172,7 @@ describe("the tool endpoint over Streamable HTTP", () => {
 
   it("takes a POST with a key, outside the community platform, and nothing else", async () => {
     const req = (method: string) =>
-      new Request("https://recruit.example.edu/api/mcp/northfield", { method });
+      new Request("https://finder.example.edu/api/mcp/northfield", { method });
     const get = await serve(req("GET"), "northfield", echo);
     expect([get.status, get.headers.get("allow")]).toEqual([405, "POST"]);
     expect((await serve(req("DELETE"), "northfield", echo)).status).toBe(204);
@@ -260,7 +260,7 @@ describe("arguments and results", () => {
 // ------------------------------------------------------------ the endpoint's route
 describe("the Chief of Staff's endpoint", () => {
   const route = async () => {
-    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://recruit.example.edu");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://finder.example.edu");
     vi.resetModules();
     return import("@/app/api/mcp/[tenantKey]/route");
   };
@@ -310,18 +310,18 @@ describe("the Chief of Staff's endpoint", () => {
         .map((t) => t.name)
         .sort(),
     ).toEqual(reads.sort());
-    for (const t of RECRUIT_TOOLS) {
+    for (const t of FINDER_TOOLS) {
       // Setup and Settings read the first sentence: it ends at a full stop, never inside "e.g.".
       expect(t.description.split(". ")[0]).toMatch(/^.{20,}$/);
       expect(t.description.split(". ")[0]).not.toMatch(/\b(e\.g|i\.e)$/);
-      // "The school", never the first recruit's "the university"; a school type may be a university.
+      // "The school", never the first finder's "the university"; a school type may be a university.
       expect(t.description).not.toMatch(/the universit|(?<!community )organization|tenant/i);
     }
   });
 
   it("keeps every description within what a model takes, and the finding tool's tells how to look", () => {
-    for (const t of RECRUIT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(1024);
-    const { description } = RECRUIT_TOOLS.find((t) => t.name === "shortlist_found_students")!;
+    for (const t of FINDER_TOOLS) expect(t.description.length).toBeLessThanOrEqual(1024);
+    const { description } = FINDER_TOOLS.find((t) => t.name === "shortlist_found_students")!;
     expect(description).toMatch(
       /^Propose people found on a channel as a shortlist under Needs you, where a person picks who is kept\. /,
     );
@@ -436,12 +436,7 @@ const ada = {
 };
 
 const call = async (name: string, args: Row, ctx: ToolContext) =>
-  callTool(
-    { info: RECRUIT_MCP_INFO, tools: RECRUIT_TOOLS, open: async () => ctx },
-    name,
-    args,
-    ctx,
-  );
+  callTool({ info: FINDER_MCP_INFO, tools: FINDER_TOOLS, open: async () => ctx }, name, args, ctx);
 const out = (r: ToolResult) => r.structuredContent as Row;
 const text = (r: ToolResult) => r.content[0].text;
 
@@ -714,7 +709,7 @@ describe("prospects", () => {
     expect(fake.writes()).toEqual([]);
   });
 
-  it("update_prospect changes the fields given, merging recruitment fields", async () => {
+  it("update_prospect changes the fields given, merging admissions fields", async () => {
     const fake = platformWith({
       persons: [{ ...ada, metadata: { gpa: 3.1, residency: "in_state", city: "Akron" } }],
     });
@@ -1017,20 +1012,20 @@ describe("applications", () => {
   it("mark_enrolled says it sends no invitation into the SIS, and no tool sends one (FR-A15, sis-31)", async () => {
     const fake = platformWith({ persons: [ada], deals: [deal(1)] });
     const ctx = await toolContext(fake);
-    const tool = RECRUIT_TOOLS.find((t) => t.name === "mark_enrolled")!;
+    const tool = FINDER_TOOLS.find((t) => t.name === "mark_enrolled")!;
     expect(tool.description).toMatch(
       /It sends no invitation into the SIS: a person invites the student from the application\.$/,
     );
     expect(out(await call("mark_enrolled", { application_id: 1 }, ctx))).toMatchObject({
       enrolled: true,
-      sis: "No invitation sent: a person invites the student into the SIS from the application in recruit.",
+      sis: "No invitation sent: a person invites the student into the SIS from the application in finder.",
     });
     expect(fake.writes().map((w) => w.path)).not.toContainEqual(
       expect.stringMatching(/\/invite\//),
     );
-    expect(RECRUIT_TOOLS.map((t) => t.name)).not.toContainEqual(expect.stringMatching(/invit/i));
+    expect(FINDER_TOOLS.map((t) => t.name)).not.toContainEqual(expect.stringMatching(/invit/i));
     // An agent can't write the invitation record either.
-    const update = RECRUIT_TOOLS.find((t) => t.name === "update_application")!;
+    const update = FINDER_TOOLS.find((t) => t.name === "update_application")!;
     expect(update.inputSchema).toMatchObject({ additionalProperties: false });
     expect(Object.keys(update.inputSchema.properties ?? {})).not.toContain("metadata");
   });
@@ -1320,7 +1315,7 @@ describe("tags, the team and landing pages", () => {
           slug: "open-house",
           title: "Open House",
           published: true,
-          url: "https://recruit.example.edu/p/northfield/open-house",
+          url: "https://finder.example.edu/p/northfield/open-house",
           program: null,
           term: null,
           event_starts_at: event.startsAt,
@@ -1361,8 +1356,8 @@ describe("tags, the team and landing pages", () => {
       slug: "fall-open-house",
       published: false,
       source: "web",
-      url: "https://recruit.example.edu/p/northfield/fall-open-house",
-      edit_in_app: "https://recruit.example.edu/platform/northfield/landing-pages/fall-open-house",
+      url: "https://finder.example.edu/p/northfield/fall-open-house",
+      edit_in_app: "https://finder.example.edu/platform/northfield/landing-pages/fall-open-house",
     });
     expect(fake.posted("web-forms")[0]).toMatchObject({
       slug: "fall-open-house",

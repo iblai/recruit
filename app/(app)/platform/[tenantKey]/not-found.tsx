@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { ErrorNotice } from "@/components/error-notice";
 import { buttonVariants } from "@/components/ui/button";
 
-/** A platform address that matches no page: recruit's notice inside the shell (err-06). */
+/** A platform address that matches no page: finder's notice inside the shell (err-06). */
 export default function PlatformNotFound() {
   const t = useTranslations("errors");
   return (

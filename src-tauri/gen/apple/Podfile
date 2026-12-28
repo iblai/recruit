@@ -1,13 +1,13 @@
 # Uncomment the next line to define a global platform for your project
 
-target 'ibl-recruit_iOS' do
+target 'ibl-finder_iOS' do
 platform :ios, '15.0'
-  # Pods for ibl-recruit_iOS
+  # Pods for ibl-finder_iOS
 end
 
-target 'ibl-recruit_macOS' do
+target 'ibl-finder_macOS' do
 platform :osx, '11.0'
-  # Pods for ibl-recruit_macOS
+  # Pods for ibl-finder_macOS
 end
 
 # Delete the deployment target for iOS and macOS, causing it to be inherited from the Podfile

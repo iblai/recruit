@@ -10,7 +10,7 @@
   300-character sentence saves and runs now (research R6, R7).
 - Test accounts exist (`pnpm e2e:accounts`): the admin and a CRM User, each in its own Chrome
   profile, signed in by hand (constitution VI). The build under test is at its https address, with
-  the stand-ins up (`E2E_STAND_INS_URL`), since the agents call recruit's tools there.
+  the stand-ins up (`E2E_STAND_INS_URL`), since the agents call finder's tools there.
 - Both agents are set up, a basis is written, and the school's time zone is set.
 
 ## 2. Gates
@@ -23,7 +23,7 @@
 | `pnpm copy:check` | the three new keys and `peopleFound`; the four removed from `savedSearches` and `studentsFound` are used nowhere |
 | `rg -n 'Students found' e2e __tests__` | nothing but the holder's name and a shortlist filed the old way: every locator and expectation reads "People found" |
 | `rg -n '"Program"\|"Area"\|Class year' e2e/journeys/find.journey.spec.ts e2e/journeys/sched.journey.spec.ts` | nothing: no test finds the form by a field it lost |
-| `pnpm test:coverage` | ≥ 95 % lines each on `lib/recruit/agent-setup.ts`, `lib/recruit/schedule.ts`, `lib/recruit/found.ts`, `lib/recruit/follow-ups.ts`, `lib/mcp/tools.ts` and `lib/mcp/student-tools.ts`; no tool's name in either agent's instructions, and each sentence feature 001's journeys quote still in them; the Chief of Staff's under 5,555 characters; every description at most 1,024 |
+| `pnpm test:coverage` | ≥ 95 % lines each on `lib/finder/agent-setup.ts`, `lib/finder/schedule.ts`, `lib/finder/found.ts`, `lib/finder/follow-ups.ts`, `lib/mcp/tools.ts` and `lib/mcp/student-tools.ts`; no tool's name in either agent's instructions, and each sentence feature 001's journeys quote still in them; the Chief of Staff's under 5,555 characters; every description at most 1,024     |
 | `pnpm e2e:coverage` | the `srch` and `prm` journeys' 25 checkpoints registered under their prefixes |
 | `pnpm e2e:coverage --complete` | at the release: every checkpoint of each started spec, and the floors |
 | `pnpm build` | |
@@ -46,7 +46,7 @@ record a journey makes is `E2E`-prefixed and swept, and every search it saves is
 | script, then Admin, then the platform | save and run that search and "Shop owners in Chicago asking about bookkeeping courses" over the stand-in's same posts | its shortlist keeps the same rules: the stand-in's under-16 post and its business page are in neither shortlist, and no shortlist records the health condition one poster names, kept or not | srch-05 |
 | CRM User | Needs you | both shortlists under "People found"; each review is titled with its sentence | srch-08 |
 | CRM User | ask the Chief of Staff "Find shop owners in Chicago asking about bookkeeping courses" | it confirms who to look for and where, and asks for no program or class year | srch-09 |
-| CRM User | keep one person from a shortlist; let daily outreach run | the draft closes with "This is the recruiter team at …" | srch-10 |
+| CRM User | keep one person from a shortlist; let daily outreach run | the draft closes with "This is the outreach team at …"  | srch-10 |
 | script, then CRM User | queue a first message whose text ends with the old line; open its review, close it untouched, open it again, copy it, mark it sent | the Message field ends with the new line once and the old one is nowhere in it; closing asks nothing; the same in what is copied and in the text saved as sent | srch-11 |
 | script, then Admin | make 31 saved searches and three tasks spent by Run now on the Chief of Staff; open Saved searches | all 31 listed, none of the three; the network shows the list's second page asked for | srch-12 |
 | Admin | Delete the search listed last of the 31; then Delete another with the platform's delete refused | the first is gone with "Search deleted" within a few seconds, after the platform's answer for its title no longer held it, and the console stays clean; the second says "That didn’t work" and stays listed | srch-13 |
@@ -58,11 +58,11 @@ record a journey makes is `E2E`-prefixed and swept, and every search it saves is
 | Who | What runs | Expected | Checkpoints |
 | --- | --- | --- | --- |
 | Admin | Re-sync the Chief of Staff; read its instructions on the platform | no tool of either endpoint named, and no scraper as listed or as the connector names it; under 5,555 characters | prm-01 |
-| Admin | Run setup again for Recruit; read its instructions | no tool named | prm-02 |
+| Admin | Run setup again for Finder; read its instructions  | no tool named | prm-02 |
 | CRM User; a visitor | ask each agent "What can you do?" | each answers with what its tools do | prm-03 |
 | CRM User | "Who should we write to today?" | who is due, one draft queued each, nothing sent | prm-04 |
-| a visitor | ask Recruit to sign up for an `E2E` visit day | booked, and told so; the sign-up's record holds the conversation it came from; its confirmation is due at the next outreach run, as for a sign-up on the page | prm-05 |
-| Admin, then a visitor | set Recruit up with its tool endpoint out of reach, as feature 001's rec-16 does (the `toolless` fixture); the same question to Recruit | its instructions are the same text as with tools; it says it can't sign anyone up here and points to the page's form | prm-06 |
+| a visitor | ask Finder to sign up for an `E2E` visit day  | booked, and told so; the sign-up's record holds the conversation it came from; its confirmation is due at the next outreach run, as for a sign-up on the page | prm-05 |
+| Admin, then a visitor | set Finder up with its tool endpoint out of reach, as feature 001's rec-16 does (the `toolless` fixture); the same question to Finder   | its instructions are the same text as with tools; it says it can't sign anyone up here and points to the page's form | prm-06 |
 | reading; then the platform | the two agents' instructions, the shortlist tool's description and the new search's request | how to look on each channel is in the last two and not in the first | prm-07 |
 | script | put the old instructions back on the Chief of Staff, as an agent not yet re-synced has, from the fixture that keeps feature 001's text | it answers the brief as before; Re-sync warns that it replaces the instructions, then does | prm-08 |
 | Admin | Settings → Chief of Staff | "What the agent can do" lists the 28 tools, as before; the finding tool's row reads "Propose people found…" | prm-09 |
@@ -74,7 +74,7 @@ record a journey makes is `E2E`-prefixed and swept, and every search it saves is
 - the Chief of Staff in a chat: find-02 and find-04 as changed, find-03 as feature 001 wrote it;
 - a saved search's run: sched-11;
 - Enrich's turn: enr-02, enr-07;
-- Recruit in a chat: chat-10, chat-18, lang-07, tst-10.
+- Finder in a chat: chat-10, chat-18, lang-07, tst-10.
 
 **Driven because this feature edits them** (spec, "Changes to feature 001"): sched-07 to sched-12;
 find-01; need-01, need-03, need-05, need-08 and need-14; find-29; out-13; rec-16. need-06 is

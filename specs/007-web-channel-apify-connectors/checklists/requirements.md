@@ -1,4 +1,4 @@
-# Specification Quality Checklist: A Web channel for finding people, and a connector for each channel made by recruit
+# Specification Quality Checklist: A Web channel for finding people, and a connector for each channel made by finder
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-22
@@ -44,13 +44,13 @@
   OPTIONALLY". Web still works with no key, and an admin may add, replace and remove the school's
   Firecrawl key (chan-19, chan-20, FR-C14). FR-W12 no longer says the connector never carries a
   key: with one, the rule against looking a person up rests on the instructions and on what
-  recruit's own tools take. 36 checkpoints, 20 `chan-NN` and 16 `web-NN`, each defined once.
+  finder's own tools take. 36 checkpoints, 20 `chan-NN` and 16 `web-NN`, each defined once.
 - Iteration 4 (the same day, after `/speckit-analyze`, which asked for changes): one conflict
   with the constitution and ten high findings, each re-read in the code before it was fixed.
   - His decision on the one that was his: "Refuse it in the tool". Feature 001's tool for
     contacts with a published address refuses the people it can recognise as found on the Web
     (web-17), and never giving it an address read on such a page is an instruction (web-18,
-    FR-W14). FR-W12 no longer says recruit's own tools hold the rule: one of them takes an email
+    FR-W14). FR-W12 no longer says finder's own tools hold the rule: one of them takes an email
     from any source.
   - "On" has one meaning outside the card (FR-C11), a tenth reading of the author's.
   - A switch and the Chief of Staff that disagree are said on the row (FR-C09).
@@ -80,7 +80,7 @@
 - Apify and Firecrawl are named because an admin deals with both: one asks for a key and bills
   the school, the other asks for none and takes one. "Bearer token" and "the platform's scope" are the
   maintainer's own words for the Apify connection, kept from feature 005. No file, function or
-  tool of recruit's is named.
+  tool of finder's is named.
 - Two requirements have no checkpoint of their own, on purpose. FR-C07, the check of a
   connector's address, can't be driven: no channel's address comes near the limit, so a unit test
   holds it, and the plan records that as a deviation from Principle VI. FR-X03, the probes, is

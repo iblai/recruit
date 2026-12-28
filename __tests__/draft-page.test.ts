@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { NotStarted, TurnLost, type TurnInput } from "@/lib/recruit/agent-turn";
+import { NotStarted, TurnLost, type TurnInput } from "@/lib/finder/agent-turn";
 import {
   Undrafted,
   coursePrompt,
@@ -8,7 +8,7 @@ import {
   freeSlug,
   parseCourse,
   parseDraft,
-} from "@/lib/recruit/draft-page";
+} from "@/lib/finder/draft-page";
 
 const draft = {
   title: "Nursing open house",
@@ -131,7 +131,7 @@ describe("a free address (page-63)", () => {
   });
 });
 
-describe("asking Recruit (FR-114)", () => {
+describe("asking Finder (FR-114)", () => {
   const base = {
     platform: "acme",
     username: "ada",

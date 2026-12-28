@@ -14,7 +14,7 @@
 
 `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy:check`, `pnpm test:coverage`
 (`lib/iblai/credits.ts`, `lib/iblai/tenant-follow.ts`, `lib/iblai/work-in-progress.ts`,
-`lib/iblai/platform.ts`, `lib/crm/api.ts` and `lib/recruit/agent-turn.ts` at ≥ 95 % lines), `pnpm e2e:coverage` (now reading 002's checkpoints),
+`lib/iblai/platform.ts`, `lib/crm/api.ts` and `lib/finder/agent-turn.ts` at ≥ 95 % lines), `pnpm e2e:coverage` (now reading 002's checkpoints),
 `pnpm build`.
 
 ## 3. Journeys

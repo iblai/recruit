@@ -25,8 +25,8 @@ import { useSession } from "@/hooks/use-session";
 import { useCreatePersonMutation, useGetOrganizationQuery } from "@/lib/crm/api";
 import { toastApiError } from "@/lib/crm/errors";
 import type { LifecycleStage } from "@/lib/crm/types";
-import { entryTerms, graduationYears } from "@/lib/recruit/fields";
-import { LIFECYCLE_OPTIONS } from "@/lib/recruit/vocabulary";
+import { entryTerms, graduationYears } from "@/lib/finder/fields";
+import { LIFECYCLE_OPTIONS } from "@/lib/finder/vocabulary";
 
 interface Draft {
   name: string;

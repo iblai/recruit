@@ -6,16 +6,16 @@
   IgnorableNamespaces="uap rescap">
 
   <Identity
-    Name="ai.ibl.recruit"
-    Publisher="CN=ibl-recruit-dev"
+    Name="ai.ibl.finder"
+    Publisher="CN=ibl-finder-dev"
     Version="0.2.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>Recruit</DisplayName>
+    <DisplayName>Finder</DisplayName>
     <PublisherDisplayName>ibl.ai</PublisherDisplayName>
     <Logo>icons\StoreLogo.png</Logo>
-    <Description>Recruit desktop application</Description>
+    <Description>Finder desktop application</Description>
   </Properties>
 
   <Dependencies>
@@ -29,12 +29,12 @@
   <Applications>
     <Application
       Id="App"
-      Executable="ibl-recruit.exe"
+      Executable="ibl-finder.exe"
       EntryPoint="Windows.FullTrustApplication">
 
       <uap:VisualElements
-        DisplayName="Recruit"
-        Description="Recruit desktop application"
+        DisplayName="Finder"
+        Description="Finder desktop application"
         BackgroundColor="transparent"
         Square150x150Logo="icons\Square150x150Logo.png"
         Square44x44Logo="icons\Square44x44Logo.png">
@@ -43,7 +43,7 @@
           Square71x71Logo="icons\Square71x71Logo.png"
           Wide310x150Logo="icons\Wide310x150Logo.png"
           Square310x310Logo="icons\Square310x310Logo.png"
-          ShortName="Recruit" />
+          ShortName="Finder" />
       </uap:VisualElements>
     </Application>
   </Applications>

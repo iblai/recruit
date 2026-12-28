@@ -1,8 +1,8 @@
 {
-  "name": "ibl-recruit",
+  "name": "ibl-finder",
   "version": "0.2.0",
   "private": true,
-  "description": "ibl.ai/recruit — student recruitment for schools on the ibl.ai platform, with a Chief of Staff agent and Recruit, the agent students talk to",
+  "description": "ibl.ai/finder — student outreach and admissions for schools on the ibl.ai platform, with a Chief of Staff agent and Finder, the agent students talk to",
   "scripts": {
     "dev": "NODE_OPTIONS=\"--no-experimental-webstorage\" next dev",
     "build": "next build",

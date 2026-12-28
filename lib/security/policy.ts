@@ -4,8 +4,8 @@
  */
 import type { CspConfig } from "@iblai/iblai-js/security/next";
 import config from "@/lib/iblai/config";
-import { adTagHosts, adTags } from "@/lib/recruit/ad-tags";
-import { cleanOrigins, readRecruitSettings } from "@/lib/recruit/org-settings";
+import { adTagHosts, adTags } from "@/lib/finder/ad-tags";
+import { cleanOrigins, readFinderSettings } from "@/lib/finder/org-settings";
 
 /** The request header that hands a public page its platform's public settings. */
 export const SETTINGS_HEADER = "x-platform-settings";
@@ -37,7 +37,7 @@ function decoded(segment: string): string {
   }
 }
 
-/** Where a platform's public settings are read, as the first recruit read them. */
+/** Where a platform's public settings are read, as the first finder read them. */
 export const settingsUrl = (platform: string) =>
   `${config.dmUrl()}/api/core/orgs/${encodeURIComponent(platform)}/metadata/`;
 
@@ -47,13 +47,13 @@ export function policyFor(
   settings: PublicSettings | null,
 ): Pick<CspConfig, "frameAncestors" | "connectSrc" | "frameSrc"> {
   if (!route) return { frameAncestors: "none", connectSrc: [MEDIA_BUCKET] };
-  const recruit = readRecruitSettings(settings?.metadata);
+  const finder = readFinderSettings(settings?.metadata);
   // The SDK adds 'self' to a list of frame ancestors.
   if (route.kind === "chat") {
-    return { frameAncestors: cleanOrigins(recruit.websiteOrigins), connectSrc: [MEDIA_BUCKET] };
+    return { frameAncestors: cleanOrigins(finder.websiteOrigins), connectSrc: [MEDIA_BUCKET] };
   }
   // A landing page stays open to framing for its embed snippet.
-  const tags = adTagHosts(adTags(recruit));
+  const tags = adTagHosts(adTags(finder));
   return {
     frameAncestors: false,
     connectSrc: [MEDIA_BUCKET, ...tags.connectSrc],

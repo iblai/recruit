@@ -22,8 +22,8 @@ import {
 } from "../fixtures/agents";
 import { APIFY_STAND_IN, BASIS } from "../fixtures/found";
 import { APP, APP_HOST, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { FINDING_CONNECTOR_URL } from "../../lib/recruit/connectors";
-import { foundLine } from "../../lib/recruit/follow-ups";
+import { FINDING_CONNECTOR_URL } from "../../lib/finder/connectors";
+import { foundLine } from "../../lib/finder/follow-ups";
 
 const STAND_IN = "E2E Mail stand-in";
 const NONE = "None: messages are sent by hand";
@@ -94,13 +94,13 @@ test.describe("Journey 26: Settings → Connectors", () => {
     await expect(mailCard(page)).toHaveCount(0);
   });
 
-  test("conn-02: “Mail for approved messages” lists the platform's connectors, not recruit's tools, under Mail connector, with “None: messages are sent by hand”", async ({
+  test("conn-02: “Mail for approved messages” lists the platform's connectors, not finder's tools, under Mail connector, with “None: messages are sent by hand”", async ({
     page,
   }) => {
     await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
     const mailable = (await platform.servers())
-      .filter((s) => s.platform_key === org && !(s.name ?? "").startsWith("ibl.ai/recruit"))
+      .filter((s) => s.platform_key === org && !(s.name ?? "").startsWith("ibl.ai/finder"))
       .map((s) => s.name ?? "");
     await visit(page, connectorsUrl(org));
     await expect(mailCard(page)).toContainText(
@@ -109,7 +109,7 @@ test.describe("Journey 26: Settings → Connectors", () => {
     await expect(picker(page)).toBeEnabled({ timeout: 30_000 });
     await picker(page).click();
     await expect(page.getByRole("option")).toHaveText([NONE, ...mailable]);
-    await expect(page.getByRole("option", { name: /^ibl\.ai\/recruit/ })).toHaveCount(0);
+    await expect(page.getByRole("option", { name: /^ibl\.ai\/finder/ })).toHaveCount(0);
   });
 
   test("conn-03: a mail connector chosen and saved goes to a separate sending agent only admins reach, holding it and nothing else, and comes off the Chief of Staff: “Saved”", async ({
@@ -181,20 +181,18 @@ test.describe("Journey 26: Settings → Connectors", () => {
     }
   });
 
-  test("conn-05: recruit's own tools chosen as the mail connector are refused: “Choose the school’s mail connector, not recruit’s own tools.”", async ({
+  test("conn-05: finder's own tools chosen as the mail connector are refused: “Choose the school’s mail connector, not finder’s own tools.”", async ({
     page,
   }) => {
     await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
-    const ours = (await platform.servers()).find((s) =>
-      (s.name ?? "").startsWith("ibl.ai/recruit"),
-    );
+    const ours = (await platform.servers()).find((s) => (s.name ?? "").startsWith("ibl.ai/finder"));
     if (!ours)
       throw new Error(
-        "No recruit tool server on the platform: setup at an https address registers one",
+        "No finder tool server on the platform: setup at an https address registers one",
       );
     const before = await settingsOf(crm);
-    // The platform's list names recruit's tools as something else; only the record itself says what they are.
+    // The platform's list names finder's tools as something else; only the record itself says what they are.
     await page.route(/\/mcp-servers\/\?/, async (route) => {
       const response = await route.fetch();
       type Server = { id: number; name?: string };
@@ -211,7 +209,7 @@ test.describe("Journey 26: Settings → Connectors", () => {
       await visit(page, connectorsUrl(org));
       await choose(page, "E2E Disguised tools");
       await expect(
-        toast(page, "Choose the school’s mail connector, not recruit’s own tools."),
+        toast(page, "Choose the school’s mail connector, not finder’s own tools."),
       ).toBeVisible({
         timeout: 30_000,
       });
@@ -463,7 +461,7 @@ test.describe("Journey 26: Settings → Connectors — finding students", () => 
       await visit(page, connectorsUrl(org));
       const card = finding(page);
       await expect(card.getByRole("alert")).toHaveText(
-        "Recruit couldn’t read the Chief of Staff’s connectors: E2E: the platform is busy.",
+        "Finder couldn’t read the Chief of Staff’s connectors: E2E: the platform is busy.",
         { timeout: 30_000 },
       );
       await expect(

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Person } from "@/lib/crm/types";
-import { DO_NOT_CONTACT_TAG, copyIdOf, syncCrmCopy } from "@/lib/recruit/crm-app";
+import { DO_NOT_CONTACT_TAG, copyIdOf, syncCrmCopy } from "@/lib/finder/crm-app";
 import messages from "@/messages/en.json";
 
 type Row = Record<string, unknown>;
@@ -161,7 +161,7 @@ describe("syncCrmCopy", () => {
   });
 
   it("refuses where the platform does not keep the CRM app's records apart, before any write", async () => {
-    const sent = crmApp({ people: [{ ...copy(), app: "recruit" }] });
+    const sent = crmApp({ people: [{ ...copy(), app: "finder" }] });
     await expect(syncCrmCopy("Token t", found({ opted_out: true }))).rejects.toEqual({
       status: 503,
       detail: messages.prospects.copy.notApart,
@@ -169,14 +169,14 @@ describe("syncCrmCopy", () => {
     });
     expect(writes(sent)).toEqual([]);
     // A tag made where apps are not apart is refused too, after the one write it took to show.
-    const older = crmApp({ people: [copy()], app: "recruit" });
+    const older = crmApp({ people: [copy()], app: "finder" });
     await expect(syncCrmCopy("Token t", found({ opted_out: true }))).rejects.toMatchObject({
       status: 503,
     });
     expect(writes(older).map((c) => c.path)).toEqual(["/tags/"]);
   });
 
-  it("carries the platform's refusal and its words, and a lost connection as recruit says it", async () => {
+  it("carries the platform's refusal and its words, and a lost connection as finder says it", async () => {
     crmApp({ people: [copy()], attachStatus: 403 });
     await expect(syncCrmCopy("Token t", found({ opted_out: true }))).rejects.toEqual({
       status: 403,
@@ -249,9 +249,9 @@ describe("keeping a student found on a social channel (find-19, find-23)", () =>
       name: "Found on Reddit",
     });
     const note = sent.find((c) => c.method === "POST" && c.path === "/activities/")?.body;
-    expect(note).toMatchObject({ title: "Found on Reddit", metadata: { recruit_found: true } });
+    expect(note).toMatchObject({ title: "Found on Reddit", metadata: { finder_found: true } });
     expect(String(note?.comment)).toBe(
-      "Found on Reddit by Recruit: “I want to be a nurse”\nhttps://www.reddit.com/user/maya_p/",
+      "Found on Reddit by Finder: “I want to be a nurse”\nhttps://www.reddit.com/user/maya_p/",
     );
   });
 
@@ -291,6 +291,6 @@ describe("keeping a student found on a social channel (find-19, find-23)", () =>
     const sent = keeping();
     await syncCrmCopy("Token s", found({ found: { ...FOUND, profile_url: "p" } }), true);
     const note = sent.find((c) => c.method === "POST" && c.path === "/activities/")?.body;
-    expect(String(note?.comment).startsWith("Found on Reddit by Recruit\n")).toBe(true);
+    expect(String(note?.comment).startsWith("Found on Reddit by Finder\n")).toBe(true);
   });
 });

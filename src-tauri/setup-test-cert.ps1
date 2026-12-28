@@ -5,7 +5,7 @@
 # MUST be run as Administrator — the certificate is installed to
 # LocalMachine\Root which the AppX deployment service requires.
 #
-# The cert Subject (CN=ibl-recruit-dev) must match the Publisher in AppxManifest.xml.
+# The cert Subject (CN=ibl-finder-dev) must match the Publisher in AppxManifest.xml.
 #
 # Usage (run as Administrator):
 #   powershell -ExecutionPolicy Bypass -File src-tauri\setup-test-cert.ps1
@@ -28,7 +28,7 @@ if (-not $isAdmin) {
     exit 1
 }
 
-$Subject = "CN=ibl-recruit-dev"
+$Subject = "CN=ibl-finder-dev"
 
 # --- Check if cert already exists ---
 $existing = Get-ChildItem -Path "Cert:\CurrentUser\My" | Where-Object { $_.Subject -eq $Subject }
@@ -49,7 +49,7 @@ $cert = New-SelfSignedCertificate `
     -Type Custom `
     -Subject $Subject `
     -KeyUsage DigitalSignature `
-    -FriendlyName "Recruit MSIX Test" `
+    -FriendlyName "Finder MSIX Test" `
     -CertStoreLocation "Cert:\CurrentUser\My" `
     -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3") `
     -NotAfter (Get-Date).AddYears(2)

@@ -40,8 +40,8 @@ import { currencies, openStages } from "@/lib/crm/deals";
 import { toastApiError } from "@/lib/crm/errors";
 import type { Person } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
-import { applicationTitle } from "@/lib/recruit/admissions";
-import { ENTRY_TYPES, entryTerms } from "@/lib/recruit/fields";
+import { applicationTitle } from "@/lib/finder/admissions";
+import { ENTRY_TYPES, entryTerms } from "@/lib/finder/fields";
 import { cn } from "@/lib/utils";
 
 interface Draft {

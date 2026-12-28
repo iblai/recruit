@@ -44,7 +44,7 @@
   app-12). 32 checkpoints, each defined once. Every `sis-NN` and `FR-` reference resolves, except
   sis-26, which is named only as retired.
 - Iteration 4 (analysis, 2026-12-10): the platform emails an invitation only when its notification
-  settings send invitations, which recruit can't read exactly, so the copy no longer says an email
+  settings send invitations, which finder can't read exactly, so the copy no longer says an email
   goes (FR-A04, a Waiting row). Open in the SIS shows only to an admin, since the SIS opens its
   Students page to admins only (FR-A09). Four checkpoints joined: an invitation sent but not
   recorded (sis-34), a status read that fails (sis-35), a bulk read that fails (sis-36), and the

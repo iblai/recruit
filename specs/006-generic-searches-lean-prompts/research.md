@@ -21,16 +21,16 @@ R13.
   `list_funnels`, "Call it before creating or moving an application"; `list_outreach_due`, who is
   due and which link to use; `create_landing_page`, that it stays unpublished and returns its
   editor's link; three tools, that a person found on a social channel comes in only through a
-  shortlist. Each of Recruit's tools that takes the conversation describes the value on its
+  shortlist. Each of Finder's tools that takes the conversation describes the value on its
   `conversation` argument, but none requires it and the description doesn't say to pass it
   (`lib/mcp/student-tools.ts` `CONVERSATION`), so that description gains "Always pass this":
   the one argument whose words change. A scheduled run goes through the same runner as a chat, so its tools load the same
   way (`smooth show 3351b085`).
 - **Measured today**: the Chief of Staff's instructions are 11,110 characters, 37 of their 56
-  lines naming a tool (8,542 characters); Recruit's are 3,047 with its tools and 2,615 without.
-- **Measured for the proposal**: the Chief of Staff's are 3,942 characters and Recruit's 3,001,
+  lines naming a tool (8,542 characters); Finder's are 3,047 with its tools and 2,615 without.
+- **Measured for the proposal**: the Chief of Staff's are 3,942 characters and Finder's 3,001,
   with no institution name and no voice, and neither names a tool (contract `instructions.md`):
-  a third of today's for the Chief of Staff, under FR-I07's 5,555, and under Recruit's 3,047.
+  a third of today's for the Chief of Staff, under FR-I07's 5,555, and under Finder's 3,047.
 - **Alternatives**: keeping a short list of tool names "for orientation": it is the copy the
   request removes, and goes stale the same way. Moving the text into the MCP server's own
   `instructions`: nothing in the platform reads them (R3).
@@ -39,9 +39,9 @@ R13.
 
 The instructions carry one piece of tool knowledge that no tool repeats: which kind of place to
 read on each channel, and that Reddit's scraper can't search (`smooth show ef932598`). Apify's
-tools describe their own inputs, not recruit's way of using them.
+tools describe their own inputs, not finder's way of using them.
 
-- **Decision**: a **look guide**, one line per channel in `lib/recruit/found.ts`, read in two
+- **Decision**: a **look guide**, one line per channel in `lib/finder/found.ts`, read in two
   places: `shortlist_found_students`'s description (for a chat request) and a saved search's own
   request (for the channels it chose). It names no scraper: "a named community's public listing;
   its scraper cannot search" is enough for the agent to pick the tool that reads a listing.
@@ -58,15 +58,15 @@ tools describe their own inputs, not recruit's way of using them.
 
 ## R3. The MCP server's own instructions
 
-Recruit's endpoint answers `initialize` with 303 characters of instructions
-(`RECRUIT_MCP_INFO.instructions`). Nothing was found that reads a server's instructions on the
+Finder's endpoint answers `initialize` with 303 characters of instructions
+(`FINDER_MCP_INFO.instructions`). Nothing was found that reads a server's instructions on the
 platform's side: `rg -i 'server_instructions|\.instructions\b|InitializeResult|serverInfo'` over
 `langchain/tools.py`, `utils/mcp*.py` and `services/mcp*.py` finds nothing (control, run again
 on 2026-12-21: `_load_sanitized_mcp_tools` is found three times in `tools.py`; the control first
 written here, `load_mcp_tools`, matches nothing).
 
 - **Decision**: nothing the agent must know is put there, and it is left as it is. The spec's
-  Waiting section gets no row: recruit doesn't wait on it.
+  Waiting section gets no row: finder doesn't wait on it.
 
 ## R4. How long a tool's description may be
 
@@ -81,7 +81,7 @@ written here, `load_mcp_tools`, matches nothing).
 
 ## R5. One sentence in place of three fields
 
-`lib/recruit/schedule.ts` builds a search from `{program, area, classYear, channels, where,
+`lib/finder/schedule.ts` builds a search from `{program, area, classYear, channels, where,
 every}`: the title `Find students: <program> · <area> · <year>`, and a request that opens `Run the
 saved search "Students interested in <program> who live or study in <area>…"`.
 
@@ -156,7 +156,7 @@ srch-06 can't hold on such a platform.
   31 seconds to say "Search deleted", past the 30 that sched-10 waits, with an error in a console
   the journeys and the touch test hold clean.
 - **A search that is turned off isn't listed** (srch-14), since `enabled` is the filter that drops
-  spent Run nows. That costs nothing a person can reach: recruit never turns a search off, the
+  spent Run nows. That costs nothing a person can reach: finder never turns a search off, the
   platform turns a task off itself only after a one-off run or for a task chained to another
   (`models/periodic_agents.py`, `previous_agent`), and the SDK's task list under the card can't
   either: `tasks-tab.js` in `@iblai/web-containers` 2.12.0 uses the list, create and delete calls,
@@ -181,7 +181,7 @@ Shorter instructions change what a model reads, and no unit test can say what it
 - **Unit** (≥ 95 % lines on every `lib/` file touched): neither set of instructions holds any
   tool's name (every name of both endpoints, and each of the seven scrapers as listed and as
   the connector names it, with `--`); the Chief of Staff's are under 5,555
-  characters and Recruit's no longer than 3,047; setup writes them once and doesn't rewrite them
+  characters and Finder's no longer than 3,047; setup writes them once and doesn't rewrite them
   at `wire`; every description is at most 1,024 characters and `shortlist_found_students`'s holds
   the look guide; the search's title, request and reading back, old and new; the closing line, and
   `withLine` with a draft that holds the old one.
@@ -190,11 +190,11 @@ Shorter instructions change what a model reads, and no unit test can say what it
   `prm-03` to `prm-06`, `prm-08`, `prm-10` and `srch-04`, `srch-05`, `srch-09`, `srch-15`. That
   is SC-005, and the only proof of it.
 - **Which of feature 001's those are**: ten. For the Chief of Staff, find-02, find-03 and
-  find-04 (a chat), sched-11 (a search's run), enr-02 and enr-07 (Enrich's turn); for Recruit,
+  find-04 (a chat), sched-11 (a search's run), enr-02 and enr-07 (Enrich's turn); for Finder,
   chat-10, chat-18, lang-07 and tst-10. Read from the journey files: the tests that wait for a
   reply (`ai-message-body`, in the test or in the `ask` it calls) or are held to an https address
-  because "the platform calls recruit's tools over https", less those that stand a socket in for
-  the model (`routeWebSocket`, `recruitTurns`). A search for calls of `ask(` alone misses lang-07
+  because "the platform calls finder's tools over https", less those that stand a socket in for
+  the model (`routeWebSocket`, `finderTurns`). A search for calls of `ask(` alone misses lang-07
   and tst-10, which write the wait out. Every other
   agent checkpoint plays the agent itself by calling its tools (out-01, rec-09), is refused
   before a model runs (feature 002's `cred`), or reads what the agent is told (R13).
@@ -229,7 +229,7 @@ adds the line when it shows a draft; `queue_message` added it when it queued).
 - **The review shows the stored text**: `follow-up-dialog.tsx` puts a draft's `comment` into its
   Message field as stored (`setBody(activity?.comment ?? "")`), and only what is copied, counted
   and saved goes through `withLine`. `queue_message` stores the text with its line, so an old
-  draft would show the admissions team's line in the field above a note that the recruiter
+  draft would show the admissions team's line in the field above a note that the outreach
   team's is added. The field therefore starts from the stored text with the earlier line
   replaced, and the dialog's check for edits compares against that text, not the stored one, so
   opening and closing a draft asks nothing.
@@ -249,7 +249,7 @@ adds the line when it shows a draft; `queue_message` added it when it queued).
 - **This feature owns the instructions' text.** Built first, it leaves 005 nothing to add there,
   and how to use web search goes into the look guide when 005 is planned again. Built second,
   T026 replaces 005's sentence with this text and leaves 005's `lock` step in setup as it is.
-  Both touch `lib/recruit/agent-setup.ts`.
+  Both touch `lib/finder/agent-setup.ts`.
 - **004** (specified, not planned) said saved searches stay as they are; its FR-T07 is corrected
   when it is planned again. Its brief's "Who to look for" is the field this feature adds.
 
@@ -260,7 +260,7 @@ two more filters of one it already makes), no sample answer (the community platf
 of Staff, so Saved searches doesn't render there), and no new element on any page.
 
 - **Principle V and the closing line**: it stays in code (`dmLine`), as feature 001 has it, and
-  so does a shortlist task's title. Both are written into a record on the server by recruit's
+  so does a shortlist task's title. Both are written into a record on the server by finder's
   tools, where no page's catalog is read; the principle names strings a component renders.
 
 ## R13. What feature 001's journeys read of the instructions

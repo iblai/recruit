@@ -1,5 +1,5 @@
 /**
- * Journey 12 — Chief of Staff tools and setup (US9): recruit's tool endpoint called as the platform
+ * Journey 12 — Chief of Staff tools and setup (US9): finder's tool endpoint called as the platform
  * calls it, with a key minted the way setup mints the Chief of Staff's (contracts/tool-endpoints.md),
  * over records seeded through the platform; and Settings → Chief of Staff as an admin in Admin
  * mode. The tests' keys are their own, never the agent's, and are revoked after each test. Records
@@ -32,10 +32,10 @@ import type {
   PipelineStage,
   WebForm,
 } from "../../lib/crm/types";
-import { RECRUIT_TOOLS } from "../../lib/mcp/tools";
-import { applicationTitle } from "../../lib/recruit/admissions";
-import { SUGGESTED_PROMPTS, firstSentence } from "../../lib/recruit/agent-setup";
-import { slugify } from "../../lib/recruit/landing-pages";
+import { FINDER_TOOLS } from "../../lib/mcp/tools";
+import { applicationTitle } from "../../lib/finder/admissions";
+import { SUGGESTED_PROMPTS, firstSentence } from "../../lib/finder/agent-setup";
+import { slugify } from "../../lib/finder/landing-pages";
 
 // FR-153: the Chief of Staff's 28 tools.
 const READS = [
@@ -74,9 +74,9 @@ const METADATA = /\/api\/core\/orgs\/[^/]+\/metadata\/(\?|$)/;
 const AGENT_SETTINGS = /\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/mentors\/[^/]+\/settings\//;
 const PERSON_ONLY = (field: string) =>
   `Not changed. "${field}" is set by a person only: Do not contact, consent, where someone was found and their conversations are never an agent's to change.`;
-const REACHABLE = "The platform can reach recruit’s tools over https.";
+const REACHABLE = "The platform can reach finder’s tools over https.";
 const UNREACHABLE =
-  "The platform can’t reach recruit’s tools over https, so the Chief of Staff would get no tools.";
+  "The platform can’t reach finder’s tools over https, so the Chief of Staff would get no tools.";
 const OS = (process.env.NEXT_PUBLIC_OS_URL || "https://os.ibl.ai").replace(/\/+$/, "");
 const HTTPS = APP_URL.startsWith("https://");
 const DAY = 24 * 60 * 60 * 1000;
@@ -541,7 +541,7 @@ test.describe("Journey 12: the Chief of Staff's tool endpoint", () => {
   });
 
   test.fixme("cos-13: on a platform that cannot keep apps apart every tool fails with the scope message", async () => {
-    // The endpoint reads the platform from recruit's server, where a journey can't make a healthy
+    // The endpoint reads the platform from finder's server, where a journey can't make a healthy
     // platform stop echoing the scope; lib/mcp/platform.ts's and lib/mcp/protocol.ts's unit tests
     // prove that every call then answers "This platform’s CRM doesn’t keep apps’ records apart yet…".
   });
@@ -687,7 +687,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     ).toBeVisible({ timeout: 30_000 });
   });
 
-  test("cos-17: with an Institution name, Set up the Chief of Staff makes the agent, registers the tool endpoint, puts a recruit-tools key in the platform's connection, wires the tools, adds the prompts and saves the ids: “Chief of Staff created” with the step log", async ({
+  test("cos-17: with an Institution name, Set up the Chief of Staff makes the agent, registers the tool endpoint, puts a finder-tools key in the platform's connection, wires the tools, adds the prompts and saves the ids: “Chief of Staff created” with the step log", async ({
     page,
   }) => {
     const platform = await platformOf(page, org);
@@ -716,7 +716,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
       if (HTTPS) {
         const server = (await platform.servers()).find((s) => s.id === after.mcpServerId);
         expect(server?.url).toBe(endpointUrl(org));
-        expect(await platform.keyNames()).toContain("recruit-tools");
+        expect(await platform.keyNames()).toContain("finder-tools");
         expect(serverIds((await platform.agent(after.agentId!)).mcp_servers)).toContain(
           after.mcpServerId,
         );
@@ -726,14 +726,14 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
       expect(await platform.prompts(after.agentId!)).toEqual(
         expect.arrayContaining(SUGGESTED_PROMPTS),
       );
-      // The key went to the platform's connection; recruit keeps no key or token.
+      // The key went to the platform's connection; finder keeps no key or token.
       expect(Object.keys(after).filter((k) => /key|token|secret/i.test(k))).toEqual([]);
     } finally {
       await crm.settings({ institutionName: before.institutionName ?? null });
     }
   });
 
-  test("cos-18: Re-sync the agent puts back recruit's prompt over one edited in the OS, as its warning says, gives the agent a new key, and says “Chief of Staff re-synced”", async ({
+  test("cos-18: Re-sync the agent puts back finder's prompt over one edited in the OS, as its warning says, gives the agent a new key, and says “Chief of Staff re-synced”", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
@@ -743,7 +743,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     const setup = region(page, "Re-sync");
     await expect(
       setup.getByText(
-        "Re-sync puts back recruit’s prompt, replacing one edited in the Agentic OS, and gives the agent a new key.",
+        "Re-sync puts back finder’s prompt, replacing one edited in the Agentic OS, and gives the agent a new key.",
       ),
     ).toBeVisible();
     await setup.getByRole("button", { name: "Re-sync the agent", exact: true }).click();
@@ -775,8 +775,8 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     await visit(page, settingsUrl(org, "?tab=agent"));
     await expect(region(page, "What the agent can do")).toContainText(
       saved === "crm-user"
-        ? "Every tool acts with the CRM User role, on the records recruit shows. None deletes, merges, sends or publishes."
-        : "Every tool acts as the admin who last ran setup, on the records recruit shows. None deletes, merges, sends or publishes.",
+        ? "Every tool acts with the CRM User role, on the records finder shows. None deletes, merges, sends or publishes."
+        : "Every tool acts as the admin who last ran setup, on the records finder shows. None deletes, merges, sends or publishes.",
     );
   });
 
@@ -805,7 +805,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
       await expect(toast(page, "Chief of Staff created")).toBeVisible({ timeout: 180_000 });
       const log = setupLog(setup);
       await expect(log).toContainText(
-        "No tools: the platform can’t reach recruit’s tools over https.",
+        "No tools: the platform can’t reach finder’s tools over https.",
       );
       await expect(log).not.toContainText("Wired the tools to the agent.");
       const after = await settingsOf(crm);
@@ -840,7 +840,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
       const resync = setup.getByRole("button", { name: "Re-sync the agent", exact: true });
       await resync.click();
       await expect(setup.getByRole("alert")).toHaveText(
-        "Giving it recruit’s prompt: E2E: no prompts today.",
+        "Giving it finder’s prompt: E2E: no prompts today.",
         { timeout: 60_000 },
       );
       expect((await settingsOf(crm)).agentId).toBe(agent);
@@ -894,7 +894,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     });
   });
 
-  test("cos-23: “Use an agent you already have instead” saves an agent id with “Agent saved. Run setup to give it the recruitment tools.”; a malformed one reads “That does not look like an agent id…”", async ({
+  test("cos-23: “Use an agent you already have instead” saves an agent id with “Agent saved. Run setup to give it finder’s tools.”; a malformed one reads “That does not look like an agent id…”", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
@@ -915,9 +915,7 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
     // The id already saved, saved again: the platform keeps the same agent.
     await field.fill(agent);
     await save.click();
-    await expect(
-      toast(page, "Agent saved. Run setup to give it the recruitment tools."),
-    ).toBeVisible({
+    await expect(toast(page, "Agent saved. Run setup to give it finder’s tools.")).toBeVisible({
       timeout: 30_000,
     });
     expect((await settingsOf(crm)).agentId).toBe(agent);
@@ -926,16 +924,16 @@ test.describe("Journey 12: Settings → Chief of Staff", () => {
   test("cos-24: “What the agent can do” lists every tool with its first sentence and whether it reads or writes", async ({
     page,
   }) => {
-    expect(RECRUIT_TOOLS.map((t) => t.name).sort()).toEqual([...READS, ...WRITES].sort());
+    expect(FINDER_TOOLS.map((t) => t.name).sort()).toEqual([...READS, ...WRITES].sort());
     await visit(page, settingsUrl(org, "?tab=agent"));
     const rows = region(page, "What the agent can do")
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
     await expect(rows).toHaveCount(28, { timeout: 30_000 });
-    await expect(rows.locator("td:nth-child(1)")).toHaveText(RECRUIT_TOOLS.map((t) => t.name));
-    await expect(rows.locator("td:nth-child(2)")).toHaveText(RECRUIT_TOOLS.map(firstSentence));
+    await expect(rows.locator("td:nth-child(1)")).toHaveText(FINDER_TOOLS.map((t) => t.name));
+    await expect(rows.locator("td:nth-child(2)")).toHaveText(FINDER_TOOLS.map(firstSentence));
     await expect(rows.locator("td:nth-child(3)")).toHaveText(
-      RECRUIT_TOOLS.map((t) => (t.annotations.readOnlyHint ? "Reads" : "Writes")),
+      FINDER_TOOLS.map((t) => (t.annotations.readOnlyHint ? "Reads" : "Writes")),
     );
   });
 

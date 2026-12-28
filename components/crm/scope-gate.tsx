@@ -10,7 +10,7 @@ import { SCOPE_MISSING } from "@/lib/crm/app";
 import type { CrmApiError } from "@/lib/crm/types";
 import type { IblaiRootState } from "@/store/iblai-store";
 
-/** The scope refusal a CRM call ended in: recruit's own check, or the platform's 503. */
+/** The scope refusal a CRM call ended in: finder's own check, or the platform's 503. */
 function refusal(entry?: { error?: unknown }): string | undefined {
   const error = entry?.error as CrmApiError | undefined;
   if (error?.detail === SCOPE_MISSING) return SCOPE_MISSING;
@@ -22,7 +22,7 @@ function refusal(entry?: { error?: unknown }): string | undefined {
 const refused = new Map<string, string>();
 
 /**
- * Once a CRM call finds the platform can't keep recruit's records apart, every page's body says so
+ * Once a CRM call finds the platform can't keep finder's records apart, every page's body says so
  * for the rest of the visit, with the sidebar and top bar kept (err-09, err-10): a page that took
  * the refusal for "no records yet" would look like an empty CRM.
  */

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Activity, Deal, Person, Pipeline } from "@/lib/crm/types";
 import { callTool, type ToolResult } from "@/lib/mcp/protocol";
-import { RECRUIT_MCP_INFO, RECRUIT_TOOLS, type ToolContext } from "@/lib/mcp/tools";
-import { foundLine } from "@/lib/recruit/follow-ups";
-import { dmLine } from "@/lib/recruit/found";
-import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
+import { FINDER_MCP_INFO, FINDER_TOOLS, type ToolContext } from "@/lib/mcp/tools";
+import { foundLine } from "@/lib/finder/follow-ups";
+import { dmLine } from "@/lib/finder/found";
+import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 import {
   DAY,
   agentDrafts,
@@ -15,7 +15,7 @@ import {
   type CourseOffer,
   type EventSignUps,
   type NeedsInput,
-} from "@/lib/recruit/outreach";
+} from "@/lib/finder/outreach";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -394,7 +394,7 @@ describe("introductions", () => {
   });
 });
 
-describe("the limits recruit adds", () => {
+describe("the limits finder adds", () => {
   it("leaves out and counts someone who never consented to email, and a record a merge retired", () => {
     const r = run({ deals: [deal(1, "ada", 13, 6), deal(2, "bo", 13, 6)] }, [
       person("ada", { metadata: {} }),
@@ -439,10 +439,10 @@ describe("the limits recruit adds", () => {
     expect(
       agentDrafts(
         [
-          drafted("Recruit (AI)", 0.5),
+          drafted("Finder (AI)", 0.5),
           drafted("Chief of Staff (AI)", 0.9),
           drafted("Kim", 0.1),
-          drafted("Recruit (AI)", 1.5),
+          drafted("Finder (AI)", 1.5),
         ],
         NOW,
       ),
@@ -457,12 +457,7 @@ describe("the limits recruit adds", () => {
 
 // ------------------------------------------------------------------ tools
 const call = async (name: string, args: Row, ctx: ToolContext) =>
-  callTool(
-    { info: RECRUIT_MCP_INFO, tools: RECRUIT_TOOLS, open: async () => ctx },
-    name,
-    args,
-    ctx,
-  );
+  callTool({ info: FINDER_MCP_INFO, tools: FINDER_TOOLS, open: async () => ctx }, name, args, ctx);
 const text = (r: ToolResult) => r.content[0].text;
 const out = (r: ToolResult) => r.structuredContent as Row;
 const form = (page: ReturnType<typeof newLandingPage>, id: number) => ({
@@ -681,12 +676,12 @@ describe("list_outreach_due", () => {
   it("builds a course link with where it went and to whom, only on a public address", async () => {
     const people = [person("ada", { job_title: "nursing" })];
     const args = { people, deals: [deal(1, "ada", 11, 3, { metadata: {} })], signUps: [] };
-    const [d] = (await due(platform(args), "https://recruit.example.edu")).due;
+    const [d] = (await due(platform(args), "https://finder.example.edu")).due;
     expect(d).toMatchObject({
       reason: "course",
       course: {
         title: "Nursing taster",
-        url: "https://recruit.example.edu/p/northfield/nursing-taster?utm_source=recruit&utm_medium=email&utm_content=ada",
+        url: "https://finder.example.edu/p/northfield/nursing-taster?utm_source=finder&utm_medium=email&utm_content=ada",
       },
     });
     const [plain] = (await due(platform(args), "http://localhost:3210")).due;
@@ -711,32 +706,32 @@ describe("list_outreach_due", () => {
         signUps: [],
         activities: [tookCourse],
       }),
-      "https://recruit.example.edu",
+      "https://finder.example.edu",
     );
     expect(r.due).toEqual([
       expect.objectContaining({
         reason: "event",
         event_url:
-          "https://recruit.example.edu/p/northfield/open-house?utm_source=recruit&utm_medium=email&utm_content=ada",
+          "https://finder.example.edu/p/northfield/open-house?utm_source=finder&utm_medium=email&utm_content=ada",
       }),
     ]);
   });
 
   it("offers a student found on a social channel the taster for their program, by dm", async () => {
     const args = { people: [social("sam")], deals: [], signUps: [] };
-    const [d] = (await due(platform(args), "https://recruit.example.edu")).due;
+    const [d] = (await due(platform(args), "https://finder.example.edu")).due;
     expect(d).toMatchObject({
       prospect_id: "sam",
       reason: "introduction",
       channel: "dm",
       course: {
         title: "Nursing taster",
-        url: "https://recruit.example.edu/p/northfield/nursing-taster?utm_source=reddit&utm_medium=dm&utm_content=sam",
+        url: "https://finder.example.edu/p/northfield/nursing-taster?utm_source=reddit&utm_medium=dm&utm_content=sam",
       },
     });
     const named = await due(
       platform({ ...args, people: [social("sam", { job_title: "B.S. Nursing" })] }),
-      "https://recruit.example.edu",
+      "https://finder.example.edu",
     );
     expect(named.due[0]).toMatchObject({ course: { title: "Nursing taster" } });
     const other = await due(platform({ ...args, people: [social("sam", { job_title: "Law" })] }));
@@ -765,7 +760,7 @@ describe("list_outreach_due", () => {
       person: "zed",
       is_done: true,
       created_at: ago(0.2),
-      metadata: { follow_up: { channel: "email", kind: "nudge", by: "Recruit (AI)" } },
+      metadata: { follow_up: { channel: "email", kind: "nudge", by: "Finder (AI)" } },
     }));
     const none = await due(
       platform({ people, deals: [], signUps: [], settings: { dailyDrafts: 3 }, activities: spent }),
@@ -882,7 +877,7 @@ describe("queue_message limits", () => {
         ...followUp("zed"),
         id: 100 + i,
         created_at: ago(0.5),
-        metadata: { follow_up: { by: "Recruit (AI)" } },
+        metadata: { follow_up: { by: "Finder (AI)" } },
       }));
     expect(
       text(
@@ -969,7 +964,7 @@ describe("queue_message limits", () => {
       ...openHousePage,
       routing: { ...openHousePage.routing, create_deal: false },
     };
-    fake.rows["web-forms"][0] = { ...noApplication, app: "recruit", tags: [] };
+    fake.rows["web-forms"][0] = { ...noApplication, app: "finder", tags: [] };
     await queue(fake, { kind: "nudge" });
     // Signed up for the one event, through a form that opens no application: the event step offers nothing.
     expect(draftsOf(fake)[0].metadata.follow_up).not.toHaveProperty("step");
@@ -980,7 +975,7 @@ describe("queue_message limits", () => {
     expect(text(await queue(fake, { kind: "nudge" }))).toMatch(/retired by a merge/);
   });
 
-  it("refuses a link that is not on recruit's pages or the school's sites, bare domains included", async () => {
+  it("refuses a link that is not on finder's pages or the school's sites, bare domains included", async () => {
     const fake = platform({
       people: [person("ada")],
       settings: { websiteOrigins: ["https://www.northfield.edu"] },
@@ -993,22 +988,22 @@ describe("queue_message limits", () => {
       "Our partner: other.org/apply",
     ])
       expect(
-        text(await queue(fake, { kind: "nudge", body }, "https://recruit.example.edu")),
+        text(await queue(fake, { kind: "nudge", body }, "https://finder.example.edu")),
       ).toMatch(
-        /is not on recruit's pages or the school's own sites\. Leave it out: a person can add it when they review the draft\./,
+        /is not on finder's pages or the school's own sites\. Leave it out: a person can add it when they review the draft\./,
       );
     expect(
       text(
         await queue(
           fake,
           { kind: "nudge", subject: "Verify at evil.example" },
-          "https://recruit.example.edu",
+          "https://finder.example.edu",
         ),
       ),
     ).toMatch(/link to evil\.example/);
     expect(
       text(
-        await queue(fake, { kind: "nudge", body: "See https://[x" }, "https://recruit.example.edu"),
+        await queue(fake, { kind: "nudge", body: "See https://[x" }, "https://finder.example.edu"),
       ),
     ).toMatch(/link to https:\/\/\[x/);
     expect(draftsOf(fake)).toEqual([]);
@@ -1018,9 +1013,9 @@ describe("queue_message limits", () => {
           fake,
           {
             kind: "nudge",
-            body: "See https://recruit.example.edu/p/northfield/x and www.northfield.edu/visit. Write to admissions@northfield.edu, a 3.5 GPA, e.g. U.S. students.",
+            body: "See https://finder.example.edu/p/northfield/x and www.northfield.edu/visit. Write to admissions@northfield.edu, a 3.5 GPA, e.g. U.S. students.",
           },
-          "https://recruit.example.edu",
+          "https://finder.example.edu",
         ),
       ),
     ).toMatchObject({ queued: true });

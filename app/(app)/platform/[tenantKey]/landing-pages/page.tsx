@@ -35,7 +35,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import {
   LandingPageDialog,
   useSlugsLike,
-} from "@/components/recruit/landing-pages/landing-page-dialog";
+} from "@/components/finder/landing-pages/landing-page-dialog";
 import { useSession } from "@/hooks/use-session";
 import {
   useCreateWebFormMutation,
@@ -53,7 +53,7 @@ import {
   landingPageUrl,
   toWebForm,
   validateLandingPage,
-} from "@/lib/recruit/landing-pages";
+} from "@/lib/finder/landing-pages";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 50;
@@ -75,7 +75,7 @@ export default function LandingPagesPage() {
   );
 }
 
-/** Landing pages (FR-100): the platform's pages in recruit's scope, newest change first, paged. */
+/** Landing pages (FR-100): the platform's pages in finder's scope, newest change first, paged. */
 function LandingPages() {
   const t = useTranslations("pages");
   const tc = useTranslations("common");

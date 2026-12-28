@@ -2,7 +2,7 @@
  * The tool endpoints' platform client (research R5), the server's twin of `lib/crm/api.ts`: every
  * request forwards the key the platform presented as `Api-Token <key>`, so the DM authorizes each
  * one, and counts against the call's budget. Opening reads the platform's settings and confirms
- * recruit's scope with that key; nothing is kept once the request is answered.
+ * finder's scope with that key; nothing is kept once the request is answered.
  */
 import { SCOPE_MISSING, isOwnRecords, withApp } from "@/lib/crm/app";
 import type {
@@ -15,9 +15,9 @@ import type {
 } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
 import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
-import { syncCrmCopy, type CrmCopy } from "@/lib/recruit/crm-app";
-import { readRecruitSettings, type RecruitSettings } from "@/lib/recruit/org-settings";
-import { pageBranding } from "@/lib/recruit/public-page";
+import { syncCrmCopy, type CrmCopy } from "@/lib/finder/crm-app";
+import { readFinderSettings, type FinderSettings } from "@/lib/finder/org-settings";
+import { pageBranding } from "@/lib/finder/public-page";
 import { settingsUrl, type PublicSettings } from "@/lib/security/policy";
 import { budget, type Budget } from "./budget";
 
@@ -35,11 +35,11 @@ type Params = Record<string, string | number | boolean | null | undefined>;
 type Host = "persons" | "organizations" | "deals";
 
 export interface Crm {
-  /** A read of recruit's records; a reply holding another app's is the scope message. */
+  /** A read of finder's records; a reply holding another app's is the scope message. */
   get<T>(path: string, params?: Params): Promise<T>;
   /** A list's pages in the platform's order, `maxPages` at most. */
   all<T>(path: string, params?: Params, maxPages?: number): Promise<T[]>;
-  /** A write in recruit's scope. */
+  /** A write in finder's scope. */
   send<T>(method: "POST" | "PATCH", path: string, body?: unknown): Promise<T>;
   /** The person the platform's form would reuse for this email: active or linked, the oldest. */
   personByEmail(email: string): Promise<Person | undefined>;
@@ -51,15 +51,15 @@ export interface Crm {
   tag(host: Host, id: string | number, tagId: number): Promise<void>;
   /** The source with this code, or undefined: the CRM User key cannot make one. */
   source(code: string): Promise<LeadSource | undefined>;
-  /** Marks the CRM app's copy of a student found on a channel (`lib/recruit/crm-app.ts`). */
+  /** Marks the CRM app's copy of a student found on a channel (`lib/finder/crm-app.ts`). */
   copy(person: Person): Promise<CrmCopy>;
 }
 
-/** What every tool reads first: the platform, its records and recruit's settings. */
+/** What every tool reads first: the platform, its records and finder's settings. */
 export interface Platform {
   org: string;
   crm: Crm;
-  settings: RecruitSettings;
+  settings: FinderSettings;
   /** The institution's name as its pages show it. */
   institution: string;
   now: () => Date;
@@ -117,7 +117,7 @@ function query(params: Params = {}): string {
   return s ? `?${s}` : "";
 }
 
-/** Recruit's records on the platform's CRM for one request: `key` is the agent's. */
+/** Finder's records on the platform's CRM for one request: `key` is the agent's. */
 export function crmClient(key: string, spend: Budget = budget()): Crm {
   const call = caller(key, spend);
   async function crm<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -190,7 +190,7 @@ export function crmClient(key: string, spend: Budget = budget()): Crm {
 }
 
 /**
- * Opens a request's tools: the platform's settings read with the key, and recruit's scope
+ * Opens a request's tools: the platform's settings read with the key, and finder's scope
  * confirmed by the overview's echo, the platform's own refusal (`app_scope_unavailable`) reading
  * the same. The overview's refusal of the key comes first.
  */
@@ -209,7 +209,7 @@ export async function openPlatform(org: string, key: string, spend = budget()): 
   return {
     org,
     crm,
-    settings: readRecruitSettings(settings?.metadata),
+    settings: readFinderSettings(settings?.metadata),
     institution: pageBranding(settings, org).name,
     now: () => new Date(),
   };

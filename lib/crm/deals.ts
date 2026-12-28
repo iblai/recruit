@@ -12,7 +12,7 @@ import type {
   PipelineStage,
 } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
-import { readMeta } from "@/lib/recruit/fields";
+import { readMeta } from "@/lib/finder/fields";
 
 /** Cards a board column shows, and each Show more loads after them. */
 export const BOARD_LIMIT = 50;

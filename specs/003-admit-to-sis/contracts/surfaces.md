@@ -45,7 +45,7 @@ page's own language: muted text, outline buttons, no accent (constitution I).
   | `confirm.submit` | Invite |
 
   It offers no admin or staff choice in any mode (sis-13). No line says the platform emailed the
-  invitation: recruit can't know (FR-A04).
+  invitation: finder can't know (FR-A04).
 - **Outcome**, where they acted:
 
   | Key | Text |
@@ -137,11 +137,11 @@ Changing the funnel, status, filters or search clears the selection. Turning the
 | Key | Today | Proposed |
 | --- | --- | --- |
 | `manager.mandate` | …and inviting prospects to the ibl.ai platform. | The director of admissions. Everything a User can do, plus changing funnels, stages and sources, and inviting enrolled students into the SIS. |
-| `inviter.mandate` | Reads prospects and sends platform invitations — nothing else. … | Reads and lists prospects, and sends nothing in recruit. Suited to a front-desk or student-ambassador account. |
+| `inviter.mandate` | Reads prospects and sends platform invitations — nothing else. … | Reads and lists prospects, and sends nothing in finder. Suited to a front-desk or student-ambassador account.  |
 
 ## Agents (`lib/mcp/tools.ts`)
 
 The `mark_enrolled` description ends "It sends no invitation into the SIS: a person invites the
 student from the application." Its result gains `sis: "No invitation sent: a person invites the
-student into the SIS from the application in recruit."`, true whatever the student's status. These
+student into the SIS from the application in finder."`, true whatever the student's status. These
 are the agents' words, in the tool file, not in the catalog.

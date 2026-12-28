@@ -35,7 +35,7 @@ with them):
 - **Open in the SIS at the student's own record**: no username can be found from a user id. The
   SIS opens its Students page to admins only, so only an admin sees the link (R7).
 - **Whether the invitation is emailed**: the platform emails it only when its notification
-  settings send invitations, which recruit can't read exactly, so no copy says an email went (R2).
+  settings send invitations, which finder can't read exactly, so no copy says an email went (R2).
 
 The maintainer answers two things in T002, and no default stands:
 
@@ -56,7 +56,7 @@ the browser's storage (constitution IV).
 
 **Testing**:
 
-- Vitest at ≥ 95 % lines for `lib/recruit/sis.ts` and the other `lib/` files changed.
+- Vitest at ≥ 95 % lines for `lib/finder/sis.ts` and the other `lib/` files changed.
 - Playwright journey `sis` (a new prefix) on a throwaway platform, with axe on every page. Students'
   accounts are made by SCIM and addresses are at example.com (R17).
 - The `app`, `pro`, `set`, `mem`, `cos` and community-sample journeys run again.
@@ -97,7 +97,7 @@ the browser's storage (constitution IV).
 | II. Existing endpoints, one server | The CRM person invite, the deal metadata merge, the deal list and the person read, all in production 6.16.1. No route, server code or proxy is added. | Pass |
 | II. Lists use the platform's filters | The column reads its own rows. The SIS filter waits rather than being emulated. A bulk run reads only the students the user selected, by id: a read per chosen record, not a list (R10). | Pass |
 | II. Community platform's sample | Every read added has a sample answer (R15). Each press opens the upgrade before any read or write. | Pass |
-| III. Fail loudly | Nothing reads as sent before the platform answers (FR-A04), and no copy says the platform emailed it: the email depends on a notification setting recruit can't read exactly, so nothing relies on it (R2). A refused invitation after enrolling says so, and so do a sent one left unrecorded (sis-34) and a failed status or bulk read (sis-35, sis-36). The bulk summary lists every student not invited. The box that would end in a refusal is gated, and so is the prospect page's records read for someone who can't list applications, removing both known triggers (sis-33, sis-37). | Pass |
+| III. Fail loudly | Nothing reads as sent before the platform answers (FR-A04), and no copy says the platform emailed it: the email depends on a notification setting finder can't read exactly, so nothing relies on it (R2). A refused invitation after enrolling says so, and so do a sent one left unrecorded (sis-34) and a failed status or bulk read (sis-35, sis-36). The bulk summary lists every student not invited. The box that would end in a refusal is gated, and so is the prospect page's records read for someone who can't list applications, removing both known triggers (sis-33, sis-37).  | Pass |
 | IV. Records private; the gate mirrors | The platform decides who invites (`Ibl.CRM/Invite/action`), and the box mirrors `can_crm_invite`. The prospect page reads the records only under `can_view_crm_deals` (R12). Open in the SIS shows only to an admin, as the SIS opens its Students page (R7). Admin or staff is never sent. No student data leaves the platform's records. | Pass |
 | IV. Journey records swept | CRM records are swept as always, and the sweep's list already holds the prospects a join retires. Invitations can't be removed, and the students' accounts stay. | **Deviation**, justified under Complexity Tracking; accepted by the maintainer on 2026-12-10 (T002) |
 | V. English, one vocabulary | Every string is a catalog key (`surfaces.md`). "SIS", "Invite to the SIS", "In the SIS" and the About copy are proposals. | Pass, pending the maintainer's words in T002, before the hand-over |
@@ -123,7 +123,7 @@ Journeys only:
 - `GET /api/core/platform/users/`
 
 **Sample answers added**: records and linked prospects in the sample's data (R15).
-`lib/recruit/sample/respond.ts` already answers each read.
+`lib/finder/sample/respond.ts` already answers each read.
 
 **Re-check after Phase 1**: unchanged. The design adds one metadata key, a pure module, three hooks
 and three components, all in the browser. The deviation stands as recorded.
@@ -153,13 +153,13 @@ specs/003-admit-to-sis/
 ### Source Code (repository root)
 
 ```text
-lib/recruit/
+lib/finder/
 ├── sis.ts                        # new, pure: record, status, block, permission mirror, outcome, addresses, bulk plan
 └── use-sis.ts                    # new: useSisStatus, useInviteToSis, useBulkSisInvite
 lib/iblai/config.ts               # sisUrl() from NEXT_PUBLIC_SIS_URL, no default
 lib/mcp/tools.ts                  # mark_enrolled says no invitation went, and who invites
-lib/recruit/sample/data.ts        # enrolled applications in each SIS status
-components/recruit/sis/
+lib/finder/sample/data.ts        # enrolled applications in each SIS status
+components/finder/sis/
 ├── sis-status.tsx                # new: the status item and Open in the SIS
 ├── sis-invite-button.tsx         # new: Invite to the SIS, its confirmation and outcome
 └── sis-bulk-dialog.tsx           # new: reading, counts, progress, summary
@@ -181,14 +181,14 @@ __tests__/journey-coverage.test.ts       # new
 e2e/fixtures/sis.ts               # new: SCIM accounts, the link poll, the platform's users
 e2e/journeys/sis.journey.spec.ts  # new
 e2e/journeys/{app,pro,set,mem}.journey.spec.ts, e2e/coverage.json
-__tests__/lib/recruit/sis.test.ts # new; with __tests__/config.test.ts, __tests__/mcp.test.ts and the sample's tests
-specs/001-bootstrap-recruit/spec.md   # the rows "Changes to feature 001" lists, once its session's edits land
+__tests__/lib/finder/sis.test.ts # new; with __tests__/config.test.ts, __tests__/mcp.test.ts and the sample's tests
+specs/001-bootstrap-finder/spec.md   # the rows "Changes to feature 001" lists, once its session's edits land
 ```
 
 **Structure Decision**: feature 001's single Next.js app.
 
-- The rule sits in one pure module beside recruit's others in `lib/recruit/`.
-- The components sit in `components/recruit/sis/`, beside the other recruit-only surfaces.
+- The rule sits in one pure module beside finder's others in `lib/finder/`.
+- The components sit in `components/finder/sis/`, beside the other finder-only surfaces.
 - The CRM components this feature extends (`stage-moves`, `deals-table` and the two dialogs) get
   optional slots and props, so every other caller is unchanged. The Link to user dialog changes
   only the key it reads.

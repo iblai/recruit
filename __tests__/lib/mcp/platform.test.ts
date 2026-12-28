@@ -11,15 +11,15 @@ afterEach(() => vi.unstubAllGlobals());
 const ada = { id: "p1", name: "Ada Park", primary_email: "ada@example.edu", active: true };
 
 describe("opening a call", () => {
-  it("reads the settings and confirms recruit's scope with the presented key, every time", async () => {
+  it("reads the settings and confirms finder's scope with the presented key, every time", async () => {
     const fake = fakePlatform({ settings: { foundBasis: "They asked at the fair." } });
     const platform = await openPlatform("northfield", "k-123");
     await openPlatform("northfield", "k-123");
     expect(fake.sent.map((s) => [s.path, s.query.app, s.auth])).toEqual([
       ["/dm/api/core/orgs/northfield/metadata/", undefined, "Api-Token k-123"],
-      ["/dm/api/crm/overview/", "recruit", "Api-Token k-123"],
+      ["/dm/api/crm/overview/", "finder", "Api-Token k-123"],
       ["/dm/api/core/orgs/northfield/metadata/", undefined, "Api-Token k-123"],
-      ["/dm/api/crm/overview/", "recruit", "Api-Token k-123"],
+      ["/dm/api/crm/overview/", "finder", "Api-Token k-123"],
     ]);
     expect(platform.settings.foundBasis).toBe("They asked at the fair.");
     expect(platform.institution).toBe("Northfield University");
@@ -66,8 +66,8 @@ describe("opening a call", () => {
   });
 });
 
-describe("recruit's records", () => {
-  it("asks with app=recruit and the key, and refuses a reply holding another app's records", async () => {
+describe("finder's records", () => {
+  it("asks with app=finder and the key, and refuses a reply holding another app's records", async () => {
     // A platform that ignores `app` answers with the CRM's own records.
     const fake = fakePlatform({
       persons: [ada],
@@ -81,10 +81,10 @@ describe("recruit's records", () => {
       SCOPE_MISSING,
     );
     expect(fake.sent[0]).toMatchObject({
-      query: { app: "recruit", page_size: "5", active: "true" },
+      query: { app: "finder", page_size: "5", active: "true" },
       auth: "Api-Token k",
     });
-    // Only the reply checks: a detail that is recruit's passes.
+    // Only the reply checks: a detail that is finder's passes.
     await expect(crm.get("/persons/p1/")).resolves.toMatchObject({ name: "Ada Park" });
   });
 

@@ -167,7 +167,7 @@ test.describe("Journey 33: Phone — the shell", () => {
     await user.click();
     await expect(user).toHaveAttribute("aria-pressed", "true");
     await expect
-      .poll(() => page.evaluate((key) => localStorage.getItem(`recruit:user-mode:${key}`), org))
+      .poll(() => page.evaluate((key) => localStorage.getItem(`finder:user-mode:${key}`), org))
       .toBe("1");
 
     // The badge shows for a trial user on the community platform; on a phone it is the profile
@@ -299,7 +299,7 @@ test.describe("Journey 33: Phone — the sample and the onboarding", () => {
     const visitor = await pageAs("community", PHONE);
     await visit(visitor, `${APP_HOST}${home(MAIN)}`);
     const sentence =
-      "This is recruit’s sample on the community platform: the records are made up, and nothing you do here is saved.";
+      "This is finder’s sample on the community platform: the records are made up, and nothing you do here is saved.";
     const notice = visitor.getByRole("status").filter({ hasText: sentence });
     await expect(notice).toBeVisible();
     const box = await edges(notice);

@@ -20,7 +20,7 @@ registry and jsDelivr). Paths are this repo's unless they name another checkout.
   change-mode props, so the plan holds on either.
 - **Alternatives**: 4.2.1 now — rejected: unrelated breakage would land inside a billing feature.
 
-## R2. What recruit has today (the audit)
+## R2. What finder has today (the audit)
 
 | Piece | Where | State |
 | --- | --- | --- |
@@ -30,18 +30,18 @@ registry and jsDelivr). Paths are this repo's unless they name another checkout.
 | Tab follow | `providers/iblai-providers.tsx` | a `storage` event on `tenant` marks the tab stale; a 2 s poll sends it to `/` once `isTenantSwitchInProgress()` is false and the stored platform differs (auth-09, err-16) |
 | Store slices | `store/iblai-store.ts` | `subscription`, `topBanner`, `appleRestriction` mounted |
 | Dialogs | `components/house/upgrade-modal.tsx`, mounted once in the platform layout | renders the Apple notice, `ContactAdminModal`, and `UpgradePackageModal` with `checkoutUrl` = the $0 "Upgrade for free" checkout, from the store's flags |
-| Chat 402 | `components/recruit/chief-of-staff/chat.tsx` | the SDK chat's default `on402Error` (`use402ErrorCheck`) with `navigateToAdminBilling` opening the Agentic OS at `/platform/<key>` in a new tab |
-| SDK tabs' 402 | `app/(app)/platform/[tenantKey]/recruit/page.tsx` (`AgentDatasetsTab`, `AgentSettingsTab`) | no `SubscriptionConfigProvider`, so an admin's step is the default `openBillingTab`: it pushes `?profileTab=billing`, which recruit never reads — a silent dead end |
+| Chat 402 | `components/finder/chief-of-staff/chat.tsx`  | the SDK chat's default `on402Error` (`use402ErrorCheck`) with `navigateToAdminBilling` opening the Agentic OS at `/platform/<key>` in a new tab |
+| SDK tabs' 402 | `app/(app)/platform/[tenantKey]/finder/page.tsx` (`AgentDatasetsTab`, `AgentSettingsTab`)  | no `SubscriptionConfigProvider`, so an admin's step is the default `openBillingTab`: it pushes `?profileTab=billing`, which finder never reads — a silent dead end  |
 | Data layer 402 | `initializeDataLayer(..., { 401 })` | no 402 entry |
-| Recruit's own calls | `lib/iblai/platform.ts` (`platformFetch`), `lib/recruit/agent-turn.ts` | a 402 becomes a local refusal (`NotStarted`), shown where the user acted; nobody is told credits are out |
+| Finder's own calls  | `lib/iblai/platform.ts` (`platformFetch`), `lib/finder/agent-turn.ts`  | a 402 becomes a local refusal (`NotStarted`), shown where the user acted; nobody is told credits are out |
 | `mainPlatformKey` | user menu, credit badge, upgrade modal, account sheet | `config.mainTenantKey()` (`NEXT_PUBLIC_MAIN_TENANT_KEY`, default `main`) |
-| Billing page | — | none of recruit's own; the SDK's `PlatformAccountSheet` (`components/crm/app-sidebar.tsx`) opens Account on any `PlatformAccountTab`, `billing` included; Account shows Billing only when the platform has `show_paywall` and the user is its admin (web-containers 2.12.0 `account-sheet.js:71`) |
+| Billing page | — | none of finder's own; the SDK's `PlatformAccountSheet` (`components/crm/app-sidebar.tsx`) opens Account on any `PlatformAccountTab`, `billing` included; Account shows Billing only when the platform has `show_paywall` and the user is its admin (web-containers 2.12.0 `account-sheet.js:71`)  |
 
 ## R3. The SDK's routing of a 402 (web-utils 3.2.0 `use402ErrorCheck`)
 
-Toast first, then: framed and the host handles it → park the frame (never in recruit: the signed-in
+Toast first, then: framed and the host handles it → park the frame (never in finder: the signed-in
 app refuses framing); Apple build without in-app purchase → Apple notice; `useIsAdmin()` (the
-stored `current_tenant.is_admin`, not recruit's mode) → `navigateToAdminBilling ?? openBillingTab`;
+stored `current_tenant.is_admin`, not finder's mode) → `navigateToAdminBilling ?? openBillingTab`;
 `!isAdmin && (pricing_table || useUserIsOnTrial())` or an advertising platform's non-admin →
 `setPricingModalData` (with a table) + `setOpenPricingModal(true)`; else
 `setOpenContactAdminModal(true)`. `useUserIsOnTrial` needs one platform, the SDK's
@@ -56,7 +56,7 @@ key === "main")`.
   `currentPlanKey` = `null` when `billing.free_trial && billing.platform_key === mainTenantKey`,
   else `billing.plan_key`, from `useGetAccountBillingInfoQuery({ platform_key })` read when the
   picker opens (FR-C04). `onPlanChanged` refetches that query (the credit badge reads the same
-  cache). `onAddCredits` closes the picker, calls `setAdminMode(true)` from recruit's
+  cache). `onAddCredits` closes the picker, calls `setAdminMode(true)` from finder's
   `useAdminMode()` when it is off, and opens `PlatformAccountSheet` on `billing`: the SDK exports
   no `AddCreditsModal` (absent from both 2.12.0 and 3.2.1 `index.d.ts`; `CreditBalance`, a
   positive control, is in both). `CreditsProvider` therefore sits inside `AdminModeProvider`.
@@ -67,11 +67,11 @@ key === "main")`.
   that `navigateToAdminBilling` open Account's Billing tab, not another app.
 - **On a platform without a paywall** (cred-07, the maintainer, 2026-12-11): Account has no
   Billing tab there, so the picker's Add One-Time Credits would land nowhere. `openBillingTab`
-  shows a notice in recruit instead, in either mode: the platform is out of credits and ibl.ai adds
+  shows a notice in finder instead, in either mode: the platform is out of credits and ibl.ai adds
   them, with Contact ibl.ai opening `mailto:` the support address (`config.supportEmail()`,
   `NEXT_PUBLIC_SUPPORT_EMAIL`). No other app opens; the earlier default (the Agentic OS in a new
   tab) was rejected.
-- **Alternatives**: navigating to a recruit Billing page (none exists, and a new page is scope);
+- **Alternatives**: navigating to a finder Billing page (none exists, and a new page is scope);
   keeping the OS tab for everyone (the user asked for the popup).
 
 ## R5. One handler for every refusal
@@ -93,16 +93,16 @@ key === "main")`.
   "Choose Your Plan": `UpgradePackageModal` without `checkoutUrl`. The house trial gate keeps
   "Upgrade for free" (`checkoutUrl` = the $0 checkout). Both read the SDK's one
   `subscription.openPricingModal` flag, so a marker beside it says why it opened.
-- **The marker's direction**: recruit marks its *own* openers, not the refusals. The SDK opens the
-  flag from inside `handle402Error`, where recruit cannot add a marker; recruit's house openers are
+- **The marker's direction**: finder marks its *own* openers, not the refusals. The SDK opens the
+  flag from inside `handle402Error`, where finder cannot add a marker; finder's house openers are
   eight known call sites (`rg -n 'setOpenPricingModal\(true\)'` at 1271c97: `components/crm/app-sidebar.tsx:86,123`,
-  `lib/recruit/use-recruit-settings.ts:40`, `lib/crm/api.ts:174`,
-  `components/recruit/chief-of-staff/setup-card.tsx:67`, `components/house/sample-notice.tsx:19`,
+  `lib/finder/use-finder-settings.ts:40`, `lib/crm/api.ts:174`,
+  `components/finder/chief-of-staff/setup-card.tsx:67`, `components/house/sample-notice.tsx:19`,
   `app/(app)/platform/[tenantKey]/admin/users/page.tsx:32`,
-  `app/(app)/platform/[tenantKey]/recruit/page.tsx:221`), and ten at f0c1ed4, where feature 003
-  added `components/recruit/sis/sis-invite-button.tsx:81` and
+  `app/(app)/platform/[tenantKey]/finder/page.tsx:221`), and ten at f0c1ed4, where feature 003
+  added `components/finder/sis/sis-invite-button.tsx:81` and
   `app/(app)/platform/[tenantKey]/applications/page.tsx:171`. Each becomes `openHouseUpgrade()`, which
-  sets `upgradeReason: "house"` in a small recruit slice (`store/upgrade-reason.ts`) and the SDK
+  sets `upgradeReason: "house"` in a small finder slice (`store/upgrade-reason.ts`) and the SDK
   flag. `UpgradeModal` renders "Upgrade for free" when the reason is `house`, "Choose Your Plan"
   otherwise, and clears the reason on close. `lib/crm/api.ts` dispatches through `api.dispatch`, so
   the marker is a Redux action, not React state.
@@ -114,7 +114,7 @@ key === "main")`.
 ## R7. `mainPlatformKey` from the SDK
 
 - **Decision**: every billing component reads `useSubscriptionConfig().mainTenantKey`; the provider
-  leaves `mainTenantKey` unset (the SDK default `main`). Recruit's community key
+  leaves `mainTenantKey` unset (the SDK default `main`). Finder's community key
   (`config.mainTenantKey()`) keeps its own uses (the sample, `decideEntry`).
 - **Rationale**: vibe's rule: with an app's own key in that slot, Change Plan is refused and the
   trial rules misfire. On the hosted platform both are `main` today, so nothing visible changes.
@@ -131,12 +131,12 @@ key === "main")`.
   token written with the value it already had fires no event (sw-04, sw-05).
 - **Rationale**: web-utils 3.2.0 `handleTenantSwitch` (`dist/index.esm.js:1058-1108`) clears
   storage and writes the new `tenant` *before* leaving for the sign-in app, with an 8 s lock. The
-  CRM's timeline (`smooth show 43dc0864`) had the round trip land at 10.7 s, so recruit's guard can
+  CRM's timeline (`smooth show 43dc0864`) had the round trip land at 10.7 s, so finder's guard can
   expire mid-switch and send the other tab to `/` with no session, where it falls to the sign-in
   page — the CRM's bug. auth-09 stubs the sign-in and lands at once, so it cannot see this; sw-05
   waits out a sign-in longer than the lock and records where both tabs settle.
 - **Alternative**: copy the CRM's `use-follow-tenant-switch.ts` (immediate `location.assign`, no
-  lock guard) — rejected: recruit's lock guard already proved auth-09.
+  lock guard) — rejected: finder's lock guard already proved auth-09.
 
 ## R9. Organizations for everyone (sw-01, answered)
 
@@ -149,7 +149,7 @@ key === "main")`.
 
 ## R10. The registry check reads only feature 001
 
-`e2e/scripts/check-journey-coverage.mjs` hard-codes `SPEC = "specs/001-bootstrap-recruit/spec.md"`
+`e2e/scripts/check-journey-coverage.mjs` hard-codes `SPEC = "specs/001-bootstrap-finder/spec.md"`
 for ids and the route inventory. This feature's `sw-NN` and `cred-NN` would fail "is not a
 checkpoint of spec.md". **Decision**: the checker reads checkpoint ids from every
 `specs/*/spec.md` (ids unique across them) and the route inventory from 001's; its own unit test
@@ -158,9 +158,9 @@ covers both.
 ## R11. Uncommitted files this feature must touch
 
 `providers/iblai-providers.tsx`, `lib/iblai/platform.ts`, `lib/crm/api.ts`,
-`lib/recruit/use-recruit-settings.ts`, `components/crm/app-sidebar.tsx`, several edit dialogs
+`lib/finder/use-finder-settings.ts`, `components/crm/app-sidebar.tsx`, several edit dialogs
 (`components/crm/activities/activity-dialog.tsx`, `components/crm/organizations/organization-dialog.tsx`,
-the Settings tabs), `components/recruit/chief-of-staff/chat.tsx`, `package.json`, `messages/en.json`
+the Settings tabs), `components/finder/chief-of-staff/chat.tsx`, `package.json`, `messages/en.json`
 and every journey file are modified in the working tree by feature 001's session. Implementation starts after those
 changes are committed, so this feature's edits land on top of them, never mixed in.
 
@@ -173,8 +173,8 @@ changes are committed, so this feature's edits land on top of them, never mixed 
   (`crmApi` mutations in the store with status `pending`). Busy → the tab shows a notice ("You
   switched to {platform} in another tab." + Go) in the sample notice's quiet band style, and the
   poll follows once the registry is empty. Go goes at once (the user's choice to leave).
-- **Which forms**: recruit's own edit dialogs and editors (the prospect, school, activity and
-  application dialogs, the inline fields, the Settings tabs recruit renders, the landing-page
+- **Which forms**: finder's own edit dialogs and editors (the prospect, school, activity and
+  application dialogs, the inline fields, the Settings tabs finder renders, the landing-page
   editor, the outbox's draft editor). The SDK's own dialogs are not covered (spec Assumptions).
   The implementing task audits the list with `rg -l 'useForm|onSubmit|<form' components app`.
 - **Alternatives**: `beforeunload`-style confirm (a browser dialog the tab can't style or name);

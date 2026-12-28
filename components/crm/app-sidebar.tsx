@@ -28,7 +28,7 @@ import { formatNumber } from "@/lib/crm/format";
 import config from "@/lib/iblai/config";
 import { isTrialUser } from "@/lib/iblai/house-journeys";
 import { platformName } from "@/lib/iblai/platform-name";
-import { canCountNeedsYou, needsYouQueries } from "@/lib/recruit/needs-you-query";
+import { canCountNeedsYou, needsYouQueries } from "@/lib/finder/needs-you-query";
 import { cn } from "@/lib/utils";
 import type { IblaiRootState } from "@/store/iblai-store";
 import { openHouseUpgrade } from "@/store/upgrade-reason";
@@ -53,7 +53,7 @@ function useNeedsYouCount(): number | undefined {
 }
 
 /**
- * The SDK's `PlatformSidebar`, the OS's shell: the platform's logo, New conversation, recruit's
+ * The SDK's `PlatformSidebar`, the OS's shell: the platform's logo, New conversation, finder's
  * rows (FR-014) and the SDK footer as shipped, its rows opening the SDK's dialogs in place.
  */
 export function AppSidebar() {
@@ -94,9 +94,9 @@ export function AppSidebar() {
     () => [
       {
         type: "custom",
-        id: "recruit-nav",
+        id: "finder-nav",
         render: (ctx) => (
-          <RecruitNav
+          <FinderNav
             ctx={ctx}
             pathname={pathname}
             href={href}
@@ -182,8 +182,8 @@ function PlatformLogo({
   );
 }
 
-/** Search… and recruit's rows inside the SDK shell; icons with flyout names when collapsed. */
-function RecruitNav({
+/** Search… and finder's rows inside the SDK shell; icons with flyout names when collapsed. */
+function FinderNav({
   ctx,
   pathname,
   href,

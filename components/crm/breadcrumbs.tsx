@@ -9,7 +9,7 @@ import { PAGES } from "@/components/crm/command-palette";
 import { useSession } from "@/hooks/use-session";
 import { platformName } from "@/lib/iblai/platform-name";
 import { tenantDisplayName } from "@/lib/iblai/tenant";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 
 export interface Crumb {
   label: ReactNode;
@@ -54,7 +54,7 @@ export function Breadcrumbs() {
   const pathname = usePathname() ?? "/";
   const { tenantKey, currentTenant, href } = useSession();
   // The sample's on the community platform, never main's real settings (smp-15).
-  const institution = useRecruitSettings().settings.institutionName;
+  const institution = useFinderSettings().settings.institutionName;
   const root =
     tenantDisplayName(currentTenant) ||
     (typeof institution === "string" && institution.trim()) ||

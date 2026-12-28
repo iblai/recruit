@@ -203,7 +203,7 @@ test.describe("Journey 39: Switching platforms — the chooser and the menu", ()
     await expect(organizations(visitor)).toBeVisible();
   });
 
-  test("sw-02: Organizations opens the sign-in app’s chooser in its own tab, asked to switch and to return to recruit, and the page stays as it was", async ({
+  test("sw-02: Organizations opens the sign-in app’s chooser in its own tab, asked to switch and to return to finder, and the page stays as it was", async ({
     page,
     context,
   }) => {

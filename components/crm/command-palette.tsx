@@ -57,10 +57,10 @@ export type PageKey =
   | "needsYou"
   | "conversations"
   | "scoreboard"
-  | "recruit"
+  | "finder"
   | "settings";
 
-/** Recruit's pages as the sidebar, the palette and the breadcrumbs name them (FR-014). */
+/** Finder's pages as the sidebar, the palette and the breadcrumbs name them (FR-014). */
 export const PAGES: { key: PageKey; path: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { key: "home", path: "", icon: Sparkles },
   { key: "funnel", path: "/dashboard", icon: ChartColumn },
@@ -73,7 +73,7 @@ export const PAGES: { key: PageKey; path: string; icon: LucideIcon; adminOnly?: 
   { key: "needsYou", path: "/needs-you", icon: Inbox },
   { key: "conversations", path: "/conversations", icon: MessagesSquare, adminOnly: true },
   { key: "scoreboard", path: "/scoreboard", icon: Gauge, adminOnly: true },
-  { key: "recruit", path: "/recruit", icon: Bot, adminOnly: true },
+  { key: "finder", path: "/finder", icon: Bot, adminOnly: true },
   { key: "settings", path: "/settings", icon: Settings, adminOnly: true },
 ];
 

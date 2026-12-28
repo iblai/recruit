@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * pnpm e2e:coverage — the journey registry check (specs/001-bootstrap-recruit/contracts/journey-registry.md),
+ * pnpm e2e:coverage — the journey registry check (specs/001-bootstrap-finder/contracts/journey-registry.md),
  * ported from the rebuilt CRM's. Every specs/<feature>/spec.md gives checkpoints; feature 001's
  * gives the route inventory. Always, so `pnpm test` runs it while the app is built:
  *   1. every scenario of a spec cites a checkpoint id, and no id twice, in one spec or across two;
@@ -27,7 +27,7 @@ export const MIN_REACH = 95;
 export const MIN_PER_KLOC = 6;
 const SPECS = "specs";
 // Later features add checkpoints to feature 001's pages, not routes of their own.
-const ROUTES_SPEC = "specs/001-bootstrap-recruit/spec.md";
+const ROUTES_SPEC = "specs/001-bootstrap-finder/spec.md";
 const REGISTRY = "e2e/coverage.json";
 const APP_DIRS = ["app", "components", "hooks", "lib", "providers", "store", "i18n"];
 // Loaded on every request, so every visit reaches them.

@@ -1,5 +1,5 @@
 /**
- * Journey 2 — Shell and navigation (US2): the SDK's sidebar with recruit's rows and the footer as
+ * Journey 2 — Shell and navigation (US2): the SDK's sidebar with finder's rows and the footer as
  * SDK 3.5.0 ships it, the top bar, the breadcrumbs, the profile menu and the User / Admin switch.
  * Each test starts from the saved session, so a switch or a collapse never outlives its test.
  */
@@ -21,7 +21,7 @@ const ROWS = [
   "Pages",
   "Tags",
 ];
-const ADMIN_ROWS = ["Conversations", "Scoreboard", "Recruit", "Settings"];
+const ADMIN_ROWS = ["Conversations", "Scoreboard", "Finder", "Settings"];
 const stub = { contentType: "text/html", body: "<title>stub</title>" };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -43,7 +43,7 @@ const adminSwitch = (page: Page) => page.getByRole("switch", { name: "Admin mode
 const heading = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name: new RegExp(`^${esc(name)}\\b`) });
 
-/** Opens recruit and lands on the account's own platform; returns its key. */
+/** Opens finder and lands on the account's own platform; returns its key. */
 async function gotoHome(page: Page): Promise<string> {
   await page.goto(APP_HOST);
   await page.waitForURL((url) => /^\/platform\/[^/]+\/?$/.test(url.pathname), { timeout: 60_000 });
@@ -57,7 +57,7 @@ async function setAdminMode(page: Page, on: boolean) {
   await expect(adminSwitch(page)).toHaveAttribute("aria-checked", String(on));
 }
 
-/** The name recruit gives the platform: its own, else "Platform <key>" (lib/iblai/platform-name.ts). */
+/** The name finder gives the platform: its own, else "Platform <key>" (lib/iblai/platform-name.ts). */
 function platformNameOf(page: Page, org: string): Promise<string> {
   return page.evaluate((key) => {
     const all = JSON.parse(localStorage.getItem("tenants") ?? "[]") as Record<string, string>[];
@@ -119,7 +119,7 @@ test.describe("Journey 2: Shell and navigation — the sidebar", () => {
     await expect(needsYou(page)).toHaveAttribute("aria-current", "page");
   });
 
-  test("nav-02: Admin mode, and everyone on the community platform, add Conversations, Scoreboard, Recruit and Settings", async ({
+  test("nav-02: Admin mode, and everyone on the community platform, add Conversations, Scoreboard, Finder and Settings", async ({
     page,
     pageAs,
   }) => {
@@ -146,7 +146,7 @@ test.describe("Journey 2: Shell and navigation — the sidebar", () => {
       const query = asked.find((u) => u.searchParams.get("metadata__has_key") === kind);
       expect(query?.searchParams.get("is_done"), kind).toBe("false");
       expect(query?.searchParams.get("page_size"), kind).toBe("1");
-      expect(query?.searchParams.get("app"), kind).toBe("recruit");
+      expect(query?.searchParams.get("app"), kind).toBe("finder");
       // An admin in Admin mode counts everyone's.
       expect(query?.searchParams.has("owner"), kind).toBe(false);
     }
@@ -430,7 +430,7 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
       ["/needs-you", "Needs you"],
       ["/conversations", "Conversations"],
       ["/scoreboard", "Scoreboard"],
-      ["/recruit", "Recruit"],
+      ["/finder", "Finder"],
       ["/settings", "Settings"],
       ["/notifications", "Notifications"],
       ["/admin/users", "Users & roles"],
@@ -458,7 +458,7 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-pressed", "true", { timeout: 60_000 });
-    expect(await page.evaluate(() => localStorage.getItem("recruit.assistant.open"))).toBe("1");
+    expect(await page.evaluate(() => localStorage.getItem("finder.assistant.open"))).toBe("1");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
   });
@@ -499,7 +499,7 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
     await expect(page).toHaveURL(at(org), { timeout: 30_000 });
     for (const name of ADMIN_ROWS) await expect(row(page, name)).toHaveCount(0);
     const stored = () =>
-      page.evaluate((key) => localStorage.getItem(`recruit:user-mode:${key}`), org);
+      page.evaluate((key) => localStorage.getItem(`finder:user-mode:${key}`), org);
     expect(await stored()).toBe("1");
     await page.reload();
     await expect(adminSwitch(page)).toHaveAttribute("aria-checked", "false", { timeout: 60_000 });
@@ -518,7 +518,7 @@ test.describe("Journey 2: Shell and navigation — the top bar", () => {
     page,
     pageAs,
   }) => {
-    const admin = ["/settings", "/recruit", "/scoreboard", "/conversations", "/admin/users"];
+    const admin = ["/settings", "/finder", "/scoreboard", "/conversations", "/admin/users"];
     const member = await pageAs("member");
     const org = await gotoHome(member);
     for (const path of admin) {

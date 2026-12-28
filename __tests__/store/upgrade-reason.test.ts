@@ -9,7 +9,7 @@ const store = () =>
   });
 
 describe("the upgrade reason (FR-C10)", () => {
-  it("is none until recruit's house gate opens the upgrade", () => {
+  it("is none until finder's house gate opens the upgrade", () => {
     expect(store().getState().upgradeReason).toBeNull();
   });
 

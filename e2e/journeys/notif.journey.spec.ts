@@ -32,7 +32,7 @@ const footerRow = (page: Page, name: string) =>
   page.locator('[data-sidebar="sidebar"]').first().getByRole("button", { name, exact: true });
 const title = (page: Page) => page.getByRole("heading", { level: 1, name: /^Notifications\b/ });
 
-/** Opens recruit and lands on the account's own platform; returns its key. */
+/** Opens finder and lands on the account's own platform; returns its key. */
 async function gotoHome(page: Page): Promise<string> {
   await page.goto(APP_HOST);
   await page.waitForURL((url) => /^\/platform\/[^/]+\/?$/.test(url.pathname), { timeout: 60_000 });
@@ -115,14 +115,14 @@ test.describe("Journey 32: Notifications", () => {
     await expect(title(member)).toBeVisible({ timeout: 60_000 });
   });
 
-  test("notif-04: the page reads Notifications — Recruit events and platform alerts for you over the SDK's list and detail, with the admin's tools for admins", async ({
+  test("notif-04: the page reads Notifications — Finder events and platform alerts for you over the SDK's list and detail, with the admin's tools for admins", async ({
     page,
     pageAs,
   }) => {
     const org = await gotoHome(page);
     await page.goto(platformUrl(org, "/notifications"));
     await expect(title(page)).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText("Recruit events and platform alerts for you")).toBeVisible();
+    await expect(page.getByText("Finder events and platform alerts for you")).toBeVisible();
     await expect(page.getByTestId("notification-display-container")).toBeVisible();
     await expect(page.getByTestId("notification-details-panel")).toBeVisible();
     await expect(page.getByTestId("notification-alerts-tab")).toBeVisible({ timeout: 30_000 });

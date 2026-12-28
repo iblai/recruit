@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Activity } from "@/lib/crm/types";
 import { callTool, type ToolResult } from "@/lib/mcp/protocol";
-import { RECRUIT_MCP_INFO, RECRUIT_TOOLS, type ToolContext } from "@/lib/mcp/tools";
+import { FINDER_MCP_INFO, FINDER_TOOLS, type ToolContext } from "@/lib/mcp/tools";
 import {
   addedLine,
   bookedEvent,
@@ -14,9 +14,9 @@ import {
   sendLink,
   shownDraft,
   withLine,
-} from "@/lib/recruit/follow-ups";
-import { DM_MAX, dmLine, lineBefore } from "@/lib/recruit/found";
-import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
+} from "@/lib/finder/follow-ups";
+import { DM_MAX, dmLine, lineBefore } from "@/lib/finder/found";
+import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -151,7 +151,7 @@ describe("what an activity is", () => {
   });
 });
 
-describe("the words recruit writes", () => {
+describe("the words finder writes", () => {
   it("drafts an event's confirmation and reminder, greeting someone with no name", () => {
     const page = {
       title: "Visit day",
@@ -251,12 +251,7 @@ describe("the words recruit writes", () => {
 // ------------------------------------------------------------------ the tools
 const NOW = new Date("2027-03-01T12:00:00Z");
 const call = async (name: string, args: Row, ctx: ToolContext) =>
-  callTool(
-    { info: RECRUIT_MCP_INFO, tools: RECRUIT_TOOLS, open: async () => ctx },
-    name,
-    args,
-    ctx,
-  );
+  callTool({ info: FINDER_MCP_INFO, tools: FINDER_TOOLS, open: async () => ctx }, name, args, ctx);
 const text = (r: ToolResult) => r.content[0].text;
 const out = (r: ToolResult) => r.structuredContent as Row;
 

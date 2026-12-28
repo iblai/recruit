@@ -5,28 +5,28 @@
       "file": "e2e/journeys/chat.journey.spec.ts",
       "routes": ["/chat/[tenantKey]", "/embed.js", "/p/[tenantKey]/[slug]"],
       "checkpoints": {
-        "chat-01": "with Recruit set up, a signed-out visitor sees the band, “You’re chatting with an AI agent, not a person. It answers from <institution>’s published information and can bring in a counselor.” and the chat",
-        "chat-02": "with Recruit’s tools not connected the line ends at “…published information.”",
-        "chat-03": "with no Recruit, or an unknown platform, “This chat is not available” / “The link may be out of date. Please contact the admissions office directly.” shows, with no AI line",
+        "chat-01": "with Finder set up, a signed-out visitor sees the band, “You’re chatting with an AI agent, not a person. It answers from <institution>’s published information and can bring in a counselor.” and the chat",
+        "chat-02": "with Finder’s tools not connected the line ends at “…published information.”",
+        "chat-03": "with no Finder, or an unknown platform, “This chat is not available” / “The link may be out of date. Please contact the admissions office directly.” shows, with no AI line",
         "chat-04": "while the chat starts the SDK spinner shows alone",
-        "chat-05": "once ready the chat greets “Hi, I’m Recruit, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.” and offers its four starters",
+        "chat-05": "once ready the chat greets “Hi, I’m Finder, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.” and offers its four starters",
         "chat-06": "the chat offers no voice, dictation, screen share, file upload, camera, canvas, memory, prompts, skills or cowork",
         "chat-07": "when the platform refuses for billing the line reads “The agent can’t answer right now. Please contact the admissions office.”",
         "chat-08": "with a staff member signed in on the same browser the visitor stays anonymous, and no staff session rides along",
         "chat-09": "a returning visitor starts a new conversation, and earlier messages are not shown",
-        "chat-10": "Recruit says it is an AI in its first reply, answers only from the school’s documents naming them, offers a counselor when they don’t answer, promises nothing, replies in the visitor’s language and asks for no social security number, password, payment or health details",
+        "chat-10": "Finder says it is an AI in its first reply, answers only from the school’s documents naming them, offers a counselor when they don’t answer, promises nothing, replies in the visitor’s language and asks for no social security number, password, payment or health details",
         "chat-11": "a reply the platform’s guardrail blocks reads “I can’t answer that reliably. An admissions counselor can help you with it.”",
-        "chat-12": "on a landing page Recruit is told the page, its event’s date and place, its lessons, and whether the form beside it is still open",
-        "chat-13": "a chat link that names a page but is not framed in it tells Recruit the visitor came from that page",
-        "chat-14": "a link naming a draft or a malformed page tells Recruit only the institution and the admissions email",
+        "chat-12": "on a landing page Finder is told the page, its event’s date and place, its lessons, and whether the form beside it is still open",
+        "chat-13": "a chat link that names a page but is not framed in it tells Finder the visitor came from that page",
+        "chat-14": "a link naming a draft or a malformed page tells Finder only the institution and the admissions email",
         "chat-15": "inside a landing page the chat drops its own band",
-        "chat-16": "each turn tells Recruit the conversation id and where it runs: chat page, landing page or site widget",
+        "chat-16": "each turn tells Finder the conversation id and where it runs: chat page, landing page or site widget",
         "chat-17": "the tab reads “Chat with admissions · <institution>” and search engines are told not to index it",
-        "chat-18": "in a browser set to Spanish, French or Chinese the chat page’s own words stay in English, and Recruit replies in the visitor’s language",
+        "chat-18": "in a browser set to Spanish, French or Chinese the chat page’s own words stay in English, and Finder replies in the visitor’s language",
         "chat-19": "the launcher pasted with its platform puts “Ask admissions” at the bottom right (label and color settable), opening the chat in a panel of 400 × 640 at most that fits a phone, which the button hides and shows again",
-        "chat-20": "a launcher without its platform shows no button and logs “Recruit: the embed script needs a data-platform attribute.”",
-        "chat-21": "a site not listed under Recruit → Website can’t show the chat: the browser refuses it",
-        "chat-22": "on a listed site the chat loads with the band and the AI line, and Recruit knows it runs as a site widget",
+        "chat-20": "a launcher without its platform shows no button and logs “Finder: the embed script needs a data-platform attribute.”",
+        "chat-21": "a site not listed under Finder → Website can’t show the chat: the browser refuses it",
+        "chat-22": "on a listed site the chat loads with the band and the AI line, and Finder knows it runs as a site widget",
         "chat-23": "the launcher button announces whether the panel is open"
       }
     },
@@ -90,7 +90,7 @@
         "/platform/[tenantKey]/conversations",
         "/platform/[tenantKey]/conversations/[sessionId]",
         "/platform/[tenantKey]/scoreboard",
-        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]/settings",
         "/platform/[tenantKey]/notifications[/id]",
         "/platform/[tenantKey]/onboarding[/agentId]",
@@ -98,7 +98,7 @@
       ],
       "checkpoints": {
         "nav-01": "Search… and the nine rows on every page, the current row highlighted",
-        "nav-02": "Admin mode and the community platform add Conversations, Scoreboard, Recruit and Settings",
+        "nav-02": "Admin mode and the community platform add Conversations, Scoreboard, Finder and Settings",
         "nav-03": "Needs you shows the platform's count from its filters, asked again every minute",
         "nav-04": "New conversation opens Home on a fresh conversation",
         "nav-05": "the platform's logo heads the sidebar and opens Home; without it, its name",
@@ -136,7 +136,7 @@
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/conversations",
         "/platform/[tenantKey]/scoreboard",
-        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]/settings",
         "/platform/[tenantKey]/notifications[/id]"
       ],
@@ -146,7 +146,7 @@
         "pal-03": "picking a result opens its record",
         "pal-04": "each New entry opens its page with its New dialog",
         "pal-05": "the Go to entries open every page everyone may open",
-        "pal-06": "Conversations, Scoreboard, Recruit and Settings only for those who may open them",
+        "pal-06": "Conversations, Scoreboard, Finder and Settings only for those who may open them",
         "pal-07": "a failed search says so in the platform's words",
         "pal-08": "a new query never shows the previous query's matches",
         "pal-09": "Esc closes; ↑ and ↓ move and ↵ opens"
@@ -189,7 +189,7 @@
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/conversations",
         "/platform/[tenantKey]/scoreboard",
-        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]/settings",
         "/platform/[tenantKey]/notifications[/id]",
         "/platform/[tenantKey]/onboarding[/agentId]",
@@ -225,7 +225,7 @@
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/conversations",
         "/platform/[tenantKey]/scoreboard",
-        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]/settings",
         "/platform/[tenantKey]/notifications[/id]",
         "/platform/[tenantKey]/onboarding[/agentId]",
@@ -246,12 +246,12 @@
         "/chat/[tenantKey]"
       ],
       "checkpoints": {
-        "lang-01": "every word recruit shows comes from its one English catalog",
+        "lang-01": "every word finder shows comes from its one English catalog",
         "lang-02": "the SDK's parts stay in English with the browser and the profile in another language",
-        "lang-04": "a browser in Spanish, French or Chinese leaves recruit, its public pages and its chat in English, with no language cookie",
-        "lang-05": "a profile in Spanish, French or Chinese leaves recruit, its public pages and its chat in English, never synced",
+        "lang-04": "a browser in Spanish, French or Chinese leaves finder, its public pages and its chat in English, with no language cookie",
+        "lang-05": "a profile in Spanish, French or Chinese leaves finder, its public pages and its chat in English, never synced",
         "lang-06": "counts, amounts and dates read the English way, never the browser's",
-        "lang-07": "Recruit answers a student in the language they write in"
+        "lang-07": "Finder answers a student in the language they write in"
       }
     },
     "notif": {
@@ -261,7 +261,7 @@
         "notif-01": "the bell holds the user's notifications for this platform, on a desktop and a phone",
         "notif-02": "from the bell, the page opens on that notification, or on the newest from View all",
         "notif-03": "off a trial, the footer's Notifications opens the notifications page",
-        "notif-04": "Notifications — Recruit events and platform alerts for you, with the admin's tools",
+        "notif-04": "Notifications — Finder events and platform alerts for you, with the admin's tools",
         "notif-05": "on a trial, the footer's Notifications opens the upgrade dialog; the bell still works"
       }
     },
@@ -279,19 +279,19 @@
       ],
       "checkpoints": {
         "nat-01": {
-          "description": "the desktop app opens a “Recruit” window (1200 × 800) on the deployed recruit",
+          "description": "the desktop app opens a “Finder” window (1200 × 800) on the deployed finder",
           "proof": "scripts/shell-test.sh"
         },
         "nat-02": {
-          "description": "the window loads only recruit’s host, *.iblai.app, *.iblai.org, *.stripe.com, ibl.ai and localhost; anything else is blocked and only its origin logged",
+          "description": "the window loads only finder’s host, *.iblai.app, *.iblai.org, *.stripe.com, ibl.ai and localhost; anything else is blocked and only its origin logged",
           "proof": "scripts/shell-test.sh"
         },
         "nat-03": {
-          "description": "a password sign-in’s return on iblai-mentor://…/sso-login-complete loads recruit’s sign-in return with the same query",
+          "description": "a password sign-in’s return on iblai-mentor://…/sso-login-complete loads finder’s sign-in return with the same query",
           "proof": "scripts/shell-test.sh"
         },
         "nat-04": {
-          "description": "on macOS a private system sign-in session runs Google or Apple sign-in and its iblai-recruit:// callback loads the sign-in return",
+          "description": "on macOS a private system sign-in session runs Google or Apple sign-in and its iblai-finder:// callback loads the sign-in return",
           "proof": "scripts/shell-test.sh"
         },
         "nat-05": {
@@ -299,11 +299,11 @@
           "proof": "scripts/shell-test.sh"
         },
         "nat-06": {
-          "description": "on iOS a system sign-in session runs the provider and returns through iblai-recruit://",
+          "description": "on iOS a system sign-in session runs the provider and returns through iblai-finder://",
           "proof": "scripts/shell-test-ios.sh"
         },
         "nat-07": {
-          "description": "on Android the system browser runs the provider and the iblai-recruit:// link brings them back to the sign-in return",
+          "description": "on Android the system browser runs the provider and the iblai-finder:// link brings them back to the sign-in return",
           "proof": "scripts/shell-test-android.sh"
         },
         "nat-08": {
@@ -315,7 +315,7 @@
           "proof": "src-tauri/src/lib.rs"
         },
         "nat-11": {
-          "description": "in the shell a sign-in goes straight to the sign-in app with scheme=iblai-recruit",
+          "description": "in the shell a sign-in goes straight to the sign-in app with scheme=iblai-finder",
           "proof": "scripts/shell-test.sh"
         },
         "nat-12": {
@@ -323,18 +323,18 @@
           "proof": "scripts/shell-test-ios.sh"
         },
         "nat-15": "an iOS build with in-app purchase opens the upgrade dialog's free checkout outside the app",
-        "nat-16": "a shell that goes offline gets “You’re offline” from recruit’s catalog with Try again for a page, and 503 for a request",
+        "nat-16": "a shell that goes offline gets “You’re offline” from finder’s catalog with Try again for a page, and 503 for a request",
         "nat-17": {
           "description": "the shell answers the SDK’s network check",
           "proof": "scripts/shell-test.sh"
         },
         "nat-18": "in a browser the service worker registers after load and checks hourly, and an “App update available” toast offers Update, which takes the new version",
-        "nat-19": "installed, “Recruit” opens standalone at / with icons of 192, 512 and 1024 pixels and one theme color",
+        "nat-19": "installed, “Finder” opens standalone at / with icons of 192, 512 and 1024 pixels and one theme color",
         "nat-20": {
-          "description": "the iOS project is committed with the iblai-recruit URL scheme",
+          "description": "the iOS project is committed with the iblai-finder URL scheme",
           "proof": "scripts/shell-test-ios.sh"
         },
-        "nat-21": "a build locked to a platform sends a signed-out user to sign in to it, whatever the address names, with scheme=iblai-recruit, and the return lands on its home",
+        "nat-21": "a build locked to a platform sends a signed-out user to sign in to it, whatever the address names, with scheme=iblai-finder, and the return lands on its home",
         "nat-22": "a locked build's profile menu has no platform switcher and no Organizations",
         "nat-23": "in a locked build `/`, another platform's address and an unknown one open the locked platform's home, with no sign-in elsewhere",
         "nat-24": "in a locked build a user who isn't a member of its platform sees its preview with Join only: no Create Your Own Platform, no Back",
@@ -370,7 +370,7 @@
         "pro-22": "a text field saves on Enter or leaving it, Escape cancels, an empty name is not saved",
         "pro-23": "Details holds Email as a mail link, the comma-separated lists, the school searched with Open, Counselor, Stage, External id, Do not contact, Tags, Created and Updated",
         "pro-24": "a failed edit says Could not save this change or the permission message; a taken external id says Already in use on this platform",
-        "pro-25": "Recruitment holds each field, Not set, e.g. …, SMS and Email consent; clearing a field removes it",
+        "pro-25": "Admissions holds each field, Not set, e.g. …, SMS and Email consent; clearing a field removes it",
         "pro-26": "Do not contact saves with its time and marks a found prospect’s CRM-app copy; a failure there says so",
         "pro-27": "Do not contact off clears it here; the CRM app’s copy keeps its mark",
         "pro-28": "a found prospect shows the Found card and Enrich from <channel>, disabled under Do not contact",
@@ -437,7 +437,7 @@
         "sch-10": "the record shows the name edited in place, <type> · <City, State> · N prospects, Add prospect and More actions → Delete school",
         "sch-11": "Details holds Type, the five address lines (clearing one removes it), Counselor, Tags, Created and Updated",
         "sch-12": "Prospects pages the school’s prospects with Intended program, Grad year and Counselor, N prospects, and Add prospect prefilled, staying on the page",
-        "sch-13": "a school with no prospects says No prospects from here yet and asks for the students recruited from it",
+        "sch-13": "a school with no prospects says No prospects from here yet and asks for the students reached there",
         "sch-14": "Applications pages the school’s applications with New application prefilled; with none it says no prospect from there has started one",
         "sch-15": "deleting asks first, says <name> deleted, opens Schools, and its prospects and applications keep their records",
         "sch-16": "a school that no longer exists says so; one that can’t be read shows the platform’s message and a way back",
@@ -586,7 +586,7 @@
         "set-22": "a CRM Manager who is not an admin has Funnels, Sources and About only; a CRM User reads funnels and sources but can’t change them",
         "set-23": "About shows this platform’s name, key, API base and app line, a paragraph, and the docs and Support links",
         "set-24": "Team roles explains the four CRM roles, links Manage roles, and says who changes funnels, stages and sources",
-        "set-25": "every request asks for recruit’s own records, and the scope is confirmed before the visit’s first write",
+        "set-25": "every request asks for finder’s own records, and the scope is confirmed before the visit’s first write",
         "set-26": "a platform answering another app’s record, or unable to keep apps apart, shows the notice on every page, never an empty list",
         "set-27": "a lost connection says Network error; an expired session starts sign-in again",
         "set-28": "on the community platform a write opens the upgrade dialog with no error toast"
@@ -653,13 +653,13 @@
         "page-52": "Share: the embed snippet",
         "page-53": "Share: the count so far and a link to Prospects",
         "page-54": "the branded preview follows each keystroke, beside the tabs on wide screens, below otherwise",
-        "page-55": "with Recruit set up the preview shows where the chat goes",
+        "page-55": "with Finder set up the preview shows where the chat goes",
         "page-56": "the preview's form sends nothing and shows the thank-you with Back to the form (preview)",
         "page-57": "with ad tags set the preview loads none",
         "page-58": "the community platform lists the sample's page and its sign-ups; a write opens the upgrade dialog",
         "page-59": "a page the Chief of Staff drafted lists as a draft",
-        "page-60": "no From a brief part until Recruit is set up",
-        "page-61": "Draft the page reads Drafting…; Recruit's page saves as a draft with the dialog's funnel, stage, program and term, and the editor opens",
+        "page-60": "no From a brief part until Finder is set up",
+        "page-61": "Draft the page reads Drafting…; Finder's page saves as a draft with the dialog's funnel, stage, program and term, and the editor opens",
         "page-62": "a brief naming an event drafts its start, end, place and deadline in the school's zone, a yearless date the next one",
         "page-63": "a drafted address the platform holds takes -2, -3… until it is free",
         "page-64": "an answer that is not a page, has no title, takes over a minute or is refused says why and saves nothing",
@@ -701,8 +701,8 @@
         "pub-24": "an event's date and time in its own zone, the place below",
         "pub-25": "past the deadline, else the start, Sign-ups for this event have closed. replaces the form",
         "pub-26": "an end not after the start shows only the start",
-        "pub-27": "with Recruit set up, the chat Ask a question under the copy, beside the form, loading lazily",
-        "pub-28": "without Recruit, no chat",
+        "pub-27": "with Finder set up, the chat Ask a question under the copy, beside the form, loading lazily",
+        "pub-28": "without Finder, no chat",
         "pub-29": "once allowed, the tags report the page view and the footer names a Google tag, a Meta Pixel or both",
         "pub-30": "a sign-up filed as new reports one lead, with the Ads conversion; identical answers report nothing; no answer reaches a tag",
         "pub-31": "with a staff session on the site, no tag loads, even after Allow",
@@ -720,31 +720,31 @@
         "/chat/[tenantKey]"
       ],
       "checkpoints": {
-        "tst-01": "with Recruit set up, A taster course labels the field Program and its hint follows whether a program is typed",
-        "tst-02": "Draft the course saves Recruit's 2 to 6 lessons, title, headline, subheadline and button at <program>-taster-course and opens the editor",
-        "tst-03": "fewer than two usable lessons: Recruit could not draft this page… too few lessons, and nothing saved",
+        "tst-01": "with Finder set up, A taster course labels the field Program and its hint follows whether a program is typed",
+        "tst-02": "Draft the course saves Finder's 2 to 6 lessons, title, headline, subheadline and button at <program>-taster-course and opens the editor",
+        "tst-03": "fewer than two usable lessons: Finder could not draft this page… too few lessons, and nothing saved",
         "tst-04": "Add lessons under Lessons, with its hint, adds two empty lessons",
         "tst-05": "a lesson's title, text, question, Move up, Move down and Remove lesson; the last one removed takes the course",
         "tst-06": "Add lesson while there are fewer than six",
         "tst-07": "course problems name the lesson",
         "tst-08": "numbered lessons, the first open, paragraphs and Think about it:, the form beside them",
         "tst-09": "on a 390-pixel phone the lessons, the chat and the form share one edge; nothing scrolls sideways",
-        "tst-10": "Recruit on the course answers about a lesson from that lesson's own text",
+        "tst-10": "Finder on the course answers about a lesson from that lesson's own text",
         "tst-11": "a sign-up through the course opens an application that remembers the course"
       }
     },
     "rec": {
       "file": "e2e/journeys/rec.journey.spec.ts",
       "routes": [
-        "/api/mcp/[tenantKey]/recruit",
-        "/platform/[tenantKey]/recruit",
+        "/api/mcp/[tenantKey]/finder",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]",
         "/platform/[tenantKey]/needs-you",
         "/p/[tenantKey]/[slug]"
       ],
       "checkpoints": {
         "rec-01": "list_events: up to 20 open, published events, soonest first, with the time in each event's zone, place, deadline and program",
-        "rec-02": "events that can't be read tell Recruit to offer a counselor instead",
+        "rec-02": "events that can't be read tell Finder to offer a counselor instead",
         "rec-03": "book_visit files as the page's form would, logs the visit, sets email consent and drafts a confirmation; nothing is emailed",
         "rec-04": "a closed, unpublished or non-event page is not open for sign-up, and nothing is filed",
         "rec-05": "the same email for the same event, in chat or after the form, answers booked and files nothing twice",
@@ -754,31 +754,31 @@
         "rec-09": "a person with an open handoff gets no second one",
         "rec-10": "a prospect on file keeps every detail; the chat links the conversation, adds notes, and can only lessen contact",
         "rec-11": "no tool returns a person's data",
-        "rec-13": "a write the platform refuses tells Recruit it did not go through, to offer a counselor, with no platform words",
+        "rec-13": "a write the platform refuses tells Finder it did not go through, to offer a counselor, with no platform words",
         "rec-14": "malformed names, emails, phones and long text are refused with Invalid arguments: …, and nothing is filed",
         "rec-15": "without a working key the endpoint answers 401 and runs nothing",
-        "rec-16": "with its tools not connected Recruit's prompt only answers, pointing to the form and the admissions office",
-        "rec-17": "an admin in Admin mode has the Recruit row and page; a member or User mode gets no row and Home",
+        "rec-16": "with its tools not connected Finder's prompt only answers, pointing to the form and the admissions office",
+        "rec-17": "an admin in Admin mode has the Finder row and page; a member or User mode gets no row and Home",
         "rec-18": "while the page loads the SDK spinner shows alone",
-        "rec-19": "until set up, Set up Recruit explains it and asks the Name of the school, filled from Branding",
-        "rec-20": "Set up Recruit reads Setting up…, mints the CRM User key, makes and wires the agent, saves its ids, shows the tabs and the log",
+        "rec-19": "until set up, Set up Finder explains it and asks the Name of the school, filled from Branding",
+        "rec-20": "Set up Finder reads Setting up…, mints the CRM User key, makes and wires the agent, saves its ids, shows the tabs and the log",
         "rec-21": "a platform that doesn't limit keys by role stops setup with its reason and no agent made",
-        "rec-23": "with the endpoint out of reach Recruit is made without tools and the header reads Answers questions only…",
+        "rec-23": "with the endpoint out of reach Finder is made without tools and the header reads Answers questions only…",
         "rec-24": "with its tools connected the header reads Answers questions, signs visitors up and hands over to a counselor.",
-        "rec-25": "Recruit is anonymous-ready, hidden from Explore, safe, with no VM, memory or sub-agents, its guardrail, greeting, starters and only its own tools",
+        "rec-25": "Finder is anonymous-ready, hidden from Explore, safe, with no VM, memory or sub-agents, its guardrail, greeting, starters and only its own tools",
         "rec-26": "the nine tabs, scrolling sideways on a phone",
         "rec-27": "Sources is the SDK's documents tab, 50 MB a file at most",
         "rec-28": "saving the voice runs setup again with it and says Saved or what failed, above the SDK's agent settings",
         "rec-29": "AI notice, Guardrails without flagged prompts, Model and Spend are the SDK's tabs",
-        "rec-30": "the SDK tabs' buttons need the admin's grants on Recruit, and a failed grant read says so",
-        "rec-31": "Website's Chat page links to recruit's /chat/<platform>",
+        "rec-30": "the SDK tabs' buttons need the admin's grants on Finder, and a failed grant read says so",
+        "rec-31": "Website's Chat page links to finder's /chat/<platform>",
         "rec-32": "an invalid site line reads as invalid and holds Save; Save stores the list",
         "rec-33": "Website shows the launcher's line to paste before </body>",
         "rec-34": "Handoffs go to, By program rows, Add a program and Save; a removed or renamed program is gone",
         "rec-35": "Channels: Website Connected, Email through its connector or Not connected, Text and Phone not yet",
         "rec-36": "a failed save shows the platform's message, else That didn’t save",
-        "rec-37": "Run setup again warns it rotates the key and puts back the prompt and tools, then re-syncs Recruit",
-        "rec-38": "on the community platform the page explains why there is no Recruit and setting it up opens the upgrade path"
+        "rec-37": "Run setup again warns it rotates the key and puts back the prompt and tools, then re-syncs Finder",
+        "rec-38": "on the community platform the page explains why there is no Finder and setting it up opens the upgrade path"
       }
     },
     "conv": {
@@ -791,11 +791,11 @@
         "/platform/[tenantKey]/prospects/[id]"
       ],
       "checkpoints": {
-        "conv-01": "for an admin in Admin mode with Recruit set up, Conversations shows the platform's list of Recruit's chats",
-        "conv-02": "with Recruit not set up, Conversations says Recruit is not set up yet / An admin sets it up under Recruit.",
+        "conv-01": "for an admin in Admin mode with Finder set up, Conversations shows the platform's list of Finder's chats",
+        "conv-02": "with Finder not set up, Conversations says Finder is not set up yet / An admin sets it up under Finder.",
         "conv-03": "for a member, or with Admin mode off, the Conversations row is gone and its address opens Home",
         "conv-04": "on the community platform Conversations opens over the sample's chats",
-        "conv-05": "Open conversation on a handoff shows the whole conversation: both sides' turns, From: <sources>, Did: <actions> and the start time in English, without the context Recruit was given",
+        "conv-05": "Open conversation on a handoff shows the whole conversation: both sides' turns, From: <sources>, Did: <actions> and the start time in English, without the context Finder was given",
         "conv-06": "a prospect who chatted has a Conversations tab listing Conversation 1… links",
         "conv-07": "a transcript that cannot be read says This conversation could not be loaded, with Back to conversations",
         "conv-08": "for a member, Back to conversations opens Home",
@@ -807,12 +807,12 @@
       "routes": ["/platform/[tenantKey]/scoreboard", "/platform/[tenantKey]"],
       "checkpoints": {
         "score-01": "for an admin in Admin mode the Scoreboard shows eight tiles and Where students are talking",
-        "score-02": "Median model response time shows Recruit's calls of the last 30 days in seconds, with Last 30 days · Per call to the model; one answer takes several. · N last year",
-        "score-03": "Conversations shows Recruit's total, and Outside office hours counts, of the latest 100, those outside 9 to 5 on weekdays in the school's time zone",
+        "score-02": "Median model response time shows Finder's calls of the last 30 days in seconds, with Last 30 days · Per call to the model; one answer takes several. · N last year",
+        "score-03": "Conversations shows Finder's total, and Outside office hours counts, of the latest 100, those outside 9 to 5 on weekdays in the school's time zone",
         "score-04": "recorded stage changes give Applications completed, Deposits and Withdrawn after a deposit with last year's numbers and where the count comes from",
         "score-05": "event sign-ups give Visits and events booked for the last 30 days, with last year's",
         "score-06": "on any platform Aid forms finished reads Not recorded",
-        "score-07": "with no Recruit or no matching stage a tile reads Not recorded; a read that fails shows the platform's message instead",
+        "score-07": "with no Finder or no matching stage a tile reads Not recorded; a read that fails shows the platform's message instead",
         "score-08": "each channel's Proposed and Kept and the top eight places looked in the last 90 days, From the latest 100. when partial, else No students found in the last 90 days.",
         "score-09": "for a member or with Admin mode off the Scoreboard row is gone and its address opens Home; on the community platform it opens over the sample"
       }
@@ -849,7 +849,7 @@
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/conversations",
         "/platform/[tenantKey]/scoreboard",
-        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]/settings"
       ],
       "checkpoints": {
@@ -862,12 +862,12 @@
         "smp-07": "⌘K's matches come from the sample",
         "smp-08": "saving anything reaches nothing and opens the upgrade dialog, with no error toast",
         "smp-09": "anyone on main is in Admin mode, with the admin rows and the User / Admin switch",
-        "smp-10": "Settings, Conversations, Scoreboard and Recruit open over the sample, and a write opens the upgrade dialog",
+        "smp-10": "Settings, Conversations, Scoreboard and Finder open over the sample, and a write opens the upgrade dialog",
         "smp-11": "Home and the Chief of Staff panel show Meet your Chief of Staff with Create Your Platform and no agent",
         "smp-12": "New conversation opens the upgrade dialog",
         "smp-13": "back the same day, the same records show, dated from today; the visitor owns a quarter, three synthetic counselors the rest",
         "smp-14": "Needs you's count comes from the sample",
-        "smp-15": "what reads recruit's settings reads the sample's, never main's real ones",
+        "smp-15": "what reads finder's settings reads the sample's, never main's real ones",
         "smp-16": "on main no first-run redirect happens"
       }
     },
@@ -895,16 +895,16 @@
         "house-11": "when the first-run check fails the page says so with Try again, and never lets them past",
         "house-12": "on a platform they don't belong to a signed-in user sees its logo and name (its key until the name loads) and You’re not a member of {name} yet…, with no shell",
         "house-13": "Join {name} opens the sign-in app's join page for that platform, which returns to this address",
-        "house-14": "Create Your Own Platform opens ibl.ai's free sign-up with their email, returning through the sign-in app to recruit",
+        "house-14": "Create Your Own Platform opens ibl.ai's free sign-up with their email, returning through the sign-in app to finder",
         "house-15": "Back to My Platform opens their own platform's Home",
         "house-16": "a platform with no logo is previewed without one",
         "house-17": "a signed-out user opening a platform they don't belong to signs in first, with no anonymous preview",
         "house-18": "a user holding only the community platform signs in to /platform/main in the shell, with the admin footer rows",
         "house-19": "on a trial every footer row, Notifications included, opens the upgrade dialog, and Esc closes it",
-        "house-20": "Upgrade for free opens ibl.ai's free checkout with their email; success and cancel both return through the sign-in app to recruit",
+        "house-20": "Upgrade for free opens ibl.ai's free checkout with their email; success and cancel both return through the sign-in app to finder",
         "house-21": "a cancelled checkout comes back the same way, still on their old platform",
         "house-22": "a trial user's credit badge on a desktop shows their credits, and its panel names the plan Trial with Upgrade",
-        "house-23": "Upgrade opens the plan picker with the community platform's plans, whose checkouts return through the sign-in app to recruit",
+        "house-23": "Upgrade opens the plan picker with the community platform's plans, whose checkouts return through the sign-in app to finder",
         "house-24": "a 402 with a pricing table opens the upgrade dialog"
       }
     },
@@ -972,13 +972,13 @@
         "cos-14": "The agent shows Status Set up · <date> or Not set up yet, the agent id, and the tool server MCP server #id → <address> or Not registered, dates in English",
         "cos-15": "Tune in the Agentic OS opens the agent in the OS, and Open the conversation opens Home",
         "cos-16": "the setup card reads Checking…, then whether the platform can reach the tool endpoint over https",
-        "cos-17": "with an Institution name, Set up the Chief of Staff makes the agent, registers the tool endpoint, puts a recruit-tools key in the platform's connection, wires the tools, adds the prompts and saves the ids: Chief of Staff created with the step log",
-        "cos-18": "Re-sync the agent puts back recruit's prompt over one edited in the OS, as its warning says, gives the agent a new key, and says Chief of Staff re-synced",
+        "cos-17": "with an Institution name, Set up the Chief of Staff makes the agent, registers the tool endpoint, puts a finder-tools key in the platform's connection, wires the tools, adds the prompts and saves the ids: Chief of Staff created with the step log",
+        "cos-18": "Re-sync the agent puts back finder's prompt over one edited in the OS, as its warning says, gives the agent a new key, and says Chief of Staff re-synced",
         "cos-19": "where the platform limits keys by role the tools act with the CRM User role, otherwise as the admin who ran setup, and the tool table says which",
         "cos-20": "when the tool endpoint is not reachable over https, setup makes the agent with no tools and the log says so",
         "cos-21": "when setup failed after the agent was made, running it again reuses that agent",
         "cos-22": "for a member who is not an admin, or when the status can't be read, Set up is disabled",
-        "cos-23": "Use an agent you already have instead saves an agent id with Agent saved. Run setup to give it the recruitment tools.; a malformed one reads That does not look like an agent id…",
+        "cos-23": "Use an agent you already have instead saves an agent id with Agent saved. Run setup to give it finder’s tools.; a malformed one reads That does not look like an agent id…",
         "cos-24": "What the agent can do lists every tool with its first sentence and whether it reads or writes",
         "cos-25": "on the community platform no Chief of Staff can be set up, and the tool endpoint refuses its calls",
         "cos-26": "listed with the key, the endpoint's tools are the Chief of Staff's 28, reads and writes as FR-153 has them",
@@ -992,14 +992,14 @@
         "/platform/[tenantKey]",
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/landing-pages/[slug]",
-        "/api/mcp/[tenantKey]/recruit"
+        "/api/mcp/[tenantKey]/finder"
       ],
       "checkpoints": {
         "need-01": "Needs you, with its count in the sidebar, lists People found, Handed to a person, Messages to send and Pages to approve, each with · N",
         "need-02": "while the page loads the SDK spinner shows alone",
         "need-03": "a list that fails to load shows the platform's message in its place, the others theirs",
         "need-04": "a pages list that fails to load shows the platform's message in its place",
-        "need-05": "with nothing waiting it reads Nothing needs you / People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
+        "need-05": "with nothing waiting it reads Nothing needs you / People found, handoffs from Finder, messages waiting to be sent and pages waiting for approval show here.",
         "need-06": {
           "description": "a counselor sees their own and unassigned items and every shortlist; an admin in Admin mode sees everyone's",
           "status": "pending"
@@ -1008,8 +1008,8 @@
         "need-08": "a minute on, the lists and the sidebar's count are asked again; a list pages through the platform past its first page",
         "need-09": "a handoff shows its title linked to the prospect, the reason and summary, the counselor or No counselor yet, Open conversation when there was a chat, and Done",
         "need-10": "Done takes a handoff off the list; a failure reads That didn’t save",
-        "need-11": "when Recruit hands a visitor over, Talk to <name> carries the reason, the summary and Handed over by Recruit (AI), and goes to the program's counselor, else the prospect's, else the platform's Handoffs go to, else nobody",
-        "need-12": "while a handoff is open, Recruit handing the same person over again makes no second one",
+        "need-11": "when Finder hands a visitor over, Talk to <name> carries the reason, the summary and Handed over by Finder (AI), and goes to the program's counselor, else the prospect's, else the platform's Handoffs go to, else nobody",
+        "need-12": "while a handoff is open, Finder handing the same person over again makes no second one",
         "need-13": "a drafted message shows its title, its text and its counselor, with Review",
         "need-14": "a shortlist shows what was asked, <where> · N people · <when> and Review",
         "need-15": "for an admin in Admin mode with a mail connector and an email waiting, Approve and send all shows",
@@ -1022,7 +1022,7 @@
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/prospects/[id]",
         "/api/mcp/[tenantKey]",
-        "/api/mcp/[tenantKey]/recruit"
+        "/api/mcp/[tenantKey]/finder"
       ],
       "checkpoints": {
         "out-01": "a daily run lists who is due, queues one short message each under Messages to send, and sends nothing",
@@ -1048,12 +1048,12 @@
         "out-09": "a draft waiting, or a message sent in the last seven days, holds the next nudge back; a discarded draft does not count",
         "out-10": "once the agents' drafts in 24 hours reach the daily allowance nothing more is queued and the agent is told to try tomorrow; a list reports the rest as left over",
         "out-11": "people who may not be written to are left out of the list and counted",
-        "out-12": "a course link is recruit's own page, tagged with where the person was found and who it is for, offered only at an https address",
+        "out-12": "a course link is finder's own page, tagged with where the person was found and who it is for, offered only at an https address",
         "out-13": "asked Who should we write to today?, the Chief of Staff follows the same steps",
         "out-14": "drafts are refused with why: opted out, no address, no consent for the channel, a draft waiting, written to this week, past the allowance, found on a social channel, the direct-message rule, or retired by a merge",
-        "out-15": "a draft linking anywhere but recruit's pages or the school's sites, bare domains included, is refused: Leave it out: a person can add it when they review the draft.",
+        "out-15": "a draft linking anywhere but finder's pages or the school's sites, bare domains included, is refused: Leave it out: a person can add it when they review the draft.",
         "out-16": "for an event page, confirmations or reminders are drafted for everyone signed up in the standard words, the uncontactable skipped and counted, and those past the allowance left for another request",
-        "out-17": "Review shows To, Subject and Message, and for someone found the line recruit adds",
+        "out-17": "Review shows To, Subject and Message, and for someone found the line finder adds",
         "out-18": "the dialog's description says which applies: can't be sent and why, not known, sent from the school's own account, Approve and send through <connector>, or sent by hand",
         "out-19": "Open in mail app and Open in messages open the person's own app with the message filled in",
         "out-20": "Mark sent records it as sent by them and takes it off the list: Marked sent",
@@ -1073,7 +1073,7 @@
         "out-34": "when a person can't be read the batch says Could not read the messages: …; with nothing to send, Send is disabled",
         "out-35": "with Do not contact on, agents don't draft, review refuses and sending refuses",
         "out-36": "Do not contact's hint reads Set by a person only. Agents cannot change it.",
-        "out-37": "when a visitor tells Recruit not to contact them, email and texts stop at once",
+        "out-37": "when a visitor tells Finder not to contact them, email and texts stop at once",
         "out-39": "outside the school's quiet hours Approve and send, one or all, sends nothing and says when sending opens; Open in mail app and Mark sent show the same warning",
         "out-40": "without consent to email a prospect is left out and counted, and review and send refuse with No consent to email; a page sign-up gave consent, and no agent sets it"
       }
@@ -1102,10 +1102,10 @@
       "routes": ["/platform/[tenantKey]/settings", "/platform/[tenantKey]/needs-you"],
       "checkpoints": {
         "conn-01": "with no Chief of Staff, Connectors says Set up the Chief of Staff first.",
-        "conn-02": "Mail for approved messages lists the platform's connectors, not recruit's tools, under Mail connector, with None: messages are sent by hand",
+        "conn-02": "Mail for approved messages lists the platform's connectors, not finder's tools, under Mail connector, with None: messages are sent by hand",
         "conn-03": "a mail connector chosen and saved goes to a separate sending agent only admins reach, holding it and nothing else, and comes off the Chief of Staff: Saved",
         "conn-04": "None chosen and saved takes the connector off the sending agent, and Approve and send disappears",
-        "conn-05": "recruit's own tools chosen as the mail connector are refused: Choose the school’s mail connector, not recruit’s own tools.",
+        "conn-05": "finder's own tools chosen as the mail connector are refused: Choose the school’s mail connector, not finder’s own tools.",
         "conn-06": "a saved Postal address is added at the foot of every email to someone found",
         "conn-07": "Why the school may contact people it finds saves 10 to 300 characters with Saved; emptied, it turns finding off",
         "conn-08": "Copy beside Connector address (Apify, limited to the seven scrapers) says Copied; the hint says X needs a paid Apify plan",
@@ -1124,7 +1124,7 @@
         "/platform/[tenantKey]/needs-you",
         "/platform/[tenantKey]/prospects/[id]",
         "/api/mcp/[tenantKey]",
-        "/api/mcp/[tenantKey]/recruit"
+        "/api/mcp/[tenantKey]/finder"
       ],
       "checkpoints": {
         "find-01": "with no basis written finding is off: Connectors says so, saved searches are disabled, and the tools refuse Nothing saved. An admin must first write…",
@@ -1151,13 +1151,13 @@
         },
         "find-17": "an email or a text to a student kept from a social channel is refused, drafted or sent, even after their record gains an address",
         "find-18": "someone whose only contact is a social handle is refused by the prospect tools: they come in only through a shortlist",
-        "find-19": "a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged Found on <channel>, with the note Found on <channel> by Recruit: “<words>” <profile>",
+        "find-19": "a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged Found on <channel>, with the note Found on <channel> by Finder: “<words>” <profile>",
         "find-20": "Do not contact turned on for a kept student tags the CRM app's copy Do not contact",
-        "find-21": "Do not contact turned off in recruit leaves the copy's Do not contact",
+        "find-21": "Do not contact turned off in finder leaves the copy's Do not contact",
         "find-22": "when the CRM app's copy can't be updated, Saved here, but the CRM app’s copy wasn’t updated: … shows",
-        "find-23": "a student kept again whose copy carries Do not contact is marked Do not contact in recruit too, with a note",
+        "find-23": "a student kept again whose copy carries Do not contact is marked Do not contact in finder too, with a note",
         "find-24": "a kept student who opts out in the chat has their copy marked Do not contact",
-        "find-25": "on a platform whose CRM can't keep apps apart, copying says This platform’s CRM doesn’t keep apps’ records apart, so recruit won’t write to the CRM app.",
+        "find-25": "on a platform whose CRM can't keep apps apart, copying says This platform’s CRM doesn’t keep apps’ records apart, so finder won’t write to the CRM app.",
         "find-26": "with a basis, contacts at a published work address become Inquiries marked found (source, basis, when) with no phone; an email on file is skipped unchanged; only counts come back",
         "find-27": "a bad source, no basis or more than 50 people refuse Nothing added. …",
         "find-28": "outreach gives such a contact one introduction email ending with who is writing, where the address was found, how to stop and the school's postal address",
@@ -1260,7 +1260,7 @@
         "cred-05": "an admin in User mode gets the same picker and stays in User mode until Add One-Time Credits",
         "cred-06": "when the platform’s plan can’t be read, a message says so and no picker opens",
         "cred-07": "an admin on a platform with no paywall gets a notice that ibl.ai adds its credits, with Contact ibl.ai mailing the support address, and no other app opens",
-        "cred-08": "a refusal of recruit’s own agent calls (a page draft, an enrichment) keeps its local error and opens the role’s next step once",
+        "cred-08": "a refusal of finder’s own agent calls (a page draft, an enrichment) keeps its local error and opens the role’s next step once",
         "cred-09": "an admin refused in an SDK settings tab gets the same picker once, and no other app opens",
         "cred-10": "one refusal arriving twice within a second opens the next step once",
         "cred-11": "an item paywall’s 402 is not handled as spent credits",
@@ -1277,14 +1277,14 @@
       "routes": ["/platform/[tenantKey]"],
       "checkpoints": {
         "sw-01": "in an unlocked build the profile menu offers Organizations, whatever number of platforms the user holds",
-        "sw-02": "Organizations opens the sign-in app’s chooser in its own tab, asked to switch and to return to recruit, and the page stays as it was",
+        "sw-02": "Organizations opens the sign-in app’s chooser in its own tab, asked to switch and to return to finder, and the page stays as it was",
         "sw-03": "closing the chooser without picking changes nothing: same platform, same session",
         "sw-04": "picking a platform hands this tab the new session and opens that platform’s Home",
         "sw-05": "a second tab with no work in progress moves to the new platform’s Home once the new session is stored, and never asks to sign in again for the old one",
         "sw-06": "the profile menu’s platform row opens platform settings only for those who may manage it and never on the community platform; for anyone else it is a label",
         "sw-07": "a locked build offers no Organizations item and no platform row",
         "sw-08": {
-          "description": "in the desktop or mobile shell, Organizations opens the chooser in the app’s own window, and its hand-back returns to recruit there",
+          "description": "in the desktop or mobile shell, Organizations opens the chooser in the app’s own window, and its hand-back returns to finder there",
           "proof": "scripts/shell-test.sh"
         },
         "sw-09": "a second tab holding unsaved changes or a running request stays after the switch and says “You switched to {platform} in another tab.” with Go, which opens the new platform’s Home",
@@ -1309,7 +1309,7 @@
         "srch-07": "Saved searches speaks of people: The Chief of Staff looks for people on these schedules, and each run’s shortlist waits under Needs you for a person.",
         "srch-08": "Needs you lists a shortlist from any search under People found, and its review is titled with the search’s own words",
         "srch-09": "asked in the chat to find people who aren’t students, the Chief of Staff confirms who to look for and where before it looks, and asks for no program or class year",
-        "srch-10": "the one first message to a person kept from any search closes with This is the recruiter team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.",
+        "srch-10": "the one first message to a person kept from any search closes with This is the outreach team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.",
         "srch-11": "a first message drafted before this feature and still waiting shows the new line once in its review’s Message field, in what is copied and in what is saved as sent, and closing the review untouched asks nothing",
         "srch-12": "with more tasks than one page of the platform’s list, spent Run nows and more than thirty saved searches among them, every saved search is listed and no spent Run now is",
         "srch-13": "Delete on a saved search past the list’s first page says Search deleted only once the platform answers that it no longer has it; a delete the platform refuses says That didn’t work and the search stays listed",
@@ -1322,21 +1322,21 @@
       "routes": [
         "/platform/[tenantKey]/settings",
         "/platform/[tenantKey]",
-        "/platform/[tenantKey]/recruit",
+        "/platform/[tenantKey]/finder",
         "/platform/[tenantKey]/needs-you",
         "/chat/[tenantKey]"
       ],
       "checkpoints": {
-        "prm-01": "the Chief of Staff set up or re-synced holds instructions that name none of its tools, recruit’s or a connector’s, and are under half as long as before this feature",
-        "prm-02": "Recruit set up or re-synced holds instructions that name none of its tools and hold no list of them",
+        "prm-01": "the Chief of Staff set up or re-synced holds instructions that name none of its tools, finder’s or a connector’s, and are under half as long as before this feature",
+        "prm-02": "Finder set up or re-synced holds instructions that name none of its tools and hold no list of them",
         "prm-03": "asked what it can do, each agent answers from the tools it has in that chat",
         "prm-04": "asked Who should we write to today?, the Chief of Staff lists who is due and queues one draft each, sending nothing",
-        "prm-05": "a visitor who asks Recruit to sign them up for a visit is booked through its tool, the sign-up linked to the conversation it came from, and told what happened",
-        "prm-06": "where Recruit’s tools aren’t connected the same instructions hold: it signs nobody up and saves nothing, says so, and points to the page’s form or the admissions office",
-        "prm-07": "how to look on each channel reaches the Chief of Staff with a search’s request or from recruit’s own finding tool, never from its standing instructions",
+        "prm-05": "a visitor who asks Finder to sign them up for a visit is booked through its tool, the sign-up linked to the conversation it came from, and told what happened",
+        "prm-06": "where Finder’s tools aren’t connected the same instructions hold: it signs nobody up and saves nothing, says so, and points to the page’s form or the admissions office",
+        "prm-07": "how to look on each channel reaches the Chief of Staff with a search’s request or from finder’s own finding tool, never from its standing instructions",
         "prm-08": "an agent set up before this feature keeps its old instructions and works as before until an admin re-syncs it, and Re-sync warns that it replaces them",
         "prm-09": "Settings → Chief of Staff still lists every tool with its first sentence and whether it reads or writes",
-        "prm-10": "a search saved before this feature still proposes a shortlist once the Chief of Staff is re-synced: how to look reaches the run from recruit’s own finding tool"
+        "prm-10": "a search saved before this feature still proposes a shortlist once the Chief of Staff is re-synced: how to look reaches the run from finder’s own finding tool"
       }
     }
   }

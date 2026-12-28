@@ -1,6 +1,6 @@
 # Contract: the invitation into the SIS
 
-## `lib/recruit/sis.ts` (pure, ≥ 95 % lines)
+## `lib/finder/sis.ts` (pure, ≥ 95 % lines)
 
 ```ts
 export const SIS_KEY = "sis_invitation";
@@ -48,7 +48,7 @@ with the flag `can_crm_invite`, and `canListApplications` the same way, with `ca
 no entry for the platform reads as `undefined`, since the store starts the map as `{}` and a
 failed read leaves it so. `usePermissionsLoaded()` tells a failed read from one not in yet.
 
-## `lib/recruit/use-sis.ts` (hooks; the journeys exercise them)
+## `lib/finder/use-sis.ts` (hooks; the journeys exercise them)
 
 - `useSisStatus(personId?: string, options?: { enrolled?: boolean })` → `{ status, person,
   enrolled, isLoading, error }`. It reads:
@@ -90,7 +90,7 @@ failed read leaves it so. `usePermissionsLoaded()` tells a failed read from one 
 | `POST /api/crm/deals/{id}/won/`, `PATCH …/stage/`, `PATCH /api/crm/persons/{id}/` | the enroll confirmation, unchanged | — |
 
 All are in production, and all go through `lib/crm/api.ts` as it stands. On the community
-platform, every read has its sample answer (`lib/recruit/sample/respond.ts`) and no write is made.
+platform, every read has its sample answer (`lib/finder/sample/respond.ts`) and no write is made.
 
 ## The enroll confirmation (`components/crm/deals/stage-moves.tsx`)
 

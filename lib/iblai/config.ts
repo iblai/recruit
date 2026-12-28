@@ -1,5 +1,5 @@
 /**
- * ibl.ai/recruit's configuration: public build values, with hosted iblai.app's defaults in code.
+ * ibl.ai/finder's configuration: public build values, with hosted iblai.app's defaults in code.
  * With no env at all every service goes through https://api.iblai.app and sign-in through
  * https://login.iblai.app; `.env.local` (from `.env.example`) points a self-hosted platform's
  * deployment elsewhere. The platform itself comes from the address (`/platform/[tenantKey]/…`).
@@ -53,20 +53,20 @@ const config = {
   mainTenantKey: () => getEnv("NEXT_PUBLIC_MAIN_TENANT_KEY", "main"),
   /** `app=` sent to the sign-in app, as the OS sends it, so every platform signs in. */
   iblPlatform: () => getEnv("NEXT_PUBLIC_IBL_PLATFORM", "mentor"),
-  tauriCustomScheme: () => getEnv("NEXT_PUBLIC_TAURI_CUSTOM_SCHEME", "iblai-recruit"),
+  tauriCustomScheme: () => getEnv("NEXT_PUBLIC_TAURI_CUSTOM_SCHEME", "iblai-finder"),
   platformBaseDomain: domain,
-  appName: () => getEnv("NEXT_PUBLIC_APP_NAME", "ibl.ai/recruit"),
-  /** Recruit's one address: every return and link is built from it (FR-017). */
+  appName: () => getEnv("NEXT_PUBLIC_APP_NAME", "ibl.ai/finder"),
+  /** Finder's one address: every return and link is built from it (FR-017). */
   appUrl: () => {
     const url = getEnv("NEXT_PUBLIC_APP_URL").replace(/\/+$/, "");
     if (!url)
-      throw new Error("NEXT_PUBLIC_APP_URL is not set: recruit's address is set at deployment");
+      throw new Error("NEXT_PUBLIC_APP_URL is not set: finder's address is set at deployment");
     return url;
   },
   supportEmail: () => getEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "support@ibl.ai"),
   helpCenterUrl: () => getEnv("NEXT_PUBLIC_HELP_CENTER_URL", "https://ibl.ai/support"),
   documentationUrl: () =>
-    getEnv("NEXT_PUBLIC_DOCUMENTATION_URL", "https://github.com/iblai/recruit#readme"),
+    getEnv("NEXT_PUBLIC_DOCUMENTATION_URL", "https://github.com/iblai/finder#readme"),
   /** The Agentic OS: agents, billing and the platform's administration. */
   osUrl: () => getEnv("NEXT_PUBLIC_OS_URL", "https://os.ibl.ai"),
   /** The SIS students are invited into; no default, since a school may not run it (spec 003). */

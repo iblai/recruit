@@ -158,7 +158,7 @@ test.describe("Journey 9: Funnel — the page", () => {
     }
   });
 
-  test("fun-03: a platform with no prospects and no applications gets a plain “Your recruitment workspace is ready” card: Add a prospect, Open an application and “Publish a landing page”, in three steps", async ({
+  test("fun-03: a platform with no prospects and no applications gets a plain “Your admissions workspace is ready” card: Add a prospect, Open an application and “Publish a landing page”, in three steps", async ({
     page,
   }) => {
     // The throwaway platform holds records: here it reads as holding none.
@@ -167,7 +167,7 @@ test.describe("Journey 9: Funnel — the page", () => {
     await visit(page, funnelUrl());
     const card = main(page)
       .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Your recruitment workspace is ready" }) });
+      .filter({ has: page.getByRole("heading", { name: "Your admissions workspace is ready" }) });
     await expect(card).toBeVisible({ timeout: 60_000 });
     await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(card.getByRole("link", { name: "Add a prospect" })).toHaveAttribute(
@@ -554,13 +554,13 @@ test.describe("Journey 9: Funnel — failures, the sample and the phone", () => 
       );
       await visit(page, funnelUrl());
       await expect(
-        main(page).getByRole("heading", { name: "Recruit couldn’t load the numbers" }),
+        main(page).getByRole("heading", { name: "Finder couldn’t load the numbers" }),
       ).toBeVisible();
       await expect(main(page).getByText("E2E: the totals are down.")).toBeVisible();
       await expect(tile(page, "Open applications")).toHaveCount(0);
       const upNext = panel(page, "Up next");
       await expect(
-        upNext.getByRole("heading", { name: "Recruit couldn’t load this list" }),
+        upNext.getByRole("heading", { name: "Finder couldn’t load this list" }),
       ).toBeVisible();
       await expect(upNext.getByText("E2E: the activities are down.")).toBeVisible();
       await expect(upNext.getByText("Nothing scheduled")).toHaveCount(0);
@@ -588,7 +588,7 @@ test.describe("Journey 9: Funnel — failures, the sample and the phone", () => 
     });
     await visit(visitor, `${APP_HOST}${home(MAIN)}/dashboard`);
     // The sample: the seed's twelve prospects, ten of their applications open, and spec 003's five
-    // enrolled students (lib/recruit/sample/data.ts).
+    // enrolled students (lib/finder/sample/data.ts).
     await expect(figure(visitor, "Open applications")).toHaveText("10", { timeout: 60_000 });
     await expect(line(visitor, "Inquiries this month")).toHaveText("17 prospects on record");
     await expect(panel(visitor, "Applications by stage")).toContainText("Admissions Fall 2027");

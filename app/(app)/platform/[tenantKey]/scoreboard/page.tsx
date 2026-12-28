@@ -18,7 +18,7 @@ import {
   useListPersonsQuery,
 } from "@/lib/crm/api";
 import { apiErrorMessage } from "@/lib/crm/errors";
-import { SAMPLE_LATENCY_MS, sampleChats } from "@/lib/recruit/sample/chats";
+import { SAMPLE_LATENCY_MS, sampleChats } from "@/lib/finder/sample/chats";
 import {
   STAGE_CHANGED,
   chatter,
@@ -28,13 +28,13 @@ import {
   outsideOfficeHours,
   reached,
   windows,
-} from "@/lib/recruit/scoreboard";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+} from "@/lib/finder/scoreboard";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 
 type Window = { start_date: string; end_date: string };
 
 /**
- * The Scoreboard (FR-211, score-01 to score-09): the numbers the platform records about recruiting.
+ * The Scoreboard (FR-211, score-01 to score-09): the numbers the platform records about outreach.
  * A figure it can't back reads "Not recorded", a read that fails says why, never an estimate.
  */
 export default function ScoreboardPage() {
@@ -42,7 +42,7 @@ export default function ScoreboardPage() {
   const tn = useTranslations("nav");
   const { tenantKey, href } = useSession();
   const sample = useSampleMode();
-  const { settings } = useRecruitSettings();
+  const { settings } = useFinderSettings();
   useBreadcrumbs([{ label: tn("scoreboard"), href: href("/scoreboard") }]);
   const agent = sample ? "" : (settings.studentAgentId ?? "");
   const scope = { platform_key: tenantKey, mentor_unique_id: agent };
@@ -157,7 +157,7 @@ export default function ScoreboardPage() {
       label: t("afterHours"),
       value: count(outside),
       error: talks.error,
-      // Nothing to count from without Recruit's history: no note.
+      // Nothing to count from without Finder's history: no note.
       note:
         outside !== null
           ? `${t("partial", { n: latest.length })} ${t("afterHoursNote")}`

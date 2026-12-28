@@ -24,7 +24,7 @@ describe("a school's type (FR-040)", () => {
     expect(Object.keys(messages.schools.types)).toEqual([...SCHOOL_TYPES]);
   });
 
-  it("reads `metadata.school_type` in words, a value recruit doesn’t know as stored, none as empty", () => {
+  it("reads `metadata.school_type` in words, a value finder doesn’t know as stored, none as empty", () => {
     expect(schoolTypeLabel({ school_type: "high_school" }, label)).toBe("High school");
     expect(schoolTypeLabel({ school_type: "community_organization" }, label)).toBe(
       "Community organization",

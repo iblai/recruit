@@ -37,7 +37,7 @@ assistant panel, `UpgradeModal`).
 
 - `openHouseUpgrade(dispatch)` (in `store/upgrade-reason.ts`): dispatches `setUpgradeReason("house")`
   and the SDK's `setOpenPricingModal(true)`. It replaces every direct
-  `setOpenPricingModal(true)` of recruit's (research R6 lists the ten).
+  `setOpenPricingModal(true)` of finder's (research R6 lists the ten).
 - With the pricing flag set: reason `"house"` → `UpgradePackageModal` with `checkoutUrl` = the $0
   checkout and `ctaLabel` "Upgrade for free" (house-19 to house-21, cred-17); no reason → the same
   component with no `checkoutUrl`: "Choose Your Plan", the main platform's cards (cred-14, cred-15,
@@ -69,7 +69,7 @@ assistant panel, `UpgradeModal`).
 
 ## Copy (`messages/en.json`)
 
-- `credits.planFailed`: "Recruit couldn’t read this platform’s plan. Try again in a moment."
+- `credits.planFailed`: "Finder couldn’t read this platform’s plan. Try again in a moment."
 
 Proposed for cred-07, for the maintainer to confirm (T015, open: words):
 

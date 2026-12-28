@@ -4,7 +4,7 @@
  * mints one; a person's review under Needs you; the kept student's copy in the CRM app; and the
  * one first message outreach drafts. find-02 to find-04 run the Chief of Staff itself, asked on
  * Home, over the Apify stand-in (`pnpm e2e:stand-ins`). Records are `E2E`-named and swept after
- * the run; the shortlists the tool titles itself and the CRM app's copies, which recruit's sweep
+ * the run; the shortlists the tool titles itself and the CRM app's copies, which finder's sweep
  * can't see, are removed by the run's marker. A refused write and a platform that can't keep apps
  * apart are stood in for at the network boundary.
  */
@@ -42,15 +42,15 @@ import {
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
-import { RECRUIT_TOOLS } from "../../lib/mcp/tools";
-import { foundLine, withLine } from "../../lib/recruit/follow-ups";
+import { FINDER_TOOLS } from "../../lib/mcp/tools";
+import { foundLine, withLine } from "../../lib/finder/follow-ups";
 import {
   DM_MAX,
   profileUrl,
   shortlistOf,
   uniqueIdOf,
   type FoundCandidate,
-} from "../../lib/recruit/found";
+} from "../../lib/finder/found";
 
 const HTTPS = APP_URL.startsWith("https://");
 const SOURCE = "Instagram #nursingschool";
@@ -60,7 +60,7 @@ const NO_BASIS =
 const SOCIAL =
   "Not queued. They were found on a social channel: they are written to there, by hand.";
 const NOT_APART =
-  "This platform’s CRM doesn’t keep apps’ records apart, so recruit won’t write to the CRM app.";
+  "This platform’s CRM doesn’t keep apps’ records apart, so finder won’t write to the CRM app.";
 const SEARCH =
   "Find students who want to study nursing in Chicago, class of 2027. Look on Instagram under #nursingschool and on Reddit in r/chicago.";
 /** The SDK's label on a reply's copy button, shown once the reply is whole. */
@@ -87,9 +87,9 @@ const settingsUrl = (org: string, tab: string) => `${APP_HOST}${home(org)}/setti
 /** The CRM app's people list: a CRM request with no `app`. */
 const crmAppPeople = (url: URL) =>
   url.pathname.endsWith("/api/crm/persons/") && !url.searchParams.has("app");
-/** Recruit's own people list. */
-const recruitPeople = (url: URL) =>
-  url.pathname.endsWith("/api/crm/persons/") && url.searchParams.get("app") === "recruit";
+/** Finder's own people list. */
+const finderPeople = (url: URL) =>
+  url.pathname.endsWith("/api/crm/persons/") && url.searchParams.get("app") === "finder";
 const uid = (c: FoundCandidate) => uniqueIdOf(c.platform, c.handle);
 
 const run = stamp();
@@ -99,7 +99,7 @@ const name = (what: string) => `E2E Find ${what} ${run}-${++serial}`;
 const handle = (what: string) => `e2e.${what}.${run}.${++serial}`;
 const mail = (what: string) => `e2e.find.${what}.${run}-${++serial}@example.edu`;
 const KEY = `e2e-find-${run}`;
-const RECRUIT_KEY = `e2e-find-recruit-${run}`;
+const FINDER_KEY = `e2e-find-finder-${run}`;
 
 let crm: Crm;
 let org: string;
@@ -186,7 +186,7 @@ async function keptAs(c: FoundCandidate) {
 }
 
 /** A record's activities, done or not. */
-const activitiesOf = async (id: string, app: string | null = "recruit") =>
+const activitiesOf = async (id: string, app: string | null = "finder") =>
   (
     await crm.call<Paginated<Activity>>(
       "GET",
@@ -324,7 +324,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const told = String((await platform.agent(agent)).system_prompt ?? "");
@@ -332,7 +332,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
       "Asked to find people, first confirm who to look for and where, unless the request already says.",
     );
     // How many results a call may ask for is the finding tool's own to say.
-    expect(RECRUIT_TOOLS.find((t) => t.name === "shortlist_found_students")!.description).toContain(
+    expect(FINDER_TOOLS.find((t) => t.name === "shortlist_found_students")!.description).toContain(
       "50 results at most a call, public posts only",
     );
     const standIn = await apifyStandIn(platform, org);
@@ -391,7 +391,7 @@ test.describe("Journey 23: Finding students — the basis and the Chief of Staff
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const standIn = await apifyStandIn(platform, org);
@@ -645,7 +645,7 @@ test.describe("Journey 23: Finding students — keeping who fits", () => {
   });
 
   test.describe("a handle kept meanwhile", () => {
-    // Recruit learns the handle came on file from the platform refusing a second record with it.
+    // Finder learns the handle came on file from the platform refusing a second record with it.
     test.use({
       allowedConsoleErrors: allowConsole(/status of 400 \(\) \S+\/api\/crm\/persons\/$/),
     });
@@ -691,14 +691,14 @@ test.describe("Journey 23: Finding students — keeping who fits", () => {
         route.request().method() === "POST" && ++made === 2
           ? route.fulfill({ status: 500, json: { detail: "E2E: the platform refused" } })
           : route.continue();
-      await page.route(recruitPeople, refuseSecond);
+      await page.route(finderPeople, refuseSecond);
       await button(dialog, "Add selected (2)").click();
       await expect(dialog.getByRole("alert")).toHaveText(
         `Added 1 before ${second.name} could not be added: E2E: the platform refused`,
         { timeout: 60_000 },
       );
       expect((await filed(criteria)).is_done).toBe(false);
-      await page.unroute(recruitPeople, refuseSecond);
+      await page.unroute(finderPeople, refuseSecond);
 
       // The CRM app refuses the second one's copy.
       const refuseCopy = (route: Route) =>
@@ -763,7 +763,7 @@ test.describe("Journey 23: Finding students — keeping who fits", () => {
       );
     });
 
-    test("find-25: on a platform whose CRM can't keep apps apart, copying says “This platform’s CRM doesn’t keep apps’ records apart, so recruit won’t write to the CRM app.”", async ({
+    test("find-25: on a platform whose CRM can't keep apps apart, copying says “This platform’s CRM doesn’t keep apps’ records apart, so finder won’t write to the CRM app.”", async ({
       page,
     }) => {
       const c = candidate(name("Apart"), handle("apart"));
@@ -872,7 +872,7 @@ test.describe("Journey 23: Finding students — the kept student", () => {
     }
   });
 
-  test("find-19: a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged “Found on <channel>”, with the note “Found on <channel> by Recruit: “<words>” <profile>”", async ({
+  test("find-19: a kept student's copy in the CRM app holds their name, handle id, program, where they were found and what they said, tagged “Found on <channel>”, with the note “Found on <channel> by Finder: “<words>” <profile>”", async ({
     page,
   }) => {
     const c = candidate(name("Copied"), handle("copied"), { program: "Nursing" });
@@ -899,7 +899,7 @@ test.describe("Journey 23: Finding students — the kept student", () => {
       (await activitiesOf(copy.id, null)).map((a) => ({ title: a.title, comment: a.comment })),
     ).toContainEqual({
       title: "Found on Instagram",
-      comment: `Found on Instagram by Recruit: “${c.said}”\n${profileUrl("instagram", c.handle)}`,
+      comment: `Found on Instagram by Finder: “${c.said}”\n${profileUrl("instagram", c.handle)}`,
     });
   });
 
@@ -917,7 +917,7 @@ test.describe("Journey 23: Finding students — the kept student", () => {
       .toContain("Do not contact");
   });
 
-  test("find-21: Do not contact turned off in recruit leaves the copy's “Do not contact”", async ({
+  test("find-21: Do not contact turned off in finder leaves the copy's “Do not contact”", async ({
     page,
   }) => {
     const c = candidate(name("Resume"), handle("resume"));
@@ -937,7 +937,7 @@ test.describe("Journey 23: Finding students — the kept student", () => {
     expect(await copyTags(crm, copy.id)).toContain("Do not contact");
   });
 
-  test("find-23: a student kept again whose copy carries “Do not contact” is marked Do not contact in recruit too, with a note", async ({
+  test("find-23: a student kept again whose copy carries “Do not contact” is marked Do not contact in finder too, with a note", async ({
     page,
   }) => {
     const c = candidate(name("Again"), handle("again"));
@@ -966,15 +966,15 @@ test.describe("Journey 23: Finding students — the kept student", () => {
   test("find-24: a kept student who opts out in the chat has their copy marked Do not contact", async ({
     page,
   }) => {
-    // Recruit's key holds the CRM User role only (contracts/tool-endpoints.md).
-    const recruitKey = (await platform.mintKey(RECRUIT_KEY, { ownerFallback: false })).key;
-    const recruit = endpointOf(page, org, "recruit");
+    // Finder's key holds the CRM User role only (contracts/tool-endpoints.md).
+    const finderKey = (await platform.mintKey(FINDER_KEY, { ownerFallback: false })).key;
+    const finder = endpointOf(page, org, "finder");
     const email = mail("chat");
     const c = candidate(name("Chat"), handle("chat"));
     const student = await keptStudent(crm, c, { primary_email: email });
     const copy = await seedCopy(crm, name("Copy chat"), uid(c), ["Found on Instagram"]);
     try {
-      const answer = await recruit.call(recruitKey, "save_inquiry", {
+      const answer = await finder.call(finderKey, "save_inquiry", {
         email,
         summary: "E2E: asked not to be contacted again.",
         email_ok: false,
@@ -989,7 +989,7 @@ test.describe("Journey 23: Finding students — the kept student", () => {
         "Not marked in the CRM app",
       );
     } finally {
-      await platform.dropKey(RECRUIT_KEY);
+      await platform.dropKey(FINDER_KEY);
       await clearRecords(crm, [student.id]);
     }
   });
@@ -1119,7 +1119,7 @@ test.describe("Journey 23: Finding students — contacts at a published address"
       });
       expect(queued.isError, queued.text).toBe(false);
       const institution = await institutionOf(crm, org);
-      const line = `This is the recruiter team at ${institution}. We saw your public post on Instagram. If you would rather not hear from us, say so and we will not message you again.`;
+      const line = `This is the outreach team at ${institution}. We saw your public post on Instagram. If you would rather not hear from us, say so and we will not message you again.`;
       const draft = await crm.call<Activity>("GET", `/activities/${queued.data.id}/`);
       expect(draft.comment).toBe(withLine(body, line));
       expect(draft.comment!.length).toBeLessThanOrEqual(DM_MAX);

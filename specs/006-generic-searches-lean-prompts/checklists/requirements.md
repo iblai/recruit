@@ -37,7 +37,7 @@
   checkpoint, feature 001 checkpoint and `FR-` reference resolves, and the journey registry check
   passes with the spec in place.
 - Iteration 2 (2026-12-19): the user's answer the same day: the first message's closing line
-  names "the recruiter team", not "the admissions team" (Clarifications, FR-G08, srch-10). The
+  names "the outreach team", not "the admissions team" (Clarifications, FR-G08, srch-10). The
   line is added to a draft when it is queued and again when it is shown, so a draft waiting from
   before would end up with both lines; srch-11 requires the new line once and the old one gone. 20
   checkpoints, each defined once; every reference resolves, and the journey registry check passes.
@@ -51,7 +51,7 @@
   with the constitution and seven high findings, and each is answered in the documents. The list
   past thirty tasks has a checkpoint that fails today (srch-12) and Delete confirms with a read
   by the task's title (srch-13); an old search still runs after Re-sync (prm-10); the review's
-  Message field shows a waiting draft with the new closing line (srch-11); Recruit's proposed
+  Message field shows a waiting draft with the new closing line (srch-11); Finder's proposed
   instructions are printed whole; the two search rules of the Chief of Staff's no longer read
   against each other; and "Changes to feature 001" now tells scenarios that change from tests
   that change and from tests that stand because the texts keep the words they quote.
@@ -61,16 +61,16 @@
   journey saves switched off, so its fixture saves them on with a far start, and a search that
   is off has its own checkpoint (srch-14). find-01 reads a field the form loses. Ten of feature
   001's checkpoints wait for an agent's own reply, not eight: lang-07 and tst-10 write the wait
-  out. And Recruit's text had lost "bring in a counselor when someone asks for a person". It
-  also corrected the scheduler's name, which the platform builds from the title whatever recruit
+  out. And Finder's text had lost "bring in a counselor when someone asks for a person". It
+  also corrected the scheduler's name, which the platform builds from the title whatever finder
   sends, so the title's cut stands for the reason planning gave. 25 checkpoints, each defined
   once (srch-15 saves a sentence of 300 characters); the journey registry check passes with the
   spec in place. The proposed instructions measure 3,942 characters for the Chief of Staff and
-  3,001 for Recruit, and name no tool. Its second read closed every finding and found one in the
+  3,001 for Finder, and name no tool. Its second read closed every finding and found one in the
   answers: confirming a delete by reading the deleted task would wait half a minute on the SDK's
   retries, so Delete reads by the task's title instead.
 - Seven readings in those two iterations are the author's, for the maintainer at T002. The
-  `conversation` argument of Recruit's tools says "Always pass this", in place of the sentence
+  `conversation` argument of Finder's tools says "Always pass this", in place of the sentence
   the instructions lose. A saved search
   turned off on the platform isn't listed under Saved searches, since nothing a person can reach
   turns one off and the platform's own list still shows it. srch-11 is kept whole, so the
@@ -82,7 +82,7 @@
   the recipe, which travels with the Enrich press.
 - The lengths in Context and FR-I07 were measured from this checkout (`main` at e87690b) by
   building both agents' instructions with their tools: 11,110 characters for the Chief of Staff,
-  of which 8,542 are on lines that name a tool; 3,047 for Recruit with its tools.
+  of which 8,542 are on lines that name a tool; 3,047 for Finder with its tools.
 - Four readings are the author's and worth the maintainer's eye at `/speckit-clarify`: one field
   in the admin's words replaces Program, Area and Class year, with no students-or-customers
   choice; "People found" replaces "Students found" on Needs you; a scheduled run's own request may

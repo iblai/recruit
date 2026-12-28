@@ -2,21 +2,21 @@ import { Check, ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AdTags } from "@/components/landing/ad-tags";
 import { LandingForm } from "@/components/landing/landing-form";
-import type { AdTags as Tags } from "@/lib/recruit/ad-tags";
+import type { AdTags as Tags } from "@/lib/finder/ad-tags";
 import {
   eventIsOpen,
   eventWhen,
   isHttps,
   submissionUrl,
   type LandingPage,
-} from "@/lib/recruit/landing-pages";
-import type { Branding } from "@/lib/recruit/public-page";
+} from "@/lib/finder/landing-pages";
+import type { Branding } from "@/lib/finder/public-page";
 
 // The chat sits in a card a conversation fits in.
 const CHAT_FRAME = "mt-8 h-[34rem] w-full rounded-2xl border border-gray-200 bg-white shadow-sm";
 
 /**
- * A landing page as visitors see it (pub-01, pub-02): the institution's band, the copy, Recruit's
+ * A landing page as visitors see it (pub-01, pub-02): the institution's band, the copy, Finder's
  * chat once it is set up, and the form beside them on a large screen, last on a phone. Rendered by
  * the server on `/p/…`, and as the editor's `preview`, which shows the chat's place and sends
  * nothing.
@@ -33,7 +33,7 @@ export function LandingPageView({
   page: LandingPage;
   platform: string;
   branding: Branding;
-  /** The chat's address; none when the platform has no Recruit. */
+  /** The chat's address; none when the platform has no Finder. */
   chatSrc?: string;
   /** The platform's ad tags, which load only once the visitor allows them; never in the preview. */
   tags?: Tags;

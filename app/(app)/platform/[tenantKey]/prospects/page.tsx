@@ -22,7 +22,7 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { useListPersonsQuery, useListTagsQuery } from "@/lib/crm/api";
 import type { LifecycleStage } from "@/lib/crm/types";
-import { LIFECYCLE_OPTIONS } from "@/lib/recruit/vocabulary";
+import { LIFECYCLE_OPTIONS } from "@/lib/finder/vocabulary";
 
 const PAGE_SIZE = 50;
 

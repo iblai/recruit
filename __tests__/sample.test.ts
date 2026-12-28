@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sectionParams, type Section } from "@/lib/crm/activities";
 import { ACTIVITY_TYPES, LIFECYCLE_STAGES } from "@/lib/crm/types";
-import { ADMISSIONS_STAGES } from "@/lib/recruit/admissions";
+import { ADMISSIONS_STAGES } from "@/lib/finder/admissions";
 import {
   DEMO_PROSPECTS,
   DEMO_TERM,
   demoApplicationTitle,
   lifecycleFor,
-} from "@/lib/recruit/demo-data";
-import { buildSample, sampleMembers } from "@/lib/recruit/sample/data";
-import { sampleSession, sampleVisitor } from "@/lib/recruit/sample/mode";
-import { NOT_FOUND, sampleOf, sampleResponse } from "@/lib/recruit/sample/respond";
+} from "@/lib/finder/demo-data";
+import { buildSample, sampleMembers } from "@/lib/finder/sample/data";
+import { sampleSession, sampleVisitor } from "@/lib/finder/sample/mode";
+import { NOT_FOUND, sampleOf, sampleResponse } from "@/lib/finder/sample/respond";
 
 const now = new Date("2026-10-15T12:00:00Z");
 const visitor = { id: 42, username: "jane", name: "Jane Doe" };
@@ -56,8 +56,8 @@ describe("the demo workspace", () => {
   });
 });
 
-describe("recruit's sample", () => {
-  it("is deterministic for a day and a visitor, and every record is recruit's", () => {
+describe("finder's sample", () => {
+  it("is deterministic for a day and a visitor, and every record is finder's", () => {
     expect(JSON.stringify(buildSample(now, visitor))).toBe(
       JSON.stringify(buildSample(now, visitor)),
     );
@@ -72,7 +72,7 @@ describe("recruit's sample", () => {
       ...s.forms,
       s.pipeline,
     ];
-    expect(records.every((r) => r.app === "recruit")).toBe(true);
+    expect(records.every((r) => r.app === "finder")).toBe(true);
   });
 
   it("is built once a day per visitor, dated from today (FR-221)", () => {
@@ -285,9 +285,9 @@ describe("sampleResponse", () => {
     }
   });
 
-  it("derives the overview, scoped to recruit, and finds records by search", () => {
+  it("derives the overview, scoped to finder, and finds records by search", () => {
     const o = get("/overview/") as Record<string, any>;
-    expect(o.app).toBe("recruit");
+    expect(o.app).toBe("finder");
     expect(o.persons.count).toBe(17);
     expect(o.organizations.count).toBe(3);
     expect(o.deals.open_count).toBe(10);
@@ -305,7 +305,7 @@ describe("sampleResponse", () => {
     expect((get("/search/", { q: "nursing" }) as Record<string, unknown[]>).deals).toHaveLength(1);
     expect((get("/search/", { q: "b.s." }) as Record<string, unknown[]>).deals).toHaveLength(5);
     expect(
-      [...hits.persons, ...hits.organizations, ...hits.deals].every((r) => r.app === "recruit"),
+      [...hits.persons, ...hits.organizations, ...hits.deals].every((r) => r.app === "finder"),
     ).toBe(true);
   });
 

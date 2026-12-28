@@ -1,7 +1,7 @@
 # Data model: Admit students into the SIS
 
-Recruit stores one thing, the invitation record, in the platform's deal metadata. Everything else
-here is read from the platform or derived in the browser (`lib/recruit/sis.ts`, contract
+Finder stores one thing, the invitation record, in the platform's deal metadata. Everything else
+here is read from the platform or derived in the browser (`lib/finder/sis.ts`, contract
 `sis-invitation.md`).
 
 ## Invitation record (deal metadata `sis_invitation`)
@@ -18,10 +18,10 @@ here is read from the platform or derived in the browser (`lib/recruit/sis.ts`, 
 - **Write**: `PATCH /api/crm/deals/{id}/metadata/` with `{ sis_invitation: { …all four… } }`,
   never part of the object, because the merge would keep a stale field. A `null` deletes its
   field, so a 409's record is stored as `{ email }` and reads with the other three `null`.
-  Recruit never deletes a record. A newer invitation for another email replaces it (sis-29).
+  Finder never deletes a record. A newer invitation for another email replaces it (sis-29).
 - **Read** (`readSisRecord`): an object whose `email` is a non-empty string. Anything else reads
   as no record and isn't shown. A `sent_at` that doesn't parse shows without a date.
-- **Sample**: `lib/recruit/sample/data.ts` holds one, dated, on an enrolled application (sis-30).
+- **Sample**: `lib/finder/sample/data.ts` holds one, dated, on an enrolled application (sis-30).
 
 ## SIS status (derived, never stored)
 
@@ -54,7 +54,7 @@ nothing offers an invitation (sis-35).
 | `not-invited` | `in-sis` | a link with no record: a counselor's Link to user (pro-37), an account that already existed, an invitation sent from the SIS and accepted |
 | `invited` | `not-invited` | the primary email changes; the record stays, as `stale` |
 
-`in-sis` is final in recruit. Recruit doesn't follow the membership after the join (spec
+`in-sis` is final in finder. Finder doesn't follow the membership after the join (spec
 Assumptions).
 
 **Where it shows** (FR-A06):

@@ -1,11 +1,11 @@
 # Data model: a Web channel, and a connector for each channel
 
-Recruit stores two more values in its settings on the platform, makes up to five platform records
+Finder stores two more values in its settings on the platform, makes up to five platform records
 it then reuses, and lets a found person be someone without a handle. Nothing is stored on
-recruit's server or in the browser (constitution II, IV). Decisions are in
+finder's server or in the browser (constitution II, IV). Decisions are in
 [research.md](research.md); the calls and texts are in [contracts/](contracts/).
 
-## Channel (in code, `lib/recruit/found.ts`)
+## Channel (in code, `lib/finder/found.ts`)
 
 Each channel says for itself what the rest of the app asks of it. `web` is new, and so are
 `handles`, `enrich` and `tag`, which the four social channels answer as the app behaves today.
@@ -20,7 +20,7 @@ Each channel says for itself what the rest of the app asks of it. `web` is new, 
 | `look` (006's look guide; required of every channel) | 006's line | 006's line | contract `web-person.md`, "How to look" |
 | `tag` (the tag on a kept person, and the title of the CRM app's note) | "Found on <label>" | "Found on YouTube" | "Found on the Web" |
 
-## Channel connector (in code, `lib/recruit/connectors.ts`)
+## Channel connector (in code, `lib/finder/connectors.ts`)
 
 | Channel | Tools its address names | The check must list | `auth_type` | Address |
 | --- | --- | --- | --- | --- |
@@ -34,11 +34,11 @@ Each channel says for itself what the rest of the app asks of it. `web` is new, 
   `https://mcp.firecrawl.dev/v2/mcp` unless it says otherwise (research R5, R17).
 - **Length**: an address MUST be 200 characters at most, the platform's field. One constant, one
   function; a channel whose address is longer can't be switched on (FR-C07).
-- **Name**: `ibl.ai/recruit · <label>`, different for each, since the platform keys an agent's
+- **Name**: `ibl.ai/finder · <label>`, different for each, since the platform keys an agent's
   connectors by name (research R1).
 - **Every one** is `auth_scope: "platform"`, `transport: "streamable_http"`, `is_enabled: true`
   and `is_featured: false`. Nothing else is sent: `clean_output`, which setup sends for
-  recruit's own two, is not a field the platform's API takes, so every connector made through it
+  finder's own two, is not a field the platform's API takes, so every connector made through it
   has the platform's default, which strips the HTML from what a connector returns (research R2).
 - **The check passes** when the platform's list holds every tool of "The check must list". A
   list that is empty, or holds only what Apify adds to every connector, doesn't pass (FR-C09).
@@ -51,9 +51,9 @@ Each channel says for itself what the rest of the app asks of it. `web` is new, 
   every stand-in shares a host. Whether such an Apify connector is limited stays feature 001's
   reading: its address names scrapers among the seven and nothing else.
 
-## Recruit's settings (`apps.recruit` in the platform's public metadata)
+## Finder's settings (`apps.finder` in the platform's public metadata)
 
-Added to `RecruitSettings` (`lib/recruit/org-settings.ts`), written by an admin's session with
+Added to `FinderSettings` (`lib/finder/org-settings.ts`), written by an admin's session with
 `PUT /api/core/orgs/<p>/metadata/`, which merges.
 
 | Key | Type | Written by | Read by |
@@ -65,14 +65,14 @@ Added to `RecruitSettings` (`lib/recruit/org-settings.ts`), written by an admin'
   (FR-C12).
 - **`channelServerIds`** is saved before anything else is done with a new connector. If that
   write is refused, the connector just made is deleted again, so a failure never leaves one
-  recruit can't find (contract `connections.md`).
+  finder can't find (contract `connections.md`).
 - Both are public, as every key of these settings is. Neither is a secret: a position and an id.
 - Feature 005's `findingServerId` is never written.
 
 ## A channel's state (derived, shown on the card)
 
 Inputs, each read from the platform when the card opens (contract `connections.md`, "The card's
-status"): the two settings; the Chief of Staff's `mcp_servers`; for each connector recruit
+status"): the two settings; the Chief of Staff's `mcp_servers`; for each connector finder
 saved, whether it exists and holds a key; and the platform's `verify` for each whose switch is
 on.
 
@@ -87,7 +87,7 @@ on.
 | `unknown` | the Chief of Staff's settings can't be read | feature 001's status error (conn-11) |
 
 `detached` and `left on` are never made by a press that succeeds. They come from a write that
-failed halfway, or from someone moving one of recruit's connectors in the platform's own dialog.
+failed halfway, or from someone moving one of finder's connectors in the platform's own dialog.
 The card says so and changes nothing until the admin moves the switch (FR-C09, chan-21,
 chan-22). Neither way out asks the platform's check first, so neither can be blocked by it:
 `left on` is left by a switch off, and `detached` by a switch off and then on.
@@ -105,11 +105,11 @@ chan-22). Neither way out asks the platform's check first, so neither can be blo
 | `left on` | `off` | the switch: the connector is taken off and the position saved, with no check |
 
 **On, outside the card** (the saved-search form, and the count of searches before a channel goes
-off): the switch is on and the connector is on the Chief of Staff. Two reads, recruit's settings
+off): the switch is on and the connector is on the Chief of Staff. Two reads, finder's settings
 and the Chief of Staff's, and no check (FR-C11): a channel the card shows as `failing` while its
 connector is on the Chief of Staff still counts as on here.
 
-**Switched on, for the finding tool**: the switch alone, read from recruit's settings on the
+**Switched on, for the finding tool**: the switch alone, read from finder's settings on the
 server (FR-C15).
 
 **Apify connected** is itself derived: at least one of the four social channels' connectors
@@ -131,7 +131,7 @@ sets the type by whether a key is held before it checks (contract `connections.m
 Beside the rows, a connector on the Chief of Staff that is **not ours** (above) is named on the
 card and never changed (chan-14).
 
-## A found person (`lib/recruit/found.ts`, feature 001's, widened)
+## A found person (`lib/finder/found.ts`, feature 001's, widened)
 
 The candidate the finding tool takes, and what a kept person carries in `metadata.found`:
 
@@ -198,7 +198,7 @@ Its arguments don't change. One refusal is added (contract `web-person.md`, "The
 | a `source` that passes "The page's address", and a person's `name` | the id of "Who a Web person is": refused when someone under that id is waiting on a shortlist, kept, or passed over in the last 90 days |
 | a `source` that is a name, or an address that doesn't pass | nothing is recognised; as today |
 
-## A saved search's channels (`lib/recruit/schedule.ts`, feature 006's, widened)
+## A saved search's channels (`lib/finder/schedule.ts`, feature 006's, widened)
 
 | | 006 | Now |
 | --- | --- | --- |

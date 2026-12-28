@@ -67,7 +67,7 @@ export function AccountSheet() {
         onInviteClick={openInvite}
         mainPlatformKey={mainTenantKey}
         authUrl={config.authUrl()}
-        currentSpa="recruit"
+        currentSpa="finder"
         platformBaseDomain={config.platformBaseDomain()}
         onboardingBasePath={`${config.appUrl()}${href()}`}
         enableRbac={config.enableRBAC()}

@@ -24,8 +24,8 @@ import { formatDate } from "../../lib/crm/format";
 import type { Deal, Person } from "../../lib/crm/types";
 import { platformName } from "../../lib/iblai/platform-name";
 import type { TenantEntry } from "../../lib/iblai/tenant";
-import { buildSample } from "../../lib/recruit/sample/data";
-import type { SisRecord } from "../../lib/recruit/sis";
+import { buildSample } from "../../lib/finder/sample/data";
+import type { SisRecord } from "../../lib/finder/sis";
 
 /** The SIS the build under test names (sis-06, sis-13). */
 const SIS = process.env.NEXT_PUBLIC_SIS_URL?.replace(/\/+$/, "");
@@ -67,7 +67,7 @@ function invitations(page: Page): Request[] {
   return sent;
 }
 
-/** Who the page's user is, as recruit names them (hooks/use-session.ts). */
+/** Who the page's user is, as finder names them (hooks/use-session.ts). */
 const whoAmI = (page: Page) =>
   page.evaluate(() => {
     const user = JSON.parse(localStorage.getItem("userData") ?? "{}") as Record<string, unknown>;
@@ -99,7 +99,7 @@ const recordOf = async (id: number) =>
 const linkToAdmin = (person: Person) =>
   crm.call("POST", `/persons/${person.id}/link-user/`, { user_id: crm.userId });
 
-/** The record recruit leaves on an application: dated by the run's admin, or undated as a 409 leaves it. */
+/** The record finder leaves on an application: dated by the run's admin, or undated as a 409 leaves it. */
 const recordOn = (deal: Deal, email: string, at: string | null = new Date().toISOString()) =>
   crm.call("PATCH", `/deals/${deal.id}/metadata/`, {
     sis_invitation: at
@@ -1318,7 +1318,7 @@ test.describe("Journey 37: Admit students into the SIS — the sample, the agent
       expect(answer.isError).toBe(false);
       expect(answer.data).toMatchObject({
         enrolled: true,
-        sis: "No invitation sent: a person invites the student into the SIS from the application in recruit.",
+        sis: "No invitation sent: a person invites the student into the SIS from the application in finder.",
       });
       const after = await dealOf(deal.id);
       expect(after.status).toBe("won");

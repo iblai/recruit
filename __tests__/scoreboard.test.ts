@@ -9,7 +9,7 @@ import {
   outsideOfficeHours,
   reached,
   windows,
-} from "@/lib/recruit/scoreboard";
+} from "@/lib/finder/scoreboard";
 
 const stage = (code: string, sort_order: number, count: number, extra = {}): CrmOverviewStage =>
   ({

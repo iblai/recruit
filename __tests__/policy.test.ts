@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { adTagHosts } from "@/lib/recruit/ad-tags";
+import { adTagHosts } from "@/lib/finder/ad-tags";
 import {
   encodeSettings,
   forwardedSettings,
@@ -49,7 +49,7 @@ describe("publicRoute", () => {
 });
 
 describe("settingsUrl", () => {
-  it("is the platform's public metadata read, the first recruit's", async () => {
+  it("is the platform's public metadata read, the first finder's", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_PLATFORM_BASE_DOMAIN", "");
     vi.resetModules();
@@ -62,12 +62,12 @@ describe("settingsUrl", () => {
 });
 
 describe("policyFor", () => {
-  const recruit = {
+  const finder = {
     websiteOrigins: ["https://www.northfield.edu", "https://evil.example; script-src *"],
     googleTagId: "AW-1234567",
     metaPixelId: "1234567",
   };
-  const settings = { metadata: { apps: { recruit } } };
+  const settings = { metadata: { apps: { finder } } };
 
   it("refuses all framing on the signed-in app", () => {
     expect(policyFor(null, null)).toEqual({ frameAncestors: "none", connectSrc: [BUCKET] });
@@ -108,7 +108,7 @@ describe("the forwarded settings", () => {
     const settings = {
       platform_key: "acme",
       platform_name: "Université d’Été 大学",
-      metadata: { apps: { recruit: { studentVoice: "Warm — never pushy ✓" } } },
+      metadata: { apps: { finder: { studentVoice: "Warm — never pushy ✓" } } },
     };
     expect(encodeSettings(settings)).toMatch(/^[A-Za-z0-9+/=]+$/);
     expect(read(encodeSettings(settings))).toEqual(settings);

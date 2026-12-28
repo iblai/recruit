@@ -1,7 +1,7 @@
 {
-  "name": "Recruit",
-  "short_name": "Recruit",
-  "description": "Student recruitment for schools on the ibl.ai platform",
+  "name": "Finder",
+  "short_name": "Finder",
+  "description": "Student outreach and admissions for schools on the ibl.ai platform",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

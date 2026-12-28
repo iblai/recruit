@@ -11,7 +11,7 @@ import {
   viewCalls,
   type AdTags as Tags,
   type TagCall,
-} from "@/lib/recruit/ad-tags";
+} from "@/lib/finder/ad-tags";
 
 type Queue = ((...args: unknown[]) => void) & {
   queue?: unknown[][];

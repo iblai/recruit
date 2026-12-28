@@ -79,7 +79,7 @@ async function act(page: Page, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
-/** The signed-in user's id, once the page is on recruit. */
+/** The signed-in user's id, once the page is on finder. */
 const userIdOf = (page: Page) =>
   page.evaluate(() => Number(JSON.parse(localStorage.getItem("userData") ?? "{}").user_id));
 
@@ -163,7 +163,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterAll(async ({ browser }) => {
   await sweep(browser);
-  // The CRM app's copies, which recruit's sweep can't see.
+  // The CRM app's copies, which finder's sweep can't see.
   const context = await browser.newContext({ storageState: await sessionOf(browser, "admin") });
   try {
     const page = await context.newPage();
@@ -181,7 +181,7 @@ test.afterAll(async ({ browser }) => {
 });
 
 test.describe("Journey 4: Prospects — the list", () => {
-  test("pro-01: Prospects shows the platform’s count, “The students and families you are recruiting, plus your contacts at partner schools”, and 50 a page", async ({
+  test("pro-01: Prospects shows the platform’s count, “The students and families you are reaching, plus your contacts at partner schools”, and 50 a page", async ({
     pageAs,
   }) => {
     const member = await pageAs("member");
@@ -190,7 +190,7 @@ test.describe("Journey 4: Prospects — the list", () => {
     await expect(member.getByRole("heading", { level: 1, name: /^Prospects/ })).toContainText(/\d/);
     await expect(
       main(member).getByText(
-        "The students and families you are recruiting, plus your contacts at partner schools",
+        "The students and families you are reaching, plus your contacts at partner schools",
       ),
     ).toBeVisible();
     expect(asked.length).toBeGreaterThan(0);
@@ -422,7 +422,7 @@ test.describe("Journey 4: Prospects — the list", () => {
       timeout: 30_000,
     });
     await expect(
-      main(member).getByText(/^Prospects are the students and families you are recruiting/),
+      main(member).getByText(/^Prospects are the students and families you are reaching/),
     ).toBeVisible();
     await main(member).getByRole("button", { name: "Add your first prospect" }).click();
     await expect(newDialog(member)).toBeVisible();
@@ -460,7 +460,7 @@ test.describe("Journey 4: Prospects — the list", () => {
     const rows = (from: number) =>
       Array.from({ length: 50 }, (_, i) => ({
         id: `e2e-pager-${from + i}`,
-        app: "recruit",
+        app: "finder",
         name: `E2E Pager ${from + i}`,
         lifecycle_stage: "lead",
         tags: [],
@@ -691,7 +691,7 @@ test.describe("Journey 4: Prospects — the record", () => {
     await openRecord(page, merged.id);
     await header(page).getByRole("button", { name: "Inactive" }).hover();
     await expect(
-      page.getByText("Archived — kept for history, no longer being recruited"),
+      page.getByText("Archived — kept for history, no longer being contacted"),
     ).toBeVisible();
     await expect(header(page).getByText("In the SIS", { exact: true })).toHaveCount(0);
   });
@@ -836,14 +836,14 @@ test.describe("Journey 4: Prospects — the record", () => {
     });
   });
 
-  test("pro-25: Recruitment holds each field; a select reads “Not set”, a text field “e.g. …”, SMS and Email consent Yes, No or “Not recorded”, and clearing a field removes it", async ({
+  test("pro-25: Admissions holds each field; a select reads “Not set”, a text field “e.g. …”, SMS and Email consent Yes, No or “Not recorded”, and clearing a field removes it", async ({
     pageAs,
   }) => {
     const member = await pageAs("member");
-    const who = await seed({ name: name(`Recruitment ${stamp()}`) });
+    const who = await seed({ name: name(`Admissions ${stamp()}`) });
     await openRecord(member, who.id);
-    const recruitment = main(member).getByRole("region", { name: "Details" }).locator("dl").nth(1);
-    await expect(recruitment.locator("dt")).toHaveText([
+    const admissions = main(member).getByRole("region", { name: "Details" }).locator("dl").nth(1);
+    await expect(admissions.locator("dt")).toHaveText([
       "Graduation year",
       "Entry term",
       "Entry type",
@@ -1109,7 +1109,7 @@ test.describe("Journey 4: Prospects — the record", () => {
         );
         await member.goto(`${APP_HOST}${home(org)}/prospects/${seeded.plain.id}`);
         await expect(
-          member.getByRole("heading", { level: 1, name: "Recruit couldn’t open this prospect" }),
+          member.getByRole("heading", { level: 1, name: "Finder couldn’t open this prospect" }),
         ).toBeVisible({ timeout: 60_000 });
         await expect(main(member).getByText(said)).toBeVisible();
         await expect(main(member).getByRole("link", { name: "Back to Prospects" })).toBeVisible();

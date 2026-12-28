@@ -1,5 +1,5 @@
 /**
- * Seed the demo recruitment workspace the community sample shows (`lib/recruit/demo-data.ts`)
+ * Seed the demo admissions workspace the community sample shows (`lib/finder/demo-data.ts`)
  * into a platform: the admissions funnel, sources, tags, three schools, a dozen prospects with
  * their applications and activities, and the published "Request information" page. Each record is
  * looked up before it is made, so a second run adds nothing.
@@ -22,7 +22,7 @@ import type {
   Tag,
   WebForm,
 } from "@/lib/crm/types";
-import { ADMISSIONS_FUNNEL, ADMISSIONS_SOURCES, ADMISSIONS_STAGES } from "@/lib/recruit/admissions";
+import { ADMISSIONS_FUNNEL, ADMISSIONS_SOURCES, ADMISSIONS_STAGES } from "@/lib/finder/admissions";
 import {
   DEMO_PROSPECTS,
   DEMO_SCHOOLS,
@@ -31,8 +31,8 @@ import {
   demoApplicationTitle,
   demoLandingPage,
   lifecycleFor,
-} from "@/lib/recruit/demo-data";
-import { newLandingPage, toWebForm } from "@/lib/recruit/landing-pages";
+} from "@/lib/finder/demo-data";
+import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 
 // Before the config is read: the deployment's public values, and the platform iblai.env names.
 for (const file of [".env.local", "iblai.env"]) if (existsSync(file)) process.loadEnvFile(file);
@@ -94,7 +94,7 @@ async function main() {
   if (!authorization) fail("No credential given.");
   const base = `${config.dmUrl()}/api/crm`;
 
-  /** One CRM call with `app=recruit`; a read holding another app's records stops the seed. */
+  /** One CRM call with `app=finder`; a read holding another app's records stops the seed. */
   async function crm<T>(path: string, method = "GET", body?: unknown): Promise<T> {
     const res = await fetch(`${base}${withApp(path)}`, {
       method,
@@ -113,7 +113,7 @@ async function main() {
     return hit ?? crm<T>(path, "POST", body);
   }
 
-  // Nothing is listed or written until the platform echoes recruit's scope.
+  // Nothing is listed or written until the platform echoes finder's scope.
   await crm("/overview/");
   console.log(`\nSeeding the demo workspace into "${platform}" (${term})\n`);
 

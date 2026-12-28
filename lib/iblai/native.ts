@@ -1,5 +1,5 @@
 /**
- * What the native shell tells recruit at start (contracts/native-links.md): the one platform a build
+ * What the native shell tells finder at start (contracts/native-links.md): the one platform a build
  * is locked to (`IBL_TENANT`, FR-261), and whether an iOS build may send anyone to a checkout
  * (`IBL_ALLOW_IN_APP_PURCHASE`, FR-262). The providers read it before the app renders.
  */
@@ -41,7 +41,7 @@ let known: Shell | undefined;
 export function readShell(): Promise<Shell> {
   read ??= ask()
     .catch((error: unknown) => {
-      console.error("[recruit] The shell's commands could not be read:", error);
+      console.error("[finder] The shell's commands could not be read:", error);
       return BROWSER;
     })
     .then((answers) => (known = answers));

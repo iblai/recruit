@@ -1,5 +1,5 @@
 /**
- * Journey 36 — Native apps (US26): what recruit does with the shell's answers at start, the shell
+ * Journey 36 — Native apps (US26): what finder does with the shell's answers at start, the shell
  * stood in for in the browser (`e2e/fixtures/shell.ts`): a build locked to one platform
  * (`IBL_TENANT`) and an iOS build without in-app purchase; and the service worker and the manifest.
  * The shells themselves are proven by their smoke and touch tests (`scripts/shell-test*`), which
@@ -36,7 +36,7 @@ const restriction = (page: Page) => page.getByRole("dialog", { name: RESTRICTED 
 const upgrade = (page: Page) =>
   page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "Choose Your Plan" }) });
 const notice = (page: Page) =>
-  page.getByRole("status").filter({ hasText: "This is recruit’s sample" });
+  page.getByRole("status").filter({ hasText: "This is finder’s sample" });
 const card = (page: Page) => main(page).getByRole("region", { name: "Meet your Chief of Staff" });
 const join = (page: Page) => page.getByRole("button", { name: /^Join / });
 const createOwn = (page: Page) =>
@@ -122,7 +122,7 @@ test.describe("Journey 36: the shell offline", () => {
   // The offline page and its requests answer 503; cut off, the app's own reads fail.
   test.use({ allowedConsoleErrors: allowConsole(/status of 503/, /ERR_INTERNET_DISCONNECTED/) });
 
-  test("nat-16: a shell that goes offline gets “You’re offline” from recruit’s catalog with Try again for a page, and 503 for a request", async ({
+  test("nat-16: a shell that goes offline gets “You’re offline” from finder’s catalog with Try again for a page, and 503 for a request", async ({
     page,
     pageAs,
   }) => {
@@ -132,7 +132,7 @@ test.describe("Journey 36: the shell offline", () => {
     await watchWorker(app);
     await visit(app, `${APP_HOST}${home(org)}/tags`);
     // A first visit reloads once the worker takes over; then the app tells it about the shell, in
-    // recruit's words.
+    // finder's words.
     await app.waitForFunction(
       () => {
         const log = (window as unknown as { __worker?: WorkerLog }).__worker;
@@ -218,7 +218,7 @@ test.describe("Journey 36: the service worker and the manifest", () => {
     await expect.poll(async () => (await workerLog(page)).updates).toBe(1);
   });
 
-  test("nat-19: installed, “Recruit” opens standalone at / with icons of 192, 512 and 1024 pixels and one theme color", async ({
+  test("nat-19: installed, “Finder” opens standalone at / with icons of 192, 512 and 1024 pixels and one theme color", async ({
     page,
   }) => {
     await landOnHome(page);
@@ -233,8 +233,8 @@ test.describe("Journey 36: the service worker and the manifest", () => {
       icons: { src: string; sizes: string }[];
     };
     expect(manifest).toMatchObject({
-      name: "Recruit",
-      short_name: "Recruit",
+      name: "Finder",
+      short_name: "Finder",
       display: "standalone",
     });
     expect(new URL(manifest.start_url, at).href).toBe(`${APP}/`);
@@ -256,7 +256,7 @@ test.describe("Journey 36: the service worker and the manifest", () => {
 test.describe("Journey 36: a locked build, signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("nat-21: a build locked to a platform sends a signed-out user to sign in to it, whatever the address names, with scheme=iblai-recruit, and the return lands on its home", async ({
+  test("nat-21: a build locked to a platform sends a signed-out user to sign in to it, whatever the address names, with scheme=iblai-finder, and the return lands on its home", async ({
     page,
     pageAs,
   }) => {
@@ -273,7 +273,7 @@ test.describe("Journey 36: a locked build, signed out", () => {
       await page.waitForURL(signInApp("/login"), { timeout: 60_000 });
       const asked = new URL(page.url()).searchParams;
       expect(asked.get("tenant"), address).toBe(org);
-      expect(asked.get("scheme"), address).toBe("iblai-recruit");
+      expect(asked.get("scheme"), address).toBe("iblai-finder");
     }
     // The sign-in app hands the session back through the native return.
     await page.goto(`${APP_HOST}/mobile-sso-login?data=${encodeURIComponent(data)}`);
@@ -423,7 +423,7 @@ test.describe("Journey 36: the checkout outside the app", () => {
     pageAs,
   }) => {
     test.slow();
-    // Recruit restricts iOS only (FR-262): macOS without in-app purchase opens it too.
+    // Finder restricts iOS only (FR-262): macOS without in-app purchase opens it too.
     for (const os of ["windows", "macos", "android"] as const) {
       const p = await pageAs("community");
       await inShell(p, { os });

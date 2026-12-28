@@ -7,15 +7,15 @@ import {
   checkPasses,
   connectorAddress,
   connectorBody,
-} from "../../lib/recruit/connectors";
+} from "../../lib/finder/connectors";
 import {
   CHANNELS,
   PLATFORMS,
   foundPerson,
   type FoundCandidate,
   type FoundPlatform,
-} from "../../lib/recruit/found";
-import { channelServerId } from "../../lib/recruit/org-settings";
+} from "../../lib/finder/found";
+import { channelServerId } from "../../lib/finder/org-settings";
 import {
   dailyAt,
   findingPrompt,
@@ -23,7 +23,7 @@ import {
   rightAway,
   weeklyAt,
   type SavedSearch,
-} from "../../lib/recruit/schedule";
+} from "../../lib/finder/schedule";
 import known from "../stand-ins/fixtures/known-keys.json";
 import { settingsOf, type Platform } from "./agents";
 import { crmOf, type Crm } from "./crm";
@@ -33,7 +33,7 @@ import { sessionOf } from "./sign-in";
 /**
  * Finding students in the journeys (US17): the basis an admin writes, the Apify stand-in on the
  * Chief of Staff, shortlists found and removed, students seeded as Add selected makes them, and
- * their copies in the CRM app (no `app`), which recruit's sweep can't see. No key is printed.
+ * their copies in the CRM app (no `app`), which finder's sweep can't see. No key is printed.
  */
 
 const enc = encodeURIComponent;
@@ -92,8 +92,8 @@ export const STAND_IN_KEYS = known;
 
 /**
  * Switches `channels` on for the Chief of Staff as Connect Apify and Web's switch do (spec 007):
- * recruit's own connector for each at the addresses the build is configured with, the stand-in's
- * key on the social ones, their ids and every switch's position in recruit's settings, and the
+ * finder's own connector for each at the addresses the build is configured with, the stand-in's
+ * key on the social ones, their ids and every switch's position in finder's settings, and the
  * connectors on the agent. Answers what puts the agent, the positions and the keys back; the
  * connectors and their saved ids stay, to be used again.
  */
@@ -257,7 +257,7 @@ export async function copyOf(crm: Crm, uid: string): Promise<Copy | undefined> {
   return results.find((p) => p.unique_id === uid && p.app === "");
 }
 
-/** The CRM app's tag by name, made when missing, as recruit makes it. */
+/** The CRM app's tag by name, made when missing, as finder makes it. */
 async function crmAppTag(crm: Crm, name: string) {
   const { results } = await crm.call<Paginated<Tag & { app?: string }>>(
     "GET",
@@ -271,7 +271,7 @@ async function crmAppTag(crm: Crm, name: string) {
   );
 }
 
-/** A copy in the CRM app, as recruit makes one, carrying `tags`. */
+/** A copy in the CRM app, as finder makes one, carrying `tags`. */
 export async function seedCopy(crm: Crm, name: string, uid: string, tags: string[] = []) {
   const copy = await crm.call<Copy>("POST", "/persons/", { name, unique_id: uid }, null);
   for (const tag of tags)

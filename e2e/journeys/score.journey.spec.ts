@@ -2,7 +2,7 @@
  * Journey 29 — Scoreboard (US19): the eight tiles and “Where students are talking” for an admin in
  * Admin mode, each read against what the platform records, and the community platform's sample.
  * Stage moves and event sign-ups are made through the platform, `E2E`-named and swept after the
- * run; what a throwaway platform can't hold (a model's latency, Recruit's chats, a year of history,
+ * run; what a throwaway platform can't hold (a model's latency, Finder's chats, a year of history,
  * found students, a failed read) is stood in for at the network boundary.
  */
 import type { Page, Route } from "@playwright/test";
@@ -12,9 +12,9 @@ import { seeSettings } from "../fixtures/agents";
 import { APP_HOST, MAIN, home, landOnHome, stamp, visit } from "../fixtures/session";
 import { STAGE_CHANGED } from "../../lib/crm/activities";
 import type { Deal, Paginated, Pipeline, PipelineStage } from "../../lib/crm/types";
-import { CHANNELS, PLATFORMS } from "../../lib/recruit/found";
-import { SAMPLE_LATENCY_MS, sampleChats } from "../../lib/recruit/sample/chats";
-import { lastDays, windows } from "../../lib/recruit/scoreboard";
+import { CHANNELS, PLATFORMS } from "../../lib/finder/found";
+import { SAMPLE_LATENCY_MS, sampleChats } from "../../lib/finder/sample/chats";
+import { lastDays, windows } from "../../lib/finder/scoreboard";
 
 const LLM = /\/api\/analytics\/llm-usage\/\?/;
 const TALKS = /\/api\/analytics\/messages\/\?/;
@@ -76,8 +76,8 @@ async function funnelIs(page: Page, stages: PipelineStage[]) {
 const run = stamp();
 let serial = 0;
 const name = (what: string) => `E2E Score ${what} ${run}-${++serial}`;
-// Recruit as the page reads it: the scoreboard asks with its id alone, and those reads are stood in.
-const AGENT = `e2e-recruit-${run}`;
+// Finder as the page reads it: the scoreboard asks with its id alone, and those reads are stood in.
+const AGENT = `e2e-finder-${run}`;
 
 let crm: Crm;
 let org: string;
@@ -102,11 +102,11 @@ test.describe("Journey 29: Scoreboard — the tiles", () => {
     ).toBeVisible();
   });
 
-  test("score-02: Recruit’s calls in the last 30 days give “Median model response time” in seconds, with “Last 30 days · Per call to the model; one answer takes several. · N last year”", async ({
+  test("score-02: Finder’s calls in the last 30 days give “Median model response time” in seconds, with “Last 30 days · Per call to the model; one answer takes several. · N last year”", async ({
     page,
   }) => {
-    await seeSettings(page, (recruit) => {
-      recruit.studentAgentId = AGENT;
+    await seeSettings(page, (finder) => {
+      finder.studentAgentId = AGENT;
     });
     const [now, ago] = windows(new Date());
     const reads: URLSearchParams[] = [];
@@ -138,13 +138,13 @@ test.describe("Journey 29: Scoreboard — the tiles", () => {
       });
   });
 
-  test("score-03: “Conversations” shows Recruit’s total and “Outside office hours” counts, of the latest 100, those outside 9 to 5 on weekdays in the school’s time zone", async ({
+  test("score-03: “Conversations” shows Finder’s total and “Outside office hours” counts, of the latest 100, those outside 9 to 5 on weekdays in the school’s time zone", async ({
     page,
   }) => {
     let zone = "America/New_York";
-    await seeSettings(page, (recruit) => {
-      recruit.studentAgentId = AGENT;
-      recruit.timeZone = zone;
+    await seeSettings(page, (finder) => {
+      finder.studentAgentId = AGENT;
+      finder.timeZone = zone;
     });
     await page.route(LLM, (route) => route.fulfill({ json: { data: [] } }));
     // New York: Wed 10:00 in, Wed 7:30 out, Wed 16:00 in, Sat 10:00 out, Wed 20:00 out.
@@ -299,11 +299,11 @@ test.describe("Journey 29: Scoreboard — the tiles", () => {
   test.describe("refusals", () => {
     test.use({ allowedConsoleErrors: [ACTIVITIES] });
 
-    test("score-07: with no Recruit or no matching stage a tile reads “Not recorded”; a read that fails shows the platform’s message instead", async ({
+    test("score-07: with no Finder or no matching stage a tile reads “Not recorded”; a read that fails shows the platform’s message instead", async ({
       page,
     }) => {
-      await seeSettings(page, (recruit) => {
-        delete recruit.studentAgentId;
+      await seeSettings(page, (finder) => {
+        delete finder.studentAgentId;
       });
       // A funnel with neither Applied nor Deposited.
       await funnelIs(page, [
@@ -364,7 +364,7 @@ test.describe("Journey 29: Scoreboard — where students are talking", () => {
       },
     ) => ({
       id: ++id,
-      app: "recruit",
+      app: "finder",
       type: "task",
       title: `E2E Shortlist ${id}`,
       is_done: !list.open,
@@ -409,7 +409,7 @@ test.describe("Journey 29: Scoreboard — where students are talking", () => {
       ["x", "e2e_kept_3"],
     ].map(([platform, handle]) => ({
       id: `e2e-${handle}`,
-      app: "recruit",
+      app: "finder",
       name: `E2E ${handle}`,
       metadata: { found: { platform, handle, at: when } },
     }));

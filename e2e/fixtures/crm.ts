@@ -5,7 +5,7 @@ import {
   slugify,
   toWebForm,
   type LandingPage,
-} from "../../lib/recruit/landing-pages";
+} from "../../lib/finder/landing-pages";
 import { APP_HOST, home, landOnHome, stamp } from "./session";
 import { sessionOf } from "./sign-in";
 
@@ -35,7 +35,7 @@ async function patient(send: () => Promise<APIResponse>, again = false): Promise
 }
 
 /**
- * The platform's CRM as a signed-in page's session reaches it, in recruit's scope: a journey seeds
+ * The platform's CRM as a signed-in page's session reaches it, in finder's scope: a journey seeds
  * the `E2E` records it needs through it (no token is printed), and `sweep` removes them after the
  * run. The page opens Tags first, to learn the platform's address from its list read, sent once
  * the scope check has answered: no overview of this page is left for a journey to count.
@@ -51,12 +51,12 @@ export async function crmOf(page: Page, platform: string) {
     userId: Number(JSON.parse(localStorage.getItem("userData") ?? "{}").user_id),
   }));
 
-  /** One CRM call in recruit's scope; `app` null is the CRM app's own records. */
+  /** One CRM call in finder's scope; `app` null is the CRM app's own records. */
   async function call<T = Row>(
     method: string,
     path: string,
     data?: unknown,
-    app: string | null = "recruit",
+    app: string | null = "finder",
   ): Promise<T> {
     const url = new URL(`${base}${path}`);
     if (app) url.searchParams.set("app", app);
@@ -145,24 +145,24 @@ export async function crmOf(page: Page, platform: string) {
     publicSettings: async () => {
       const response = await patient(() => page.request.get(settingsAt()));
       // A refused read is not settings that are unset.
-      if (!response.ok()) throw new Error(`GET recruit's settings → HTTP ${response.status()}`);
+      if (!response.ok()) throw new Error(`GET finder's settings → HTTP ${response.status()}`);
       return (await response.json()) as {
         platform_name?: string;
         metadata?: Record<string, unknown>;
       };
     },
-    /** Merges `patch` into recruit's settings on the platform, as an admin; `null` unsets a key. */
+    /** Merges `patch` into finder's settings on the platform, as an admin; `null` unsets a key. */
     settings: async (patch: Record<string, unknown>) => {
       const url = settingsAt();
       const response = await patient(
         () =>
           page.request.put(url, {
-            data: { metadata: { apps: { recruit: patch } } },
+            data: { metadata: { apps: { finder: patch } } },
             headers: { Authorization: `Token ${token}` },
           }),
         true,
       );
-      if (!response.ok()) throw new Error(`PUT recruit's settings → HTTP ${response.status()}`);
+      if (!response.ok()) throw new Error(`PUT finder's settings → HTTP ${response.status()}`);
     },
   };
 }

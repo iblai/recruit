@@ -43,7 +43,7 @@ overrides:
   "@tiptap/core@3": ^3.30.5 # @iblai/web-containers 2.12.0 pins 3.20.4 — GHSA-cp6q-959q-f8rh, GHSA-j95f-988m-3j2f
   zod@4: ^4.6.6 # the SDK pins 4.3.6 — GHSA-mrhx-c7xc-m3w5
 # zod 3 (GHSA-mrhx-c7xc-m3w5) has no fix below zod 4.6.6, and the SDK and shadcn's CLI pin it;
-# recruit imports zod nowhere. Ignored until both move to zod 4, as the SIS does.
+# finder imports zod nowhere. Ignored until both move to zod 4, as the SIS does.
 auditConfig:
   ignoreGhsas:
     - GHSA-mrhx-c7xc-m3w5

@@ -21,16 +21,16 @@ import { EmptyState } from "@/components/crm/empty-state";
 import { InfoTip } from "@/components/crm/info-tip";
 import { OwnerSelect } from "@/components/crm/owner-select";
 import { PageHeader } from "@/components/crm/page-header";
-import { ZoneSelect } from "@/components/recruit/zone-select";
+import { ZoneSelect } from "@/components/finder/zone-select";
 import { SimpleSelect } from "@/components/crm/simple-select";
 import { LandingPageView } from "@/components/landing/landing-page-view";
 import { LoadingScreen } from "@/components/loading-screen";
-import { FieldsEditor } from "@/components/recruit/landing-pages/fields-editor";
+import { FieldsEditor } from "@/components/finder/landing-pages/fields-editor";
 import {
   FunnelCodeSelect,
   StageCodeSelect,
-} from "@/components/recruit/landing-pages/landing-page-dialog";
-import { LessonsEditor } from "@/components/recruit/landing-pages/lessons-editor";
+} from "@/components/finder/landing-pages/landing-page-dialog";
+import { LessonsEditor } from "@/components/finder/landing-pages/lessons-editor";
 import { useHoldsEdits } from "@/hooks/use-holds-edits";
 import { useSession } from "@/hooks/use-session";
 import {
@@ -40,7 +40,7 @@ import {
   useUpdateWebFormMutation,
 } from "@/lib/crm/api";
 import { apiErrorMessage, toastApiError } from "@/lib/crm/errors";
-import { entryTerms } from "@/lib/recruit/fields";
+import { entryTerms } from "@/lib/finder/fields";
 import {
   PROSPECT_STAGES,
   defaultZone,
@@ -58,9 +58,9 @@ import {
   zonedInstant,
   type LandingPage,
   type PageEvent,
-} from "@/lib/recruit/landing-pages";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
-import { LIFECYCLE_LABELS } from "@/lib/recruit/vocabulary";
+} from "@/lib/finder/landing-pages";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
+import { LIFECYCLE_LABELS } from "@/lib/finder/vocabulary";
 import { cn } from "@/lib/utils";
 
 const CARD =
@@ -446,7 +446,7 @@ function ContentTab({ draft, patch, version, locked }: TabProps) {
 /** Event: when and where, in the event's own time zone, and when sign-ups close (page-33 to page-36, page-67). */
 function EventCard({ draft, patch, locked }: TabProps) {
   const t = useTranslations("events");
-  const { settings } = useRecruitSettings();
+  const { settings } = useFinderSettings();
   const event = draft.event;
   const set = (next: Partial<PageEvent>) => event && patch({ event: { ...event, ...next } });
   return (
@@ -679,7 +679,7 @@ function ShareTab({
 function Preview({ draft }: { draft: LandingPage }) {
   const t = useTranslations("pages.preview");
   const { tenantKey } = useSession();
-  const { settings, branding, error } = useRecruitSettings();
+  const { settings, branding, error } = useFinderSettings();
   return (
     <section aria-label={t("title")} className="min-w-0 xl:sticky xl:top-0">
       <div className="mb-2 flex items-center justify-between gap-3">

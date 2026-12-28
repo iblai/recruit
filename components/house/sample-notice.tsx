@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Info } from "lucide-react";
 import { openHouseUpgrade } from "@/store/upgrade-reason";
 
-/** On the community platform every page sits under this line: recruit's sample, and the way to one's own (smp-01, mob-08). */
+/** On the community platform every page sits under this line: finder's sample, and the way to one's own (smp-01, mob-08). */
 export function SampleNotice() {
   const t = useTranslations("house.sample");
   const dispatch = useDispatch();

@@ -1,6 +1,6 @@
 # Data model: Platform switching and running out of credits
 
-Nothing is stored by recruit. These are the shapes the feature reads and passes around.
+Nothing is stored by finder. These are the shapes the feature reads and passes around.
 
 ## Credits refusal (from the platform)
 
@@ -46,7 +46,7 @@ others are the SDK's store flags.
 
 | Field | Values | Set by | Cleared |
 | --- | --- | --- | --- |
-| `upgradeReason` | `"house"` \| `null` | `openHouseUpgrade()` (recruit's ten house openers), dispatched with `setOpenPricingModal(true)` | when `UpgradeModal` closes |
+| `upgradeReason` | `"house"` \| `null` | `openHouseUpgrade()` (finder's ten house openers), dispatched with `setOpenPricingModal(true)`  | when `UpgradeModal` closes |
 
 `UpgradeModal` renders "Upgrade for free" (`checkoutUrl` = the $0 checkout) for `"house"`, and
 "Choose Your Plan" (no `checkoutUrl`) for `null`, which is how the SDK's `handle402Error` leaves it.
@@ -55,7 +55,7 @@ others are the SDK's store flags.
 
 | Field | Meaning |
 | --- | --- |
-| `edits` | forms of recruit's that hold unsaved changes (`useHoldsEdits(dirty)` registers and unregisters) |
+| `edits` | forms of finder's that hold unsaved changes (`useHoldsEdits(dirty)` registers and unregisters)  |
 | `running` | requests under way: `platformFetch` calls, agent turns, the CRM API's pending mutations |
 
 `busy = edits > 0 || running > 0`. A failed request still ends its count.

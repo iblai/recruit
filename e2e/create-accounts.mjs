@@ -231,7 +231,7 @@ async function main() {
   console.log(
     saved.PLAYWRIGHT_COMMUNITY_USERNAME && saved.PLAYWRIGHT_COMMUNITY_PASSWORD
       ? "community: already set"
-      : "community: not set. Only signing up makes an account that holds just the community platform: sign up once through recruit's sign-in with an address you can read (a plus-address of E2E_INBOX when set), then add PLAYWRIGHT_COMMUNITY_USERNAME (the email) and PLAYWRIGHT_COMMUNITY_PASSWORD to e2e/.env.development.",
+      : "community: not set. Only signing up makes an account that holds just the community platform: sign up once through finder's sign-in with an address you can read (a plus-address of E2E_INBOX when set), then add PLAYWRIGHT_COMMUNITY_USERNAME (the email) and PLAYWRIGHT_COMMUNITY_PASSWORD to e2e/.env.development.",
   );
 
   if (!standIns) return;

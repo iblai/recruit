@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { check, readSpec } from "@/e2e/scripts/check-journey-coverage.mjs";
 
-const FIRST = "specs/001-bootstrap-recruit/spec.md";
+const FIRST = "specs/001-bootstrap-finder/spec.md";
 const SECOND = "specs/002-second/spec.md";
 
 const roots: string[] = [];

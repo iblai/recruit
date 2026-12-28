@@ -3,7 +3,7 @@
  * Chief of Staff's save goes through its tool endpoint, called as the platform calls it with a key
  * minted as setup mints one. Enrich runs one agent turn from the browser: the refusals before it
  * are proven here, a slow or refused turn is stood in for at the network boundary, and the reads
- * themselves wait on the platform's agent chat taking recruit's origin (spec, Waiting). Records are
+ * themselves wait on the platform's agent chat taking finder's origin (spec, Waiting). Records are
  * `E2E`-named and swept after the run; settings a test changes are put back.
  */
 import type { Locator, Page } from "@playwright/test";
@@ -29,7 +29,7 @@ import {
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
-import { foundOf, profileUrl } from "../../lib/recruit/found";
+import { foundOf, profileUrl } from "../../lib/finder/found";
 
 const HTTPS = APP_URL.startsWith("https://");
 const PUBLISHED = "https://e2e.example.edu/counselors";
@@ -135,7 +135,7 @@ test.describe("Journey 24: Enrichment — the Found section", () => {
     await expect(value(page, "When")).toHaveText(AGO);
     await expect(main(page).getByRole("button", { name: /^Enrich from / })).toHaveCount(0);
     await expect(
-      main(page).getByText("Reading their profile from recruit waits on the platform."),
+      main(page).getByText("Reading their profile from finder waits on the platform."),
     ).toHaveCount(0);
   });
 });
@@ -144,10 +144,10 @@ test.describe("Journey 24: Enrichment — what a read saves", () => {
   test("enr-02: Enrich from <channel> shows “Reading their <channel> profile…” while the Chief of Staff reads only that profile and saves the bio, website, school, place, class year, interests and up to three of their own posts; “Profile saved” confirms", async ({
     page,
   }) => {
-    // The profile is the Apify stand-in's; the agent saves it with recruit's own tool.
+    // The profile is the Apify stand-in's; the agent saves it with finder's own tool.
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const standIn = await apifyStandIn(platform, org);
@@ -240,7 +240,7 @@ test.describe("Journey 24: Enrichment — what a read saves", () => {
     // The stand-in's example.private.q is private.
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const standIn = await apifyStandIn(platform, org);

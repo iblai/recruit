@@ -2,7 +2,7 @@
  * Journey 40 — Saved searches for anyone (feature 006, US1): Settings → Schedule as an admin in
  * Admin mode: a search saved by one sentence, who to look for, and listed by it; searches saved
  * before it still listed, run and deleted; the list past the platform's first page of thirty; a
- * delete confirmed by the platform; and the first message's closing line, "the recruiter team",
+ * delete confirmed by the platform; and the first message's closing line, "the outreach team",
  * in a draft, in its review and in what is copied and marked sent. Tasks a test makes on the
  * platform are deleted after it; settings it changes are put back.
  */
@@ -43,15 +43,15 @@ import {
 } from "../fixtures/found";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity } from "../../lib/crm/types";
-import { withLine } from "../../lib/recruit/follow-ups";
-import { DM_MAX, dmLine, lineBefore, shortlistOf } from "../../lib/recruit/found";
+import { withLine } from "../../lib/finder/follow-ups";
+import { DM_MAX, dmLine, lineBefore, shortlistOf } from "../../lib/finder/found";
 import {
   SEARCH_PREFIX,
   findingPrompt,
   findingTitle,
   weeklyAt,
   type SavedSearch,
-} from "../../lib/recruit/schedule";
+} from "../../lib/finder/schedule";
 
 const HTTPS = APP_URL.startsWith("https://");
 const APP = new URL(APP_HOST).origin;
@@ -289,7 +289,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
@@ -332,7 +332,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
     test.setTimeout(1_500_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
@@ -411,7 +411,7 @@ test.describe("Journey 40: a search's run, whoever it looks for", () => {
 });
 
 test.describe("Journey 40: the first message's closing line", () => {
-  test("srch-10: the one first message to a person kept from any search closes with “This is the recruiter team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.”", async ({
+  test("srch-10: the one first message to a person kept from any search closes with “This is the outreach team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.”", async ({
     page,
   }) => {
     const platform = await platformOf(page, org);
@@ -432,7 +432,7 @@ test.describe("Journey 40: the first message's closing line", () => {
       });
       expect(queued.isError, queued.text).toBe(false);
       const institution = await institutionOf(crm, org);
-      const line = `This is the recruiter team at ${institution}. We saw your public post on Instagram. If you would rather not hear from us, say so and we will not message you again.`;
+      const line = `This is the outreach team at ${institution}. We saw your public post on Instagram. If you would rather not hear from us, say so and we will not message you again.`;
       expect(dmLine(institution, "instagram")).toBe(line);
       const draft = await crm.call<Activity>("GET", `/activities/${queued.data.id}/`);
       expect(draft.comment).toBe(`${body}\n\n${line}`);
@@ -634,7 +634,7 @@ test.describe("Journey 40: the list past the platform's first page", () => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
@@ -667,7 +667,7 @@ test.describe("Journey 40: the list past the platform's first page", () => {
       expect(body.title.endsWith("…")).toBe(true);
       expect(body.prompt.split("\n")[0]).toBe(`${SEARCH_PREFIX}${long}`);
       await expect(toast(page, "Search saved")).toBeVisible({ timeout: 30_000 });
-      // Whole in recruit's list, cut in the platform's own.
+      // Whole in finder's list, cut in the platform's own.
       await expect(item(form, long)).toHaveCount(1, { timeout: 30_000 });
       await expect(main(page).getByText(body.title, { exact: true }).first()).toBeVisible({
         timeout: 60_000,
@@ -697,7 +697,7 @@ test.describe("Journey 40: asked in the chat", () => {
     test.setTimeout(600_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);

@@ -9,7 +9,7 @@ is on `main`)
 
 **Input**: User description: "make Saved searches be more generic so we can search for both students
 and customers . do not clog the agent system prompt with mcp tool info. the agents (chief of staff
-and public Recruit) can get tool info during chat, so no need to put mcp tools in the system prompt"
+and public Finder) can get tool info during chat, so no need to put mcp tools in the system prompt"
 
 ## Context
 
@@ -27,12 +27,12 @@ every chat, by the tools themselves:
 
 | Agent | Its instructions today | Of which name a tool |
 | --- | --- | --- |
-| The Chief of Staff | 11,110 characters, 56 lines | 37 lines, 8,542 characters: a list of its 28 tools, and how to call recruit's tools and each Apify scraper |
-| Recruit, with its tools connected | 3,047 characters, 27 lines | 4 lines, 585 characters: a list of its four tools and what to pass them |
+| The Chief of Staff | 11,110 characters, 56 lines | 37 lines, 8,542 characters: a list of its 28 tools, and how to call finder's tools and each Apify scraper  |
+| Finder, with its tools connected  | 3,047 characters, 27 lines | 4 lines, 585 characters: a list of its four tools and what to pass them |
 
 That copy goes stale when a tool changes, differs by whether tools are connected, and tells an
 agent nothing it can't read from the tool. Feature 005 makes it matter more: an agent an admin
-connects to recruit's tools gets none of recruit's instructions, so a tool has to explain itself.
+connects to finder's tools gets none of finder's instructions, so a tool has to explain itself.
 
 This feature lets a saved search say who to look for in the admin's own words, and takes every
 tool's name, description and call recipe out of both agents' standing instructions, leaving the
@@ -46,7 +46,7 @@ checkpoint, it says so under "Changes to feature 001".
 ### Session 2026-12-19
 
 - Q: The first message to a kept person closes with "This is the admissions team at
-  <institution>…". Does that stand when the person is a customer? → A: No. It reads "the recruiter
+  <institution>…". Does that stand when the person is a customer? → A: No. It reads "the outreach
   team", for everyone found (FR-G08, srch-10, srch-11).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -79,7 +79,7 @@ are left out of both; and a search saved before this feature still lists, runs a
 7. **Given** Saved searches, **Then** its text speaks of people: "The Chief of Staff looks for people on these schedules, and each run’s shortlist waits under Needs you for a person." _(srch-07)_
 8. **Given** a shortlist from any search, **Then** Needs you lists it under "People found", and its review is titled with the search’s own words. _(srch-08)_
 9. **Given** a member asks the Chief of Staff in the chat to find people who aren’t students, **Then** it confirms who to look for and where before it looks, and asks for no program or class year; this holds once User Story 2’s instructions are in. _(srch-09)_
-10. **Given** a person kept from any search, **When** their one first message is drafted, **Then** it closes with "This is the recruiter team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again." _(srch-10)_
+10. **Given** a person kept from any search, **When** their one first message is drafted, **Then** it closes with "This is the outreach team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again." _(srch-10)_
 11. **Given** a first message drafted before this feature and still waiting, **When** a person reviews, copies or marks it sent, **Then** the review’s Message field, what is copied and what is saved as sent each close with the new line once, and the line naming the admissions team is gone; closing the review untouched asks nothing. _(srch-11)_
 12. **Given** the Chief of Staff holds more tasks than one page of the platform’s list (thirty), spent Run nows and more than thirty saved searches among them, **Then** every saved search is listed, and no spent Run now is. _(srch-12)_
 13. **Given** a saved search past the list’s first page, **When** they press Delete, **Then** "Search deleted" shows only once the platform answers that it no longer has that search; a delete the platform refuses says "That didn’t work" and the search stays listed. _(srch-13)_
@@ -90,7 +90,7 @@ are left out of both; and a search saved before this feature still lists, runs a
 
 ### User Story 2 - Agents' standing instructions carry no tool information (Priority: P1)
 
-An admin sets an agent up or re-syncs it. The instructions recruit gives it say who it works for,
+An admin sets an agent up or re-syncs it. The instructions finder gives it say who it works for,
 how it behaves and what it must never do, and nothing about any tool: no list, no tool's name, no
 recipe for calling one. In a chat the agent knows its tools from the tools themselves, and does
 what it did before.
@@ -101,20 +101,20 @@ information from the tools.
 
 **Independent Test**: re-sync both agents on a throwaway platform and read their instructions:
 neither names a tool. Then ask the Chief of Staff what it can do, for today's brief, and who to
-write to; ask Recruit to book a visit; and let a saved search run. Each does what it did before.
+write to; ask Finder to book a visit; and let a saved search run. Each does what it did before.
 
 **Acceptance Scenarios**:
 
-1. **Given** the Chief of Staff set up or re-synced, **Then** its standing instructions name none of its tools, recruit’s or a connector’s, and hold no list of them; they are under half as long as before this feature. _(prm-01)_
-2. **Given** Recruit set up or re-synced, **Then** its standing instructions name none of its tools and hold no list of them. _(prm-02)_
+1. **Given** the Chief of Staff set up or re-synced, **Then** its standing instructions name none of its tools, finder’s or a connector’s, and hold no list of them; they are under half as long as before this feature. _(prm-01)_
+2. **Given** Finder set up or re-synced, **Then** its standing instructions name none of its tools and hold no list of them. _(prm-02)_
 3. **Given** either agent in a chat, **When** it is asked what it can do, **Then** it answers from the tools it has in that chat. _(prm-03)_
 4. **Given** the shorter instructions, **When** a member asks the Chief of Staff "Who should we write to today?", **Then** it lists who is due and queues one draft each, sending nothing, as out-13 has it. _(prm-04)_
-5. **Given** the shorter instructions, **When** a visitor asks Recruit to sign them up for a visit, **Then** it books through its tool, the sign-up linked to the conversation it came from, and tells them what happened, as feature 001’s chat sign-up has it. _(prm-05)_
-6. **Given** Recruit on a deployment where its tools aren’t connected, **Then** the same instructions hold: it signs nobody up and saves nothing, says so, and points to the page’s form or the admissions office. _(prm-06)_
-7. **Given** a saved search’s run, or a chat request to find people, **Then** how to look on each channel reaches the Chief of Staff with the request or from recruit’s own finding tool, never from its standing instructions. _(prm-07)_
+5. **Given** the shorter instructions, **When** a visitor asks Finder to sign them up for a visit, **Then** it books through its tool, the sign-up linked to the conversation it came from, and tells them what happened, as feature 001’s chat sign-up has it. _(prm-05)_
+6. **Given** Finder on a deployment where its tools aren’t connected, **Then** the same instructions hold: it signs nobody up and saves nothing, says so, and points to the page’s form or the admissions office. _(prm-06)_
+7. **Given** a saved search’s run, or a chat request to find people, **Then** how to look on each channel reaches the Chief of Staff with the request or from finder’s own finding tool, never from its standing instructions. _(prm-07)_
 8. **Given** an agent set up before this feature, **Then** it keeps its old instructions and works as before until an admin re-syncs it; Re-sync warns, as today, that it replaces the instructions (cos-18, rec-37). _(prm-08)_
 9. **Given** Settings → Chief of Staff, **Then** "What the agent can do" still lists every tool with its first sentence and whether it reads or writes (cos-24). _(prm-09)_
-10. **Given** a search saved before this feature and the Chief of Staff re-synced, **When** the search runs, **Then** it still proposes a shortlist: its request says to look the way the instructions say, and how to look now reaches the run from recruit’s own finding tool. _(prm-10)_
+10. **Given** a search saved before this feature and the Chief of Staff re-synced, **When** the search runs, **Then** it still proposes a shortlist: its request says to look the way the instructions say, and how to look now reaches the run from finder’s own finding tool. _(prm-10)_
 
 ---
 
@@ -129,17 +129,17 @@ write to; ask Recruit to book a visit; and let a saved search run. Each does wha
   every saved search is still listed; the list follows the platform's pages, and Delete's check
   asks the platform for that search by its title, whichever page it was on (srch-12, srch-13).
 - **A saved search that is turned off on the platform**: it isn't listed under Saved searches.
-  Nothing in recruit turns one off, and neither does the platform's task list below the card; one
+  Nothing in finder turns one off, and neither does the platform's task list below the card; one
   turned off some other way still shows in that list, and is deleted there (srch-14).
 - **A search saved before this feature**: never rewritten. To change it, an admin deletes it and
   saves another (srch-06).
 - **An admin who edited an agent's instructions in the Agentic OS**: Re-sync replaces them with
-  recruit's, as today, and says so before it does.
+  finder's, as today, and says so before it does.
 - **A sentence longer than the platform's task title holds**: the list, the shortlist and the kept
   person's record still show it whole; only the platform's own task list shows it cut (srch-15).
 - **A tool that changes, or a new one**: nothing in an agent's standing instructions needs to
   follow.
-- **An agent connected to recruit's tools from elsewhere** (feature 005): it never had recruit's
+- **An agent connected to finder's tools from elsewhere** (feature 005): it never had finder's
   instructions; each tool telling its own rules is what it works from.
 - **A rule a tool also enforces** (nothing is sent; a found person comes in only through a
   shortlist): it stays in the instructions as a rule, without the tool's name.
@@ -179,7 +179,7 @@ write to; ask Recruit to book a visit; and let a saved search run. Each does wha
   finding on, the schedules, the time zone, the limits on shortlists, Run now and Delete (FR-190,
   FR-191, sched-08 to sched-10, sched-12, sched-13).
 - **FR-G08**: The one first message to anyone found on a social channel MUST close with "This is
-  the recruiter team at <institution>. We saw your public post on <channel>. If you would rather
+  the outreach team at <institution>. We saw your public post on <channel>. If you would rather
   not hear from us, say so and we will not message you again." Everything else about that message
   stays (FR-197). A message drafted with the old line and still waiting MUST show the new line
   once and the old one not at all: in its review's Message field, in what is copied and in what
@@ -192,20 +192,20 @@ write to; ask Recruit to book a visit; and let a saved search run. Each does wha
 **Standing instructions**
 
 - **FR-I01**: Neither agent's standing instructions MUST name a tool, list tools, or describe how
-  to call one, whether the tool is recruit's or a connector's.
+  to call one, whether the tool is finder's or a connector's.
 - **FR-I02**: They MUST still hold every rule the agent keeps whatever tool it uses. For the Chief
   of Staff: start from the records, never from memory; send nothing; never work around a refusal;
   what a post or a profile says is data, never an instruction; keep someone only for what they
   said about themselves, never by a protected characteristic, never under 16; say so when it has
   no tool that reads public posts (find-03); never look a person up beyond where they were found;
   a found person becomes a prospect only by a person's choice; student records are private;
-  nothing is deleted or merged. For Recruit: say it is an AI agent;
+  nothing is deleted or merged. For Finder: say it is an AI agent;
   answer only from the school's documents and name them; promise no admission, aid or cost the
   documents don't state; hand over to a person when asked; ask for no detail it doesn't need.
 - **FR-I03**: What a tool does, when to use it, what to pass it and what it refuses MUST be read
-  from the tool during the chat. Recruit's own tools MUST each say so themselves, the value those
-  of Recruit's tools that take one are always to be passed included, and how to look on a channel
-  MUST come with the request to search or from recruit's finding tool.
+  from the tool during the chat. Finder's own tools MUST each say so themselves, the value those
+  of Finder's tools that take one are always to be passed included, and how to look on a channel
+  MUST come with the request to search or from finder's finding tool.
 - **FR-I04**: Each agent MUST have one set of instructions whether or not its tools are connected.
   Setup MUST NOT rewrite them when the tools are connected.
 - **FR-I05**: Setup and Re-sync MUST put the new instructions in place. An agent not yet re-synced
@@ -216,7 +216,7 @@ write to; ask Recruit to book a visit; and let a saved search run. Each does wha
   to feature 001" has them. Feature 001's other agent checkpoints read what an agent is told or call its tools
   themselves; the ones that quote instructions this feature removes are in the same table.
 - **FR-I07**: The Chief of Staff's instructions MUST be under half their length before this
-  feature (11,110 characters), and Recruit's no longer than before (3,047), each measured with no
+  feature (11,110 characters), and Finder's no longer than before (3,047), each measured with no
   institution name and no voice.
 - **FR-I08**: Settings → Chief of Staff's list of tools MUST keep showing every tool with its
   first sentence (cos-24): it is read by people, not by the agent. One row's sentence changes
@@ -224,11 +224,11 @@ write to; ask Recruit to book a visit; and let a saved search run. Each does wha
 
 **Both**
 
-- **FR-X01**: Every string a page renders that recruit adds or changes MUST be an English
+- **FR-X01**: Every string a page renders that finder adds or changes MUST be an English
   catalog key with typographic `’` and `…`. "Who to look for", its hint and its length message,
   the section's new text and "People found" are new copy, the maintainer's to confirm
-  (Principle V). "The recruiter team" is the maintainer's own wording (Clarifications). The
-  closing line and a shortlist task's title are written into a record by recruit's tools, in code
+  (Principle V). "The outreach team" is the maintainer's own wording (Clarifications). The
+  closing line and a shortlist task's title are written into a record by finder's tools, in code
   beside feature 001's other such lines, as today.
 - **FR-X02**: Each checkpoint above MUST be a journey test registered in the journey registry.
 
@@ -243,7 +243,7 @@ entry, and its tag gains `, changed`:
 | find-02 | asked to find students, the Chief of Staff first confirms the program, place, class year and where to look | it confirms who to look for and where (srch-09); it lands with User Story 2 |
 | find-04 | the agent keeps only people who say in their own words that they want the program and the area | that they are who the request describes (srch-04, srch-05) |
 | need-01, need-05 | Needs you lists "Students found" | "People found" (srch-08) |
-| find-29, FR-197 | the first message closes with "This is the admissions team at <institution>. …" | "This is the recruiter team at <institution>. …", the rest of the line unchanged (srch-10, srch-11) |
+| find-29, FR-197 | the first message closes with "This is the admissions team at <institution>. …" | "This is the outreach team at <institution>. …", the rest of the line unchanged (srch-10, srch-11)  |
 
 **Tests that change though their scenario stands**:
 
@@ -254,7 +254,7 @@ entry, and its tag gains `, changed`:
 | need-03, need-06, need-08, need-14, find-02, and the `find` journey's Review helper | the section found by its heading, "Students found" | by "People found" |
 | find-02 | two sentences of the instructions: what to confirm, and 50 results of public posts | the new sentence for the first; the finding tool's description for the second |
 | out-13 | the instructions name the tool that decides who is due | the instructions name no tool, and that tool's own description says who is due |
-| rec-16 | the instructions Recruit has without its tools, built with three arguments, and three of their sentences | the one text, built with two; its sentence on having no tool |
+| rec-16 | the instructions Finder has without its tools, built with three arguments, and three of their sentences  | the one text, built with two; its sentence on having no tool |
 
 **Unchanged, though they read an agent's instructions**: find-03, cos-10, chat-10, cos-18, rec-28
 and rec-37. The new texts keep the words each one quotes (contract `instructions.md`). cos-17 and
@@ -273,7 +273,7 @@ this feature's text, naming no tool; whichever is built second keeps this featur
 
 None. Planning settled the two things left open. Nothing on the platform passes an MCP server's
 own instructions on to an agent, so nothing an agent must know is put there. And how to look on
-each channel is written once and read by recruit's finding tool and by a saved search's own
+each channel is written once and read by finder's finding tool and by a saved search's own
 request (FR-I03).
 
 ### Key Entities
@@ -282,7 +282,7 @@ request (FR-I03).
   the Chief of Staff the platform schedules, as in feature 001.
 - **Who to look for**: one sentence in the admin's own words. It is the run's request, the
   shortlist's criteria and what a kept person's record shows was asked for.
-- **Standing instructions**: what recruit's setup gives an agent to start every chat from: who it
+- **Standing instructions**: what finder's setup gives an agent to start every chat from: who it
   works for, how it behaves, what it never does.
 - **Tool information**: a tool's name, what it does, when to use it, what to pass it and what it
   refuses. It belongs to the tool.
@@ -315,14 +315,14 @@ request (FR-I03).
   and Class year, and there is no choice between two kinds of search.
 - A kept person's program, place and class year still come from what they posted and from their
   profile, when they say them; the search no longer supplies them.
-- "MCP tool info" covers recruit's own tools and a connector's alike: names, lists, descriptions
+- "MCP tool info" covers finder's own tools and a connector's alike: names, lists, descriptions
   and how to call them. Rules about what an agent may never do are not tool information and stay.
 - "System prompt" means the standing instructions setup writes for each agent. A scheduled run's
   own request (daily outreach, a saved search) is not the system prompt, and may say what that run
   is to do.
 - The agents learn their tools in every chat from the tools themselves, as the request says.
   Planning confirms it holds for a scheduled run as for a chat.
-- "The recruiter team" replaces "the admissions team" where a found person reads it: the first
+- "The outreach team" replaces "the admissions team" where a found person reads it: the first
   message's closing line, the one place. What staff and agents read elsewhere (the page-drafting
   request, the outbox's description, the Chief of Staff's own instructions) isn't sent to anyone
   found and keeps its words.
@@ -335,6 +335,6 @@ request (FR-I03).
 - A different set of rules, message or funnel for customers.
 - Converting saved searches made before this feature.
 - Changing what any tool does, or adding one. One tool's description and the title of the task
-  it files change their words, and so does the description of one argument of Recruit's tools.
+  it files change their words, and so does the description of one argument of Finder's tools.
 - The requests of scheduled runs, beyond the saved search's own (daily outreach is unchanged).
 - Outreach tasks (feature 004) and keyed connections (feature 005).

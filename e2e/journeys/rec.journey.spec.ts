@@ -1,7 +1,7 @@
 /**
- * Journey 14 — Recruit: tools and setup (US10): Recruit's tool endpoint called as the platform calls
- * it, with a key minted the way setup mints `recruit-student-tools` (the CRM User role only;
- * contracts/tool-endpoints.md), over pages and prospects seeded through the platform; and Recruit's
+ * Journey 14 — Finder: tools and setup (US10): Finder's tool endpoint called as the platform calls
+ * it, with a key minted the way setup mints `finder-student-tools` (the CRM User role only;
+ * contracts/tool-endpoints.md), over pages and prospects seeded through the platform; and Finder's
  * page as an admin in Admin mode, a member and the community visitor. The tests' keys are their own
  * and are revoked after each test. Records are `E2E`-named and swept after the run; what a tool
  * filed under another title is removed with its prospect; settings a test changes are put back.
@@ -34,7 +34,7 @@ import {
   visit,
   tabPanel,
 } from "../fixtures/session";
-import { publicUrl, recruitOf, STAFF_LOOKUPS } from "../fixtures/visitor";
+import { publicUrl, finderOf, STAFF_LOOKUPS } from "../fixtures/visitor";
 import type {
   Activity,
   Deal,
@@ -45,17 +45,17 @@ import type {
   WebForm,
 } from "../../lib/crm/types";
 import { FAILED, STUDENT_TOOLS } from "../../lib/mcp/student-tools";
-import { applicationTitle } from "../../lib/recruit/admissions";
+import { applicationTitle } from "../../lib/finder/admissions";
 import {
   STUDENT_PROMPTS,
   STUDENT_SAFETY_PROMPT,
   STUDENT_SAFETY_RESPONSE,
   studentGreeting,
   studentPrompt,
-} from "../../lib/recruit/agent-setup";
-import { eventMessage } from "../../lib/recruit/follow-ups";
-import { eventWhen, fromWebForm, type PageEvent } from "../../lib/recruit/landing-pages";
-import { pageBranding } from "../../lib/recruit/public-page";
+} from "../../lib/finder/agent-setup";
+import { eventMessage } from "../../lib/finder/follow-ups";
+import { eventWhen, fromWebForm, type PageEvent } from "../../lib/finder/landing-pages";
+import { pageBranding } from "../../lib/finder/public-page";
 import type { PublicSettings } from "../../lib/security/policy";
 
 const HTTPS = APP_URL.startsWith("https://");
@@ -82,15 +82,15 @@ const TABS = [
 ];
 const TOOLS_ON = "Answers questions, signs visitors up and hands over to a counselor.";
 const TOOLS_OFF =
-  "Answers questions only. Signing up and handing over from chat need recruit’s tools at a public https address.";
+  "Answers questions only. Signing up and handing over from chat need finder’s tools at a public https address.";
 const SETUP_BODY =
-  "Recruit is the agent students and families talk to on your pages, at your chat page and on your own site, without signing in. It answers from the school’s documents, signs people up for events and hands them to a counselor.";
+  "Finder is the agent students and families talk to on your pages, at your chat page and on your own site, without signing in. It answers from the school’s documents, signs people up for events and hands them to a counselor.";
 const COMMUNITY =
-  "The community platform can’t host an agent the public talks to. Start a platform of your own to set up Recruit.";
+  "The community platform can’t host an agent the public talks to. Start a platform of your own to set up Finder.";
 // rec-21's words, as the scenario has them.
 const NO_ROLES =
-  "This platform does not limit API keys by role, so Recruit’s public tools cannot be set up safely. Turn on role-based access for the platform, then run setup again.";
-const NO_TOOLS = "No tools: the platform can’t reach recruit’s tools over https.";
+  "This platform does not limit API keys by role, so Finder’s public tools cannot be set up safely. Turn on role-based access for the platform, then run setup again.";
+const NO_TOOLS = "No tools: the platform can’t reach finder’s tools over https.";
 const NOT_OPEN = "That event is not open for sign-up. Call list_events for the current ones.";
 const NO_EVENTS = "The events could not be read. Offer a counselor instead.";
 const SITES_HINT =
@@ -101,7 +101,7 @@ const REASON = "E2E: wants to talk about aid.";
 const SUMMARY = "E2E: asked twice about aid for nursing.";
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-// The greeting setup gives a new Recruit, whatever the school was called then.
+// The greeting setup gives a new Finder, whatever the school was called then.
 const GREETING = new RegExp(`^${esc(studentGreeting("NAME")).replace("NAME", ".+")}$`);
 const main = (page: Page) => page.locator("#main-content");
 const toast = (page: Page, text: string | RegExp) =>
@@ -111,23 +111,23 @@ const spinner = (page: Page) => main(page).locator('output[aria-label="Loading�
 const tabs = (page: Page) => main(page).getByRole("tablist").first();
 const tab = (page: Page, name: string) => tabs(page).getByRole("tab", { name, exact: true });
 const panel = (page: Page) => tabPanel(main(page));
-const setupCard = (page: Page) => main(page).getByRole("region", { name: "Set up Recruit" });
+const setupCard = (page: Page) => main(page).getByRole("region", { name: "Set up Finder" });
 const setupLog = (page: Page) => main(page).getByRole("list", { name: "Setup log" });
 const region = (page: Page, name: string | RegExp) =>
   main(page).getByRole("region", { name, exact: typeof name === "string" });
 const item = (list: Locator, text: string) => list.getByRole("listitem").filter({ hasText: text });
-const recruitRow = (page: Page) =>
+const finderRow = (page: Page) =>
   page
     .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Recruit", exact: true });
+    .getByRole("link", { name: "Finder", exact: true });
 const adminSwitch = (page: Page) => page.getByRole("switch", { name: "Admin mode" });
 const upgrade = (page: Page) =>
   page
     .getByRole("dialog")
     .filter({ has: page.getByRole("heading", { name: /^(Choose|Change) Your Plan$/ }) });
-const recruitUrl = (org: string) => `${APP_HOST}${home(org)}/recruit`;
+const finderUrl = (org: string) => `${APP_HOST}${home(org)}/finder`;
 const needsUrl = (org: string) => `${APP_HOST}${home(org)}/needs-you`;
-const endpointUrl = (org: string) => `${APP_URL}/api/mcp/${encodeURIComponent(org)}/recruit`;
+const endpointUrl = (org: string) => `${APP_URL}/api/mcp/${encodeURIComponent(org)}/finder`;
 const serverIds = (servers: unknown) =>
   (Array.isArray(servers) ? servers : []).map((s: number | { id: number }) =>
     typeof s === "object" ? s.id : s,
@@ -150,7 +150,7 @@ async function hold(page: Page, url: RegExp) {
   return release;
 }
 
-/** The signed-in user's id and how recruit names them ("<name> (me)"), on a page of the app. */
+/** The signed-in user's id and how finder names them ("<name> (me)"), on a page of the app. */
 const whoAmI = (page: Page) =>
   page.evaluate(() => {
     const user = JSON.parse(localStorage.getItem("userData") ?? "{}") as Record<string, unknown>;
@@ -257,15 +257,15 @@ async function filed(email: string) {
   return { person: await personOf(found[0].id), deal: deals[0] };
 }
 
-test.describe("Journey 14: Recruit's tool endpoint", () => {
+test.describe("Journey 14: Finder's tool endpoint", () => {
   let platform: Platform;
   let tools: ReturnType<typeof endpointOf>;
   let key: string;
 
   test.beforeEach(async ({ page }) => {
     platform = await platformOf(page, org);
-    tools = endpointOf(page, org, "recruit");
-    // Recruit's key holds the CRM User role only (contracts/tool-endpoints.md).
+    tools = endpointOf(page, org, "finder");
+    // Finder's key holds the CRM User role only (contracts/tool-endpoints.md).
     key = (await platform.mintKey(KEY, { ownerFallback: false })).key;
   });
 
@@ -359,7 +359,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
     });
   });
 
-  test("rec-02: when the events can't be read, Recruit is told to offer a counselor instead", async () => {
+  test("rec-02: when the events can't be read, Finder is told to offer a counselor instead", async () => {
     // A key that may list people but not pages: the platform refuses the events read.
     const named = `${KEY}-inviter`;
     const narrow = await keyWith("CRM Inviter", named);
@@ -446,7 +446,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
         expect(visits[0]).toMatchObject({
           title: it.name,
           location: "E2E Health Sciences, room 101",
-          comment: "Signed up in chat with Recruit (AI).",
+          comment: "Signed up in chat with Finder (AI).",
           deal: viaChat.deal.id,
           metadata: { booking: { event: it.slug, conversation: CONVERSATION } },
         });
@@ -463,7 +463,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
             follow_up: {
               channel: "email",
               kind: "confirmation",
-              by: "Recruit (AI)",
+              by: "Finder (AI)",
               event: it.slug,
             },
           },
@@ -589,7 +589,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
         expect(notes).toHaveLength(1);
         expect(notes[0]).toMatchObject({
           title: "Inquiry in chat",
-          comment: `${summary}\n\nSaid in chat with Recruit (AI).`,
+          comment: `${summary}\n\nSaid in chat with Finder (AI).`,
           owner: counselor,
           is_done: true,
         });
@@ -619,7 +619,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
         said: "E2E: planning to study nursing.",
       },
     });
-    // The CRM app's own copy of the student, as keeping them made it (lib/recruit/crm-app.ts).
+    // The CRM app's own copy of the student, as keeping them made it (lib/finder/crm-app.ts).
     const copy = await crm.call<Person>(
       "POST",
       "/persons/",
@@ -695,7 +695,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
       });
       expect(byProgram.handoff).toMatchObject({
         title: `Talk to ${byProgram.person.name}`,
-        comment: `${REASON}\n\n${SUMMARY}\n\nHanded over by Recruit (AI).`,
+        comment: `${REASON}\n\n${SUMMARY}\n\nHanded over by Finder (AI).`,
         owner: counselor,
         is_done: false,
         metadata: { handoff: { reason: REASON, conversation: CONVERSATION } },
@@ -715,7 +715,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
 
       await visit(page, needsUrl(org));
       const row = item(region(page, /^Handed to a person · /), `Talk to ${byProgram.person.name}`);
-      await expect(row).toContainText("Handed over by Recruit (AI).", { timeout: 30_000 });
+      await expect(row).toContainText("Handed over by Finder (AI).", { timeout: 30_000 });
       await expect(row.locator("a", { hasText: "Open conversation" })).toHaveAttribute(
         "href",
         `${home(org)}/conversations/${CONVERSATION}`,
@@ -812,7 +812,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
     }
   });
 
-  test("rec-11: no tool returns a person's data, so Recruit can't show a record, a status or a decision", async () => {
+  test("rec-11: no tool returns a person's data, so Finder can't show a record, a status or a decision", async () => {
     const listed = await tools.list(key);
     expect(listed.map((t) => t.name).sort()).toEqual(
       ["book_visit", "list_events", "request_counselor", "save_inquiry"].sort(),
@@ -866,7 +866,7 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
     }
   });
 
-  test("rec-13: a platform failure during a write tells Recruit it did not go through and to offer a counselor, and no platform words reach the visitor", async () => {
+  test("rec-13: a platform failure during a write tells Finder it did not go through and to offer a counselor, and no platform words reach the visitor", async () => {
     // A key that reads but can't write: every write the platform refuses.
     const named = `${KEY}-viewer`;
     const readOnly = await keyWith("CRM Viewer", named);
@@ -964,19 +964,19 @@ test.describe("Journey 14: Recruit's tool endpoint", () => {
   });
 });
 
-test.describe("Journey 14: Recruit's page — setup", () => {
-  test("rec-17: for an admin in Admin mode the sidebar shows Recruit and its page opens; for a member, or out of Admin mode, the row is gone and the address opens Home", async ({
+test.describe("Journey 14: Finder's page — setup", () => {
+  test("rec-17: for an admin in Admin mode the sidebar shows Finder and its page opens; for a member, or out of Admin mode, the row is gone and the address opens Home", async ({
     page,
     pageAs,
   }) => {
     await visit(page, `${APP_HOST}${home(org)}`);
-    await recruitRow(page).click();
-    await page.waitForURL((url) => url.pathname === `${home(org)}/recruit`, { timeout: 30_000 });
-    await expect(page.getByRole("heading", { level: 1, name: "Recruit" })).toBeVisible();
+    await finderRow(page).click();
+    await page.waitForURL((url) => url.pathname === `${home(org)}/finder`, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1, name: "Finder" })).toBeVisible();
     await setAdminMode(page, false);
     await page.waitForURL((url) => url.pathname === home(org), { timeout: 30_000 });
-    await expect(recruitRow(page)).toHaveCount(0);
-    await page.goto(recruitUrl(org));
+    await expect(finderRow(page)).toHaveCount(0);
+    await page.goto(finderUrl(org));
     await page.waitForURL((url) => url.pathname === home(org), { timeout: 60_000 });
 
     const member = await pageAs("member");
@@ -984,12 +984,12 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     await expect(member.getByRole("navigation", { name: "Main navigation" })).toBeVisible({
       timeout: 60_000,
     });
-    await expect(recruitRow(member)).toHaveCount(0);
-    await member.goto(recruitUrl(own));
+    await expect(finderRow(member)).toHaveCount(0);
+    await member.goto(finderUrl(own));
     await member.waitForURL((url) => url.pathname === home(own), { timeout: 60_000 });
   });
 
-  test("rec-38: on the community platform Recruit's page explains that it can't host an agent the public talks to, and setting it up opens the upgrade path", async ({
+  test("rec-38: on the community platform Finder's page explains that it can't host an agent the public talks to, and setting it up opens the upgrade path", async ({
     pageAs,
   }) => {
     const visitor = await pageAs("community");
@@ -997,17 +997,17 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     visitor.on("request", (r) => {
       if (/\/api\/(ai-mentor|core\/platform\/api-tokens)\//.test(r.url())) asked.push(r.url());
     });
-    await visit(visitor, recruitUrl(MAIN));
+    await visit(visitor, finderUrl(MAIN));
     const card = setupCard(visitor);
     await expect(card.getByText(COMMUNITY, { exact: true })).toBeVisible({ timeout: 30_000 });
-    await card.getByRole("button", { name: "Set up Recruit", exact: true }).click();
+    await card.getByRole("button", { name: "Set up Finder", exact: true }).click();
     await expect(upgrade(visitor)).toBeVisible({ timeout: 30_000 });
     expect(asked).toEqual([]);
   });
 
   test("rec-18: while the page loads the SDK spinner shows alone", async ({ page }) => {
     const release = await hold(page, METADATA);
-    await page.goto(recruitUrl(org));
+    await page.goto(finderUrl(org));
     await expect(spinner(page)).toBeVisible({ timeout: 60_000 });
     await expect(main(page).getByRole("tablist")).toHaveCount(0);
     await expect(setupCard(page)).toHaveCount(0);
@@ -1018,31 +1018,31 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     await expect(spinner(page)).toHaveCount(0);
   });
 
-  test("rec-19: until Recruit is set up, “Set up Recruit” explains it and asks the “Name of the school”, filled from Branding", async ({
+  test("rec-19: until Finder is set up, “Set up Finder” explains it and asks the “Name of the school”, filled from Branding", async ({
     page,
   }) => {
     const branded = `E2E Institution ${run}`;
-    const without = (recruit: Record<string, unknown>) => {
+    const without = (finder: Record<string, unknown>) => {
       for (const key of ["studentAgentId", "studentMcpServerId", "studentSetupCompletedAt"])
-        delete recruit[key];
+        delete finder[key];
     };
-    await seeSettings(page, (recruit) => {
-      without(recruit);
-      recruit.institutionName = branded;
+    await seeSettings(page, (finder) => {
+      without(finder);
+      finder.institutionName = branded;
     });
-    await visit(page, recruitUrl(org));
+    await visit(page, finderUrl(org));
     const card = setupCard(page);
     await expect(card.getByText(SETUP_BODY, { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(card.getByLabel("Name of the school")).toHaveValue(branded);
-    await expect(card.getByRole("button", { name: "Set up Recruit", exact: true })).toBeEnabled();
+    await expect(card.getByRole("button", { name: "Set up Finder", exact: true })).toBeEnabled();
 
     // With no name in Branding, the platform's.
     const settings = (await crm.publicSettings()) as PublicSettings;
     const platformName = pageBranding({ ...settings, metadata: {} }, org).name;
     await page.unrouteAll({ behavior: "wait" });
-    await seeSettings(page, (recruit) => {
-      without(recruit);
-      delete recruit.institutionName;
+    await seeSettings(page, (finder) => {
+      without(finder);
+      delete finder.institutionName;
     });
     await page.reload();
     await expect(setupCard(page).getByLabel("Name of the school")).toHaveValue(platformName, {
@@ -1050,12 +1050,12 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     });
   });
 
-  test("rec-20: Set up Recruit reads “Setting up…”, mints recruit-student-tools with the CRM User role, makes and configures the agent, registers its endpoint and connection, adds its prompts and saves its ids: “Recruit is set up”, the tabs, and every step in the log", async ({
+  test("rec-20: Set up Finder reads “Setting up…”, mints finder-student-tools with the CRM User role, makes and configures the agent, registers its endpoint and connection, adds its prompts and saves its ids: “Finder is set up”, the tabs, and every step in the log", async ({
     page,
   }) => {
     const platform = await platformOf(page, org);
     const before = await settingsOf(crm);
-    // A platform with none: the agent this run makes stays the platform's Recruit, so it keeps
+    // A platform with none: the agent this run makes stays the platform's Finder, so it keeps
     // the school's own name for its greeting.
     await crm.settings({
       studentAgentId: null,
@@ -1065,15 +1065,15 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     try {
       // The agent waits to be made until "Setting up…" is seen.
       const release = await hold(page, MADE);
-      await visit(page, recruitUrl(org));
+      await visit(page, finderUrl(org));
       const card = setupCard(page);
       const institution = await card.getByLabel("Name of the school").inputValue();
-      await card.getByRole("button", { name: "Set up Recruit", exact: true }).click();
+      await card.getByRole("button", { name: "Set up Finder", exact: true }).click();
       await expect(card.getByRole("button", { name: "Setting up…" })).toBeDisabled({
         timeout: 30_000,
       });
       release();
-      await expect(toast(page, "Recruit is set up")).toBeVisible({ timeout: 180_000 });
+      await expect(toast(page, "Finder is set up")).toBeVisible({ timeout: 180_000 });
 
       const after = await settingsOf(crm);
       const agent = after.studentAgentId!;
@@ -1084,7 +1084,7 @@ test.describe("Journey 14: Recruit's page — setup", () => {
       await expect(tabs(page).getByRole("tab")).toHaveText(TABS, { timeout: 30_000 });
       const log = setupLog(page);
       await expect(log.getByRole("listitem").first()).toHaveText(`Made the agent ${agent}.`);
-      await expect(log).toContainText("Gave it recruit’s prompt and settings.");
+      await expect(log).toContainText("Gave it finder’s prompt and settings.");
       await expect(log).toContainText("Added the suggested prompts.");
       await expect(log.getByRole("listitem").last()).toHaveText(
         "Saved the setup for every member.",
@@ -1095,12 +1095,12 @@ test.describe("Journey 14: Recruit's page — setup", () => {
         expect(after.studentMcpServerId).toBeTruthy();
         const server = (await platform.servers()).find((s) => s.id === after.studentMcpServerId);
         expect(server?.url).toBe(endpointUrl(org));
-        expect(await platform.keyNames()).toContain("recruit-student-tools");
+        expect(await platform.keyNames()).toContain("finder-student-tools");
         await expect(log).toContainText("Made the tools’ key with the CRM User role.");
         await expect(log).toContainText("Put the key in the platform’s connection.");
         await expect(log).toContainText("Wired the tools to the agent.");
       } else await expect(log).toContainText(NO_TOOLS);
-      // The key went to the platform's connection; recruit keeps no key or token.
+      // The key went to the platform's connection; finder keeps no key or token.
       expect(Object.keys(after).filter((k) => /key|token|secret/i.test(k))).toEqual([]);
     } finally {
       await crm.settings({ institutionName: before.institutionName ?? null });
@@ -1121,22 +1121,22 @@ test.describe("Journey 14: Recruit's page — setup", () => {
       await page.route(POLICIES, (route) =>
         route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } }),
       );
-      // The platform's own Recruit keeps its key: the revoke before minting is answered here.
-      await page.route(/\/api\/core\/platform\/api-tokens\/recruit-student-tools/, (route) =>
+      // The platform's own Finder keeps its key: the revoke before minting is answered here.
+      await page.route(/\/api\/core\/platform\/api-tokens\/finder-student-tools/, (route) =>
         route.request().method() === "DELETE" ? route.fulfill({ status: 204 }) : route.continue(),
       );
       const made: string[] = [];
       page.on("request", (r) => {
         if (MADE.test(r.url())) made.push(r.url());
       });
-      await visit(page, recruitUrl(org));
-      await setupCard(page).getByRole("button", { name: "Set up Recruit", exact: true }).click();
+      await visit(page, finderUrl(org));
+      await setupCard(page).getByRole("button", { name: "Set up Finder", exact: true }).click();
       await expect(setupCard(page).getByRole("alert")).toContainText(NO_ROLES, {
         timeout: 60_000,
       });
       expect(made).toEqual([]);
       expect((await settingsOf(crm)).studentAgentId).toBeUndefined();
-      await expect(toast(page, "Recruit is set up")).toHaveCount(0);
+      await expect(toast(page, "Finder is set up")).toHaveCount(0);
     } finally {
       await page.unrouteAll({ behavior: "wait" });
       await restore();
@@ -1147,7 +1147,7 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     // Setup asks the endpoint as the page does; here the request is cut.
     test.use({ allowedConsoleErrors: [/\/api\/mcp\//] });
 
-    test("rec-23: when recruit's endpoint can't be reached over https Recruit is still made, answering from its sources, and the header reads “Answers questions only…”", async ({
+    test("rec-23: when finder's endpoint can't be reached over https Finder is still made, answering from its sources, and the header reads “Answers questions only…”", async ({
       page,
     }) => {
       const platform = await platformOf(page, org);
@@ -1166,7 +1166,7 @@ test.describe("Journey 14: Recruit's page — setup", () => {
       }
     });
 
-    test("rec-16: with its tools not connected Recruit only answers: it points to the page's form and the admissions office and never claims a booking or a save", async ({
+    test("rec-16: with its tools not connected Finder only answers: it points to the page's form and the admissions office and never claims a booking or a save", async ({
       page,
     }) => {
       const platform = await platformOf(page, org);
@@ -1188,24 +1188,24 @@ test.describe("Journey 14: Recruit's page — setup", () => {
   test("rec-24: with its tools connected the header reads “Answers questions, signs visitors up and hands over to a counselor.”", async ({
     page,
   }) => {
-    expect(HTTPS, "the platform connects Recruit's tools only at an https address").toBe(true);
+    expect(HTTPS, "the platform connects Finder's tools only at an https address").toBe(true);
     const platform = await platformOf(page, org);
-    const agent = await recruitOf(page, crm, org);
-    await visit(page, recruitUrl(org));
+    const agent = await finderOf(page, crm, org);
+    await visit(page, finderUrl(org));
     if (!(await settingsOf(crm)).studentMcpServerId) {
-      // A Recruit made where its endpoint couldn't be reached: running setup here connects it.
+      // A Finder made where its endpoint couldn't be reached: running setup here connects it.
       await main(page).getByRole("button", { name: "Run setup again" }).click();
-      await expect(toast(page, "Recruit re-synced")).toBeVisible({ timeout: 180_000 });
+      await expect(toast(page, "Finder re-synced")).toBeVisible({ timeout: 180_000 });
     }
     const server = (await settingsOf(crm)).studentMcpServerId;
     expect(serverIds((await platform.agent(agent)).mcp_servers)).toEqual([server]);
     await expect(main(page).getByText(TOOLS_ON, { exact: true })).toBeVisible({ timeout: 30_000 });
   });
 
-  test("rec-25: once set up Recruit is open to anonymous visitors and hidden from Explore, with safety on, no virtual machine, memory or sub-agents, its guardrail, greeting and starters, and its own endpoint as its only tool", async ({
+  test("rec-25: once set up Finder is open to anonymous visitors and hidden from Explore, with safety on, no virtual machine, memory or sub-agents, its guardrail, greeting and starters, and its own endpoint as its only tool", async ({
     page,
   }) => {
-    const agentId = await recruitOf(page, crm, org);
+    const agentId = await finderOf(page, crm, org);
     const platform = await platformOf(page, org);
     const agent = await platform.agent(agentId);
     expect(agent).toMatchObject({
@@ -1227,20 +1227,20 @@ test.describe("Journey 14: Recruit's page — setup", () => {
     expect(agent.tool_slugs ?? []).toEqual(server ? ["mcp"] : []);
   });
 
-  test("rec-37: Run setup again, whose tip warns that it gives a new key and puts back recruit's prompt and tools, re-syncs Recruit", async ({
+  test("rec-37: Run setup again, whose tip warns that it gives a new key and puts back finder's prompt and tools, re-syncs Finder", async ({
     page,
   }) => {
-    const agentId = await recruitOf(page, crm, org);
+    const agentId = await finderOf(page, crm, org);
     const platform = await platformOf(page, org);
     await platform.putAgent(agentId, { system_prompt: `E2E: an edited prompt ${run}` });
-    await visit(page, recruitUrl(org));
+    await visit(page, finderUrl(org));
     const again = main(page).getByRole("button", { name: "Run setup again" });
     await again.hover();
     await expect(
-      page.getByText("Gives Recruit a new key and puts back recruit’s prompt and tools"),
+      page.getByText("Gives Finder a new key and puts back finder’s prompt and tools"),
     ).toBeVisible();
     await again.click();
-    await expect(toast(page, "Recruit re-synced")).toBeVisible({ timeout: 180_000 });
+    await expect(toast(page, "Finder re-synced")).toBeVisible({ timeout: 180_000 });
     await expect(setupLog(page).getByRole("listitem").first()).toHaveText(
       `Agent ${agentId} is there: using it.`,
     );
@@ -1248,20 +1248,20 @@ test.describe("Journey 14: Recruit's page — setup", () => {
       await expect(setupLog(page)).toContainText("Made the tools’ key with the CRM User role.");
     const prompt = String((await platform.agent(agentId)).system_prompt ?? "");
     expect(prompt).not.toContain("E2E: an edited prompt");
-    expect(prompt).toMatch(/^You are the AI recruitment agent of /);
+    expect(prompt).toMatch(/^You are the AI admissions agent of /);
     expect((await settingsOf(crm)).studentAgentId).toBe(agentId);
   });
 });
 
-test.describe("Journey 14: Recruit's page — the tabs", () => {
+test.describe("Journey 14: Finder's page — the tabs", () => {
   async function openTab(page: Page, name: string) {
-    await recruitOf(page, crm, org);
-    await visit(page, recruitUrl(org));
+    await finderOf(page, crm, org);
+    await visit(page, finderUrl(org));
     await tab(page, name).click();
     await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
   }
 
-  test("rec-26: Recruit's tabs are Sources, Name and voice, AI notice, Guardrails, Model, Spend, Website, Handoffs and Channels, and on a phone they scroll sideways", async ({
+  test("rec-26: Finder's tabs are Sources, Name and voice, AI notice, Guardrails, Model, Spend, Website, Handoffs and Channels, and on a phone they scroll sideways", async ({
     page,
   }) => {
     await openTab(page, "Sources");
@@ -1299,7 +1299,7 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
     await upload.locator('input[type="file"]').setInputFiles({
       name: `e2e-catalog-${run}.txt`,
       mimeType: "text/plain",
-      buffer: Buffer.from(`E2E catalog ${run}: a placeholder document for recruit's journeys.`),
+      buffer: Buffer.from(`E2E catalog ${run}: a placeholder document for finder's journeys.`),
     });
     await upload.getByRole("button", { name: "Submit", exact: true }).click();
     await expect(toast(page, "Document has been queued for training")).toBeVisible({
@@ -1310,19 +1310,19 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
   test.describe("a setup that fails", () => {
     test.use({ allowedConsoleErrors: [/\/api\/ai-mentor\//] });
 
-    test("rec-28: saving “How should Recruit sound?” (1,500 characters at most) runs setup again with that voice and the school's name, and says “Saved” or what failed; the SDK's agent settings sit below", async ({
+    test("rec-28: saving “How should Finder sound?” (1,500 characters at most) runs setup again with that voice and the school's name, and says “Saved” or what failed; the SDK's agent settings sit below", async ({
       page,
     }) => {
-      const agentId = await recruitOf(page, crm, org);
+      const agentId = await finderOf(page, crm, org);
       const platform = await platformOf(page, org);
       const before = await settingsOf(crm);
       const institution = before.institutionName ?? (await institutionOf(crm, org));
       const voice = `E2E: warm, brief and plain; mention the open house ${run}.`;
       await openTab(page, "Name and voice");
-      const field = panel(page).getByLabel("How should Recruit sound?");
+      const field = panel(page).getByLabel("How should Finder sound?");
       const own = panel(page)
         .locator("section")
-        .filter({ has: page.getByLabel("How should Recruit sound?") });
+        .filter({ has: page.getByLabel("How should Finder sound?") });
       const save = own.getByRole("button", { name: "Save", exact: true });
       await expect(field).toHaveAttribute("maxlength", "1500");
       await expect(
@@ -1341,7 +1341,7 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
         await expect(saved(page)).toBeVisible({ timeout: 180_000 });
         expect((await settingsOf(crm)).studentVoice).toBe(voice);
         const prompt = String((await platform.agent(agentId)).system_prompt ?? "");
-        expect(prompt).toContain(`You are the AI recruitment agent of ${institution}.`);
+        expect(prompt).toContain(`You are the AI admissions agent of ${institution}.`);
         expect(prompt.endsWith(`## Voice\n${voice}`)).toBe(true);
 
         await page.route(AGENT_SETTINGS, (route) =>
@@ -1352,8 +1352,8 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
         await field.fill(`${voice} Again.`);
         await save.click();
         await expect(
-          main(page).getByRole("alert").filter({ hasText: "Giving it recruit’s prompt" }),
-        ).toHaveText("Giving it recruit’s prompt: E2E: no voice today.", { timeout: 60_000 });
+          main(page).getByRole("alert").filter({ hasText: "Giving it finder’s prompt" }),
+        ).toHaveText("Giving it finder’s prompt: E2E: no voice today.", { timeout: 60_000 });
       } finally {
         // Put back through the page, so the prompt follows the voice again.
         await page.unroute(AGENT_SETTINGS);
@@ -1402,10 +1402,10 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
       allowedConsoleErrors: allowConsole(PERMISSIONS, /iblFetchBaseQuery/, /status:? (of )?500\b/),
     });
 
-    // The frame's own question: it alone asks about the connectors too (components/recruit/agent-frame.tsx).
+    // The frame's own question: it alone asks about the connectors too (components/finder/agent-frame.tsx).
     const framesAsk = (route: Route) => (route.request().postData() ?? "").includes("/mcpservers/");
 
-    test("rec-30: the SDK tabs' buttons show only with the admin's grants on Recruit, and a grant read that fails says so", async ({
+    test("rec-30: the SDK tabs' buttons show only with the admin's grants on Finder, and a grant read that fails says so", async ({
       page,
     }) => {
       // Sources' Add Resource follows these grants; Guardrails' Edit, the agent's own field permissions.
@@ -1440,7 +1440,7 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
     });
   });
 
-  test("rec-31: Website's “Chat page” links to recruit's /chat/<platform>", async ({ page }) => {
+  test("rec-31: Website's “Chat page” links to finder's /chat/<platform>", async ({ page }) => {
     await openTab(page, "Website");
     const chat = `${APP_URL}/chat/${encodeURIComponent(org)}`;
     await expect(panel(page).getByRole("heading", { name: "Chat page" })).toBeVisible();
@@ -1539,13 +1539,13 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
   test("rec-35: Channels: Website Connected; Email through the school's connector, one approved message at a time, or Not connected with its hint; Text and Phone not available yet", async ({
     page,
   }) => {
-    await recruitOf(page, crm, org);
+    await finderOf(page, crm, org);
     const row = (name: string) =>
       panel(page)
         .getByRole("listitem")
         .filter({ has: page.getByText(name, { exact: true }) });
-    await seeSettings(page, (recruit) => {
-      recruit.mailConnector = { id: 1, name: "E2E Mail" };
+    await seeSettings(page, (finder) => {
+      finder.mailConnector = { id: 1, name: "E2E Mail" };
     });
     await openTab(page, "Channels");
     await expect(row("Website")).toContainText("Connected");
@@ -1554,8 +1554,8 @@ test.describe("Journey 14: Recruit's page — the tabs", () => {
     await expect(row("Phone")).toContainText("Not connected · Not available yet.");
 
     await page.unrouteAll({ behavior: "wait" });
-    await seeSettings(page, (recruit) => {
-      delete recruit.mailConnector;
+    await seeSettings(page, (finder) => {
+      delete finder.mailConnector;
     });
     await page.reload();
     await tab(page, "Channels").click();

@@ -34,7 +34,7 @@
 | Lint | the `lint` script run as `rtk proxy ./node_modules/.bin/oxlint --max-warnings 0`, because the Bash hook rewrites `pnpm lint` |
 | `pnpm format:check` | |
 | `pnpm copy:check` | the keys of contract `surfaces.md`; the address's, Copy's and Share the key's are used nowhere |
-| `pnpm test:coverage` | ≥ 95 % lines each on the ten `lib/` files touched: `lib/recruit/found.ts`, `lib/recruit/connectors.ts`, `lib/recruit/channel-connectors.ts`, `lib/recruit/org-settings.ts`, `lib/recruit/schedule.ts`, `lib/recruit/agent-setup.ts`, `lib/recruit/crm-app.ts`, `lib/recruit/follow-ups.ts`, `lib/mcp/tools.ts` and `lib/iblai/config.ts`; every channel's address within the platform's length; every tool description at most 1,024 characters, the finding tool's at 1,015; no route of recruit's server that takes a key (`server-shape.test.ts`) |
+| `pnpm test:coverage` | ≥ 95 % lines each on the ten `lib/` files touched: `lib/finder/found.ts`, `lib/finder/connectors.ts`, `lib/finder/channel-connectors.ts`, `lib/finder/org-settings.ts`, `lib/finder/schedule.ts`, `lib/finder/agent-setup.ts`, `lib/finder/crm-app.ts`, `lib/finder/follow-ups.ts`, `lib/mcp/tools.ts` and `lib/iblai/config.ts`; every channel's address within the platform's length; every tool description at most 1,024 characters, the finding tool's at 1,015; no route of finder's server that takes a key (`server-shape.test.ts`)          |
 | `pnpm e2e:coverage` | the `chan` and `web` journeys' 42 checkpoints registered under their prefixes |
 | `pnpm e2e:coverage --complete` | at the release: every checkpoint of each started spec, and the floors |
 | `pnpm build` | |
@@ -44,7 +44,7 @@
 Driven in Chrome through `claude --chrome`, one action at a time, on the throwaway platform
 against the build that would ship. The journey files hold the written steps; nothing runs them.
 Every record a journey makes is `E2E`-prefixed and swept, and every connector it makes is
-recruit's own, taken off the Chief of Staff after.
+finder's own, taken off the Chief of Staff after.
 
 **`chan`**
 
@@ -55,18 +55,18 @@ recruit's own, taken off the Chief of Staff after.
 | Admin | paste the stand-in's key, Connect Apify | "Apify connected · 4 channels on"; each row "On · N tools"; the field empty; the network shows the key in the platform's connection writes only | chan-02, chan-04, chan-15 |
 | Admin | switch X off; then on | "X is off", its tools gone from the Chief of Staff and the others untouched; "X is on · N tools", with no key asked | chan-07, chan-05 |
 | Admin | switch Web on, with no Firecrawl key | "Web is on · 3 tools" | chan-06 |
-| Admin | all five on; read the Chief of Staff's connectors on the platform | five of recruit's, one for each channel, and no refusal | chan-09 |
-| Admin | Disconnect, then Connect Apify again; switch Reddit off and on twice | still one connector of recruit's for each channel | chan-10 |
+| Admin | all five on; read the Chief of Staff's connectors on the platform | five of finder's, one for each channel, and no refusal  | chan-09 |
+| Admin | Disconnect, then Connect Apify again; switch Reddit off and on twice | still one connector of finder's for each channel  | chan-10 |
 | CRM User | ask the Chief of Staff what it can look on; start a saved search's Run now | it has the tools of the channels that are on, though the admin pasted the key | chan-13 |
 | script, then Admin | save two searches that tick Reddit; switch Reddit off | "2 saved searches look on Reddit. They will keep running and skip it."; after confirming, a Run now's closing line says Reddit was skipped | chan-08 |
 | Admin | Settings → Schedule, with Reddit off; then with every channel off | Channels offers the channels that are on, all ticked; then "Turn a channel on in Settings → Connectors first." and Save search disabled | chan-17 |
 | CRM User | with Reddit off, ask the Chief of Staff to look on Reddit | it says it has no tool for Reddit, and that an admin turns channels on in Settings → Connectors | chan-18 |
 | Admin | disconnect, then Connect Apify with the stand-in's third key, under which it lists Apify's four helpers and none of Instagram's scrapers | Instagram reads "Instagram isn’t on: it doesn’t list <its two scrapers>" and isn't on the Chief of Staff; the other three are on | chan-16 |
-| script, then Admin | with Reddit on, take recruit's Reddit connector off the Chief of Staff as the platform's own dialog would; open the card; switch Reddit off and on | "Reddit isn’t on: its connector isn’t on the Chief of Staff. Switch it off and on again."; opening the card wrote nothing; after off and on, "Reddit is on · N tools" | chan-21 |
-| script, then Admin | with X off, put recruit's X connector onto the Chief of Staff; open the card; switch X off | X's switch shows on with "X was switched off, but its connector is on the Chief of Staff. Switch it off to take it off."; opening the card wrote nothing; after the press the connector is off the Chief of Staff, and no check was asked | chan-22 |
-| script, then Admin | with Apify connected, delete recruit's YouTube connector in the platform's list; open the card; Replace key with the stand-in's key | YouTube reads "Replace the Apify key to turn this on" and its switch asks for no key; after Replace key, YouTube is on and the platform's list holds one of recruit's for each channel | chan-23 |
+| script, then Admin | with Reddit on, take finder's Reddit connector off the Chief of Staff as the platform's own dialog would; open the card; switch Reddit off and on  | "Reddit isn’t on: its connector isn’t on the Chief of Staff. Switch it off and on again."; opening the card wrote nothing; after off and on, "Reddit is on · N tools" | chan-21 |
+| script, then Admin | with X off, put finder's X connector onto the Chief of Staff; open the card; switch X off  | X's switch shows on with "X was switched off, but its connector is on the Chief of Staff. Switch it off to take it off."; opening the card wrote nothing; after the press the connector is off the Chief of Staff, and no check was asked | chan-22 |
+| script, then Admin | with Apify connected, delete finder's YouTube connector in the platform's list; open the card; Replace key with the stand-in's key  | YouTube reads "Replace the Apify key to turn this on" and its switch asks for no key; after Replace key, YouTube is on and the platform's list holds one of finder's for each channel  | chan-23 |
 | script | with Reddit off and Instagram on, call the finding tool with one person on each | the one on Reddit refused and counted, "Reddit is switched off in Settings → Connectors."; the one on Instagram kept | chan-24 |
-| script, then Admin | put "E2E Apify stand-in", the connector `pnpm e2e:accounts` registered by hand, onto the Chief of Staff | named as not set up by recruit, with conn-09's warning; unchanged after every press on the card | chan-14 |
+| script, then Admin | put "E2E Apify stand-in", the connector `pnpm e2e:accounts` registered by hand, onto the Chief of Staff | named as not set up by finder, with conn-09's warning; unchanged after every press on the card  | chan-14 |
 | Admin | paste the stand-in's Firecrawl key, Add key; then Replace key; then Remove key | "Firecrawl key added", the note on what a key adds, the field empty; the same connector throughout; "Firecrawl key removed", Web still "On · 3 tools" | chan-19, chan-20 |
 | Admin | Replace key (Apify) with a second known key | every one of the four takes it: each call the stand-in records from then on carries the second key | chan-11 |
 | Admin | Disconnect | "Apify disconnected"; the four rows read "Connect Apify to turn this on" with their switches as they were; Web as it was; with Web off too, the Chief of Staff says no connector is there | chan-12 |
@@ -112,7 +112,7 @@ row says otherwise:
   connector's key by other reads.
 
 **After each journey**, `chan` and `web` alike, every `E2E` search is deleted, both keys are
-removed, recruit's connectors are taken off the Chief of Staff, and the switches are put back to
+removed, finder's connectors are taken off the Chief of Staff, and the switches are put back to
 their first positions by unsetting `channels`: the earlier journeys that call the finding tool by
 script (find-05, find-08, find-10, find-19 among them) propose people on the four social
 channels and would be refused with a switch left off.

@@ -11,7 +11,7 @@ import { crmOf, type Crm } from "../fixtures/crm";
 import { change, chiefOf } from "../fixtures/agents";
 import { BASIS, candidate, keptStudent } from "../fixtures/found";
 import { inShell, openedOutside } from "../fixtures/shell";
-import { defaultFunnel, recruitOf, recruitTurns } from "../fixtures/visitor";
+import { defaultFunnel, finderOf, finderTurns } from "../fixtures/visitor";
 import { APP, APP_HOST, MAIN, home, landOnHome } from "../fixtures/session";
 import { REPEAT_WINDOW_MS } from "../../lib/iblai/credits";
 
@@ -31,7 +31,7 @@ const TRIAL_TOAST = "You've run out of your free trial credits. Pick a plan to c
 const ADVERTISED_TOAST = "Your organization has run out of credits. Pick a plan to continue.";
 const RESTRICTED = "This action requires a subscription which happens outside the app";
 const PLATFORM_SUPPORT = "e2e-support@example.edu";
-const PLAN_FAILED = "Recruit couldn’t read this platform’s plan. Try again in a moment.";
+const PLAN_FAILED = "Finder couldn’t read this platform’s plan. Try again in a moment.";
 
 const at = (org: string, path = "") => `${APP_HOST}${home(org)}${path}`;
 const toast = (page: Page, text: string) =>
@@ -218,7 +218,7 @@ async function settle(page: Page, url: string) {
   }
 }
 
-/** Another refusal, as recruit's own calls hand one to the page's handler. */
+/** Another refusal, as finder's own calls hand one to the page's handler. */
 const refuseAgain = (page: Page) =>
   page.evaluate(() =>
     document.dispatchEvent(
@@ -361,7 +361,7 @@ test.describe("Journey 38: Out of credits — an admin behind a paywall (US1)", 
       ).toHaveAttribute("aria-current", "page");
     } finally {
       // The mode is kept per platform: leave the admin in Admin mode for the journeys after.
-      await page.evaluate((key) => localStorage.removeItem(`recruit:user-mode:${key}`), org);
+      await page.evaluate((key) => localStorage.removeItem(`finder:user-mode:${key}`), org);
     }
   });
 
@@ -423,10 +423,10 @@ test.describe("Journey 38: Out of credits — an admin with no paywall (US1)", (
 });
 
 test.describe("Journey 38: Out of credits — refusals outside the chat (US2)", () => {
-  test.describe("recruit's own agent calls", () => {
+  test.describe("finder's own agent calls", () => {
     test.use({ allowedConsoleErrors: [/status of 402 .*\/sessions\//] });
 
-    test("cred-08: a refusal of recruit’s own agent calls (a page draft, an enrichment) keeps its local error and opens the role’s next step once", async ({
+    test("cred-08: a refusal of finder’s own agent calls (a page draft, an enrichment) keeps its local error and opens the role’s next step once", async ({
       page,
     }) => {
       test.slow();
@@ -436,7 +436,7 @@ test.describe("Journey 38: Out of credits — refusals outside the chat (US2)", 
       const org = await landOnHome(page);
       const crm = await crmOf(page, org);
       await chiefOf(page, crm, org);
-      await recruitOf(page, crm, org);
+      await finderOf(page, crm, org);
       await defaultFunnel(crm);
       // Why the school may write: Enrich asks nothing of the platform without it.
       const restoreBasis = await change(crm, { foundBasis: BASIS });
@@ -458,7 +458,7 @@ test.describe("Journey 38: Out of credits — refusals outside the chat (US2)", 
 
         // A page draft: the conversation starts and the socket refuses the turn.
         await page.unroute(SESSIONS);
-        await recruitTurns(page, { error: NO_CREDITS, status: 402 });
+        await finderTurns(page, { error: NO_CREDITS, status: 402 });
         await page.goto(at(org, "/landing-pages?new=1"));
         const dialog = page.getByRole("dialog", { name: "New landing page" });
         await dialog
@@ -466,7 +466,7 @@ test.describe("Journey 38: Out of credits — refusals outside the chat (US2)", 
           .fill("E2E: an open house in March.");
         await dialog.getByRole("button", { name: "Draft the page" }).click({ timeout: 60_000 });
         await expect(
-          toast(page, "Recruit could not draft this page. The platform refused the request."),
+          toast(page, "Finder could not draft this page. The platform refused the request."),
         ).toBeVisible({ timeout: 60_000 });
         await expect(
           card(page, "premium").getByRole("button", { name: "Current Plan" }),
@@ -531,13 +531,13 @@ test.describe("Journey 38: Out of credits — refusals outside the chat (US2)", 
       await billing(page, () => PRO);
       await plans(page);
       const org = await landOnHome(page);
-      await recruitOf(page, await crmOf(page, org), org);
+      await finderOf(page, await crmOf(page, org), org);
       await page.route(TRAIN, (route) =>
         route.request().method() === "POST"
           ? route.fulfill({ status: 402, json: { error: NO_CREDITS } })
           : route.continue(),
       );
-      await page.goto(at(org, "/recruit"));
+      await page.goto(at(org, "/finder"));
       const main = page.locator("#main-content");
       await main.getByRole("tab", { name: "Sources", exact: true }).click({ timeout: 60_000 });
       await expect(main.getByRole("heading", { name: "Datasets", exact: true })).toBeVisible({

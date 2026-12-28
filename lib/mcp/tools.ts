@@ -1,8 +1,8 @@
 /**
  * The Chief of Staff's 28 tools (FR-153; contracts/tool-endpoints.md): what the agent looks up and
- * changes in recruit's records, with the key the platform presents, through the same CRM resources
+ * changes in finder's records, with the key the platform presents, through the same CRM resources
  * the screens use. Lists ask the platform's filters, order and paging; none deletes, merges, sends
- * or publishes. Importable in the browser: Settings lists the tools from `RECRUIT_TOOLS`.
+ * or publishes. Importable in the browser: Settings lists the tools from `FINDER_TOOLS`.
  */
 import { SCHOOL_TYPES } from "@/components/crm/organizations/school-type";
 import { isAutoStageNote } from "@/lib/crm/activities";
@@ -25,14 +25,14 @@ import {
   type WebForm,
   type WebFormSubmission,
 } from "@/lib/crm/types";
-import { applicationFields, applicationTitle } from "@/lib/recruit/admissions";
+import { applicationFields, applicationTitle } from "@/lib/finder/admissions";
 import {
   ENTRY_TYPES,
   RESIDENCIES,
   metaPatch,
   prospectFields,
   type Metadata,
-} from "@/lib/recruit/fields";
+} from "@/lib/finder/fields";
 import {
   addedLine,
   bookedEvent,
@@ -42,7 +42,7 @@ import {
   handoffOf,
   withLine,
   type Channel,
-} from "@/lib/recruit/follow-ups";
+} from "@/lib/finder/follow-ups";
 import {
   CHANNELS,
   DM_MAX,
@@ -64,7 +64,7 @@ import {
   shortlistOf,
   uniqueIdOf,
   type FoundCandidate,
-} from "@/lib/recruit/found";
+} from "@/lib/finder/found";
 import {
   eventProblems,
   fromWebForm,
@@ -76,8 +76,8 @@ import {
   wallTime,
   zonedInstant,
   type LandingPage,
-} from "@/lib/recruit/landing-pages";
-import { channelOn, cleanOrigins } from "@/lib/recruit/org-settings";
+} from "@/lib/finder/landing-pages";
+import { channelOn, cleanOrigins } from "@/lib/finder/org-settings";
 import {
   MAX_DUE,
   OVERDUE_DAYS,
@@ -92,14 +92,14 @@ import {
   type EventSignUps,
   type Need,
   type NeedsInput,
-} from "@/lib/recruit/outreach";
-import { lifecycleLabel } from "@/lib/recruit/vocabulary";
+} from "@/lib/finder/outreach";
+import { lifecycleLabel } from "@/lib/finder/vocabulary";
 import messages from "@/messages/en.json";
 import type { Crm, Platform } from "./platform";
 import { describeError, errorResult, type ToolDefinition } from "./protocol";
 
 export interface ToolContext extends Platform {
-  /** Recruit's address, for page links. */
+  /** Finder's address, for page links. */
   appUrl: string;
 }
 
@@ -458,7 +458,7 @@ async function expireShortlists(ctx: ToolContext, now: Date): Promise<void> {
   }
 }
 
-/** The host of the first link in `text` not on recruit's pages or the school's sites; "" when none (FR-178). */
+/** The host of the first link in `text` not on finder's pages or the school's sites; "" when none (FR-178). */
 // ponytail: any word.word ending in 2 to 24 letters reads as a site, so "brochure.pdf" is refused too.
 function foreignLink(text: string, ctx: ToolContext): string {
   const allowed = new Set(
@@ -489,12 +489,12 @@ const NO_ADDRESS =
 
 const T = <A extends ToolDefinition<ToolContext>>(t: A) => t;
 
-export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
+export const FINDER_TOOLS: ToolDefinition<ToolContext>[] = [
   // ------------------------------------------------------------ the brief
   T({
     name: "daily_brief",
     description:
-      "The morning brief for the recruitment team: open applications by funnel stage, work due today and overdue, inquiries in the last 7 days, applications stale past their funnel's threshold, and decision deadlines in the next 14 days. Call this first when asked how things are going, what needs attention, or for a summary. Today is the school's day in its time zone, else UTC.",
+      "The morning brief for the outreach team: open applications by funnel stage, work due today and overdue, inquiries in the last 7 days, applications stale past their funnel's threshold, and decision deadlines in the next 14 days. Call this first when asked how things are going, what needs attention, or for a summary. Today is the school's day in its time zone, else UTC.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Daily brief", readOnlyHint: true },
     handler: async (_args, ctx) => {
@@ -611,7 +611,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "get_prospect",
     description:
-      "Everything about one prospect: profile and recruitment fields, Do not contact and email consent, their applications with stage, and their 30 latest activities (calls, visits, notes, tasks).",
+      "Everything about one prospect: profile and admissions fields, Do not contact and email consent, their applications with stage, and their 30 latest activities (calls, visits, notes, tasks).",
     inputSchema: {
       type: "object",
       properties: { prospect_id: { type: "string", description: "Id from search_prospects." } },
@@ -722,7 +722,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "update_prospect",
     description:
-      "Change a prospect's details: contact info, lifecycle stage, counselor, intended program, school, or a recruitment field (graduation_year, entry_term, entry_type, residency, gpa, city, state, country, parent_name, parent_email). Only the fields you pass change. Do not contact, email and SMS consent, where someone was found and their conversations are set by a person only, and refused.",
+      "Change a prospect's details: contact info, lifecycle stage, counselor, intended program, school, or an admissions field (graduation_year, entry_term, entry_type, residency, gpa, city, state, country, parent_name, parent_email). Only the fields you pass change. Do not contact, email and SMS consent, where someone was found and their conversations are set by a person only, and refused.",
     inputSchema: {
       type: "object",
       properties: {
@@ -736,7 +736,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
         counselor_id: { type: ["integer", "null"] },
         fields: {
           type: "object",
-          description: 'Recruitment fields to set; null or "" clears one.',
+          description: 'Admissions fields to set; null or "" clears one.',
           additionalProperties: true,
         },
       },
@@ -1046,7 +1046,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
         enrolled: true,
         application: dealView(deal),
         // Whatever the student's status: only a person's press invites (FR-A15).
-        sis: "No invitation sent: a person invites the student into the SIS from the application in recruit.",
+        sis: "No invitation sent: a person invites the student into the SIS from the application in finder.",
       };
     },
   }),
@@ -1334,7 +1334,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "list_landing_pages",
     description:
-      "Recruit's landing pages (inquiry, event and taster-course pages), most recently changed first, with their addresses, whether they are published, an event's start and how many sign-ups each has. Every sign-up becomes a prospect, with an application when the page opens one.",
+      "Finder's landing pages (inquiry, event and taster-course pages), most recently changed first, with their addresses, whether they are published, an event's start and how many sign-ups each has. Every sign-up becomes a prospect, with an application when the page opens one.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1589,7 +1589,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
       const link = (slug: string, d: Need) => {
         const url = new URL(landingPageUrl(ctx.org, slug, ctx.appUrl));
         url.search = new URLSearchParams({
-          utm_source: foundOf(people.get(d.person) ?? {})?.platform ?? "recruit",
+          utm_source: foundOf(people.get(d.person) ?? {})?.platform ?? "finder",
           utm_medium: d.channel,
           utm_content: d.person,
         }).toString();
@@ -1630,7 +1630,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   T({
     name: "queue_message",
     description:
-      "Put an email, a text or a message on a social channel (dm) for a prospect in the queue under Needs you, where a person reviews and sends it. You send nothing yourself. Refused when the prospect asked not to be contacted, has no address for the channel, gave no consent to email or did not ask for texts; when they already have a message waiting (except a confirmation or reminder for an event they signed up for and have none of); within 7 days of the last message to them; once the agents reached the platform's daily allowance of drafts; for an email or a text to a student found on a social channel, and a text to anyone found; for a dm to anyone not found on a social channel or found where there are no direct messages (YouTube), to anyone who already had one, or longer than 900 characters with the line added at its foot; for a record a merge retired; and when a link in the subject or the message, bare domains included, is not on recruit's pages or the school's own sites. Never work around a refusal.",
+      "Put an email, a text or a message on a social channel (dm) for a prospect in the queue under Needs you, where a person reviews and sends it. You send nothing yourself. Refused when the prospect asked not to be contacted, has no address for the channel, gave no consent to email or did not ask for texts; when they already have a message waiting (except a confirmation or reminder for an event they signed up for and have none of); within 7 days of the last message to them; once the agents reached the platform's daily allowance of drafts; for an email or a text to a student found on a social channel, and a text to anyone found; for a dm to anyone not found on a social channel or found where there are no direct messages (YouTube), to anyone who already had one, or longer than 900 characters with the line added at its foot; for a record a merge retired; and when a link in the subject or the message, bare domains included, is not on finder's pages or the school's own sites. Never work around a refusal.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1666,7 +1666,7 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
       const foreign = foreignLink(`${str(args.subject)}\n${str(args.body)}`, ctx);
       if (foreign)
         return errorResult(
-          `Not queued. The link to ${foreign} is not on recruit's pages or the school's own sites. Leave it out: a person can add it when they review the draft.`,
+          `Not queued. The link to ${foreign} is not on finder's pages or the school's own sites. Leave it out: a person can add it when they review the draft.`,
         );
       if (channel === "dm" && !found?.platform)
         return errorResult(
@@ -2201,10 +2201,10 @@ export const RECRUIT_TOOLS: ToolDefinition<ToolContext>[] = [
   }),
 ];
 
-export const RECRUIT_MCP_INFO = {
-  name: "iblai-recruit",
-  title: "ibl.ai/recruit",
+export const FINDER_MCP_INFO = {
+  name: "iblai-finder",
+  title: "ibl.ai/finder",
   version: "0.1.0",
   instructions:
-    "Tools over a school's recruitment records on the ibl.ai platform: prospects, schools, applications in admissions funnels, activities, tags, landing pages, outreach drafts and students found. Stage and funnel arguments are stable codes from list_funnels. Nothing here deletes, merges, sends or publishes.",
+    "Tools over a school's admissions records on the ibl.ai platform: prospects, schools, applications in admissions funnels, activities, tags, landing pages, outreach drafts and students found. Stage and funnel arguments are stable codes from list_funnels. Nothing here deletes, merges, sends or publishes.",
 };

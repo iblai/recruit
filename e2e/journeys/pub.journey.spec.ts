@@ -1,9 +1,9 @@
 /**
  * Journey 8 — Public pages (US6): a published landing page as a signed-out visitor gets it from
- * recruit's server, its form posting to the platform from the browser, the states of a page that
+ * finder's server, its form posting to the platform from the browser, the states of a page that
  * is not there, its link preview, and the community platform's sample. Pages, funnels and the
  * prospects a submission files are seeded or read through the platform as the admin, `E2E`-named
- * and swept after the run; recruit's settings a test sets are put back. The browser's own answers
+ * and swept after the run; finder's settings a test sets are put back. The browser's own answers
  * from the platform (a throttle, a failure, no connection) are stood in for at the network boundary.
  */
 import type { Locator, Page } from "@playwright/test";
@@ -24,8 +24,8 @@ import type {
   WebForm,
   WebFormSubmission,
 } from "../../lib/crm/types";
-import { choiceKey } from "../../lib/recruit/ad-tags";
-import { newLandingPage, toWebForm, type FormField } from "../../lib/recruit/landing-pages";
+import { choiceKey } from "../../lib/finder/ad-tags";
+import { newLandingPage, toWebForm, type FormField } from "../../lib/finder/landing-pages";
 
 // The visitor holds no session.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -170,7 +170,7 @@ test.describe("Journey 8: Public pages — the page", () => {
     await notice(pub(`e2e-no-such-platform-${run}`, "anything"));
     const draft = await crm.page(name("Hidden"), { published: false });
     await notice(pub(org, draft.slug));
-    // The CRM app's own page at an address recruit doesn't hold.
+    // The CRM app's own page at an address finder doesn't hold.
     const title = name("Other app");
     const other = await crm.call<WebForm>(
       "POST",
@@ -194,8 +194,8 @@ test.describe("Journey 8: Public pages — the page", () => {
   });
 
   test.fixme("pub-04: a platform that fails or throttles, with no answer kept from the last minute, reads “This page can’t load right now. Please try again in a few minutes.”, and no older copy is served", async () => {
-    // The public read runs on recruit's server, where a journey can't make a healthy platform
-    // fail; lib/recruit/public-page.ts's unit tests prove the state.
+    // The public read runs on finder's server, where a journey can't make a healthy platform
+    // fail; lib/finder/public-page.ts's unit tests prove the state.
   });
 
   test("pub-05: each question shows its label, a red * when required, its help and placeholder; dropdowns start at the placeholder or “Choose…”; Paragraph, Checkbox, School and Program take the full width", async ({
@@ -438,18 +438,18 @@ test.describe("Journey 8: Public pages — the page", () => {
   });
 
   test.describe("the chat", () => {
-    test("pub-27: once Recruit is set up a chat titled “Ask a question” sits under the copy, beside the form on a large screen, loading when it scrolls into view", async ({
+    test("pub-27: once Finder is set up a chat titled “Ask a question” sits under the copy, beside the form on a large screen, loading when it scrolls into view", async ({
       page,
     }) => {
       const it = await crm.page(name("Chat"));
-      // The chat's own page comes with Recruit (US10), not this journey: a blank page stands in.
+      // The chat's own page comes with Finder (US10), not this journey: a blank page stands in.
       await page.route(/\/chat\/[^/?]+\?page=/, (route) =>
         route.fulfill({
           contentType: "text/html",
           body: '<!doctype html><html lang="en"><title>Chat</title></html>',
         }),
       );
-      // A Recruit already set up is put back after.
+      // A Finder already set up is put back after.
       const restore = await change(crm, { studentAgentId: `e2e-${run}` });
       try {
         await page.setViewportSize({ width: 1440, height: 900 });
@@ -472,11 +472,11 @@ test.describe("Journey 8: Public pages — the page", () => {
     });
   });
 
-  test("pub-28: until Recruit is set up the page has no chat", async ({ page }) => {
-    // A kept answer may still hold pub-27's stand-in Recruit, whose chat must not load.
+  test("pub-28: until Finder is set up the page has no chat", async ({ page }) => {
+    // A kept answer may still hold pub-27's stand-in Finder, whose chat must not load.
     await withoutChat(page);
     const it = await crm.page(name("No chat"));
-    // A Recruit already set up is taken away for the visit, then put back.
+    // A Finder already set up is taken away for the visit, then put back.
     const restore = await change(crm, { studentAgentId: null });
     try {
       await openShowing(page, pub(org, it.slug), async () => {
@@ -493,7 +493,7 @@ test.describe("Journey 8: Public pages — the page", () => {
     page,
   }) => {
     const it = await crm.page(name("Embedded"), { headline: "Embedded here" });
-    // The school's page is public and recruit's on localhost: Chrome lets only a secure page it
+    // The school's page is public and finder's on localhost: Chrome lets only a secure page it
     // was allowed reach loopback.
     await page.context().grantPermissions(["local-network-access"]);
     const site = "https://school.e2e.test/";

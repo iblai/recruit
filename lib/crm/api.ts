@@ -21,8 +21,8 @@ import { staleWriteRefusal } from "@/lib/iblai/tenant-follow";
 import { retryThrottled, throttleWaitMs } from "@/lib/iblai/throttle";
 import { CRM_APP, SCOPE_MISSING, isOwnRecords } from "@/lib/crm/app";
 import { detailOf } from "@/lib/crm/detail";
-import { sampleSession, sampleVisitor } from "@/lib/recruit/sample/mode";
-import { NOT_FOUND, sampleResponse } from "@/lib/recruit/sample/respond";
+import { sampleSession, sampleVisitor } from "@/lib/finder/sample/mode";
+import { NOT_FOUND, sampleResponse } from "@/lib/finder/sample/respond";
 import messages from "@/messages/en.json";
 import type {
   Activity,
@@ -125,10 +125,10 @@ type Extra = Parameters<typeof rawBaseQuery>[2];
 
 const SCOPE_REFUSAL: FetchBaseQueryError = { status: "CUSTOM_ERROR", error: SCOPE_MISSING };
 
-// Each platform's answer for this visit, in memory only: undefined once it echoes recruit's scope.
+// Each platform's answer for this visit, in memory only: undefined once it echoes finder's scope.
 const scopeChecks = new Map<string, Promise<FetchBaseQueryError | undefined>>();
 
-/** Asks the platform, once a visit and before anything else, whether it keeps recruit's records apart. */
+/** Asks the platform, once a visit and before anything else, whether it keeps finder's records apart. */
 function scopeRefusal(platform: string, api: BaseQueryApi, extra: Extra) {
   let check = scopeChecks.get(platform);
   if (!check) {
@@ -148,7 +148,7 @@ function scopeRefusal(platform: string, api: BaseQueryApi, extra: Extra) {
   return check;
 }
 
-/** Recruit's records only: `app` on every request, each once the platform has confirmed the scope. */
+/** Finder's records only: `app` on every request, each once the platform has confirmed the scope. */
 async function scopedQuery(request: FetchArgs, api: BaseQueryApi, extra: Extra, platform: string) {
   const refusal = await scopeRefusal(platform, api, extra);
   if (refusal) return { error: refusal };

@@ -4,9 +4,9 @@ import {
   closedShortlist,
   tally,
   uniqueIdTaken,
-} from "@/components/recruit/needs-you/review";
+} from "@/components/finder/needs-you/review";
 import type { Activity, Person } from "@/lib/crm/types";
-import type { Shortlist } from "@/lib/recruit/found";
+import type { Shortlist } from "@/lib/finder/found";
 
 const draft = (id: number, follow_up: Record<string, unknown>, extra: Partial<Activity> = {}) =>
   ({

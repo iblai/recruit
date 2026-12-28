@@ -24,7 +24,7 @@ use {
 };
 
 // The URL scheme the sign-in returns on; must match tauri.conf.json and NEXT_PUBLIC_TAURI_CUSTOM_SCHEME.
-const AUTH_SCHEME: &str = "iblai-recruit";
+const AUTH_SCHEME: &str = "iblai-finder";
 // The auth app's own scheme: a sign-in completed inside the webview returns on it.
 const AUTH_APP_SCHEME: &str = "iblai-mentor";
 
@@ -905,7 +905,7 @@ pub fn run() {
                     "main",
                     tauri::WebviewUrl::App("index.html".into()),
                 )
-                .title("Recruit")
+                .title("Finder")
                 .inner_size(1200.0, 800.0)
                 .center()
                 .on_navigation(move |url| {
@@ -990,34 +990,34 @@ mod tests {
 
     #[test]
     fn a_sign_in_return_on_either_scheme_lands_on_the_app() {
-        let app = u("https://recruit.iblai.me/");
+        let app = u("https://finder.iblai.me/");
         let back = |s: &str| sign_in_return(&u(s), &app).map(|t| t.to_string());
         assert_eq!(
-            back("iblai-recruit:///sso-login-complete?redirect-path=/p/x?y=1&data=%7B%7D"),
+            back("iblai-finder:///sso-login-complete?redirect-path=/p/x?y=1&data=%7B%7D"),
             Some(
-                "https://recruit.iblai.me/sso-login-complete?redirect-path=/p/x?y=1&data=%7B%7D"
+                "https://finder.iblai.me/sso-login-complete?redirect-path=/p/x?y=1&data=%7B%7D"
                     .into()
             )
         );
         assert_eq!(
             back("iblai-mentor:///sso-login-complete?data=%7B%7D&redirect-path=/"),
-            Some("https://recruit.iblai.me/sso-login-complete?data=%7B%7D&redirect-path=/".into())
+            Some("https://finder.iblai.me/sso-login-complete?data=%7B%7D&redirect-path=/".into())
         );
         assert_eq!(
-            back("iblai-recruit://sso-login-complete?data=x"),
-            Some("https://recruit.iblai.me/sso-login-complete?data=x".into())
+            back("iblai-finder://sso-login-complete?data=x"),
+            Some("https://finder.iblai.me/sso-login-complete?data=x".into())
         );
         assert_eq!(
-            back("iblai-recruit:///mobile-sso-login?data=x"),
-            Some("https://recruit.iblai.me/mobile-sso-login?data=x".into())
+            back("iblai-finder:///mobile-sso-login?data=x"),
+            Some("https://finder.iblai.me/mobile-sso-login?data=x".into())
         );
         assert_eq!(
-            back("https://recruit.iblai.me/sso-login-complete?data=x"),
+            back("https://finder.iblai.me/sso-login-complete?data=x"),
             None
         );
         // nat-09: a deep link to anything but the sign-in returns is ignored.
-        assert_eq!(back("iblai-recruit:///settings?data=x"), None);
-        assert_eq!(back("iblai-recruit://?data=x"), None);
+        assert_eq!(back("iblai-finder:///settings?data=x"), None);
+        assert_eq!(back("iblai-finder://?data=x"), None);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 /**
  * Journey 41 — Instructions without tool lists (feature 006, US2): what setup and Re-sync give the
- * Chief of Staff and Recruit to start every chat from, which names no tool; that each agent still
+ * Chief of Staff and Finder to start every chat from, which names no tool; that each agent still
  * does what it did, in a live chat and on a run; and that an agent set up before keeps its old
  * instructions until an admin re-syncs it. Half of these wait for an agent's own reply. Records
  * are `E2E`-named and swept; instructions a test changes are put back by Re-sync.
@@ -20,7 +20,7 @@ import {
   toolless,
   type Platform,
 } from "../fixtures/agents";
-import { askChief, askRecruit, openChief } from "../fixtures/chats";
+import { askChief, askFinder, openChief } from "../fixtures/chats";
 import {
   BASIS,
   apifyStandIn,
@@ -35,25 +35,25 @@ import {
 } from "../fixtures/found";
 import { oldChiefInstructions } from "../fixtures/old-instructions";
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
-import { recruitOf } from "../fixtures/visitor";
+import { finderOf } from "../fixtures/visitor";
 import type { Activity, Paginated, Person } from "../../lib/crm/types";
 import { STUDENT_TOOLS } from "../../lib/mcp/student-tools";
-import { RECRUIT_TOOLS } from "../../lib/mcp/tools";
-import { firstSentence, studentPrompt, systemPrompt } from "../../lib/recruit/agent-setup";
-import { FINDING_ACTORS } from "../../lib/recruit/connectors";
-import { CHANNELS, PLATFORMS, lookGuide, shortlistOf } from "../../lib/recruit/found";
-import type { PageEvent } from "../../lib/recruit/landing-pages";
-import { findingPrompt } from "../../lib/recruit/schedule";
+import { FINDER_TOOLS } from "../../lib/mcp/tools";
+import { firstSentence, studentPrompt, systemPrompt } from "../../lib/finder/agent-setup";
+import { FINDING_ACTORS } from "../../lib/finder/connectors";
+import { CHANNELS, PLATFORMS, lookGuide, shortlistOf } from "../../lib/finder/found";
+import type { PageEvent } from "../../lib/finder/landing-pages";
+import { findingPrompt } from "../../lib/finder/schedule";
 
 const HTTPS = APP_URL.startsWith("https://");
 const DAY = 24 * 60 * 60 * 1000;
 const ZONE = "America/Chicago";
 const STARTED = "It starts within a minute; who it finds waits under Needs you.";
 const RESYNC_WARNING =
-  "Re-sync puts back recruit’s prompt, replacing one edited in the Agentic OS, and gives the agent a new key.";
+  "Re-sync puts back finder’s prompt, replacing one edited in the Agentic OS, and gives the agent a new key.";
 /** Every name an agent's instructions may not hold: both endpoints' tools, and each scraper both ways. */
 const TOOL_NAMES = [
-  ...RECRUIT_TOOLS.map((t) => t.name),
+  ...FINDER_TOOLS.map((t) => t.name),
   ...STUDENT_TOOLS.map((t) => t.name),
   ...FINDING_ACTORS.flatMap((actor) => [actor, actor.replace("/", "--")]),
 ];
@@ -66,7 +66,7 @@ const toast = (page: Page, text: string) =>
   page.locator("[data-sonner-toast]").filter({ hasText: text });
 const item = (list: Locator, text: string) => list.getByRole("listitem").filter({ hasText: text });
 const settingsUrl = (org: string, query = "") => `${APP_HOST}${home(org)}/settings${query}`;
-const recruitUrl = (org: string) => `${APP_HOST}${home(org)}/recruit`;
+const finderUrl = (org: string) => `${APP_HOST}${home(org)}/finder`;
 const chatUrl = (org: string) => `${APP_HOST}/chat/${enc(org)}`;
 
 const run = stamp();
@@ -87,12 +87,12 @@ test.afterAll(async ({ browser }) => {
   await sweep(browser);
 });
 
-/** Recruit's public chat as someone who isn't signed in, and what closes their window. */
+/** Finder's public chat as someone who isn't signed in, and what closes their window. */
 async function visitorChat(browser: Browser) {
   const context = await browser.newContext();
   const visitor = await context.newPage();
   await visitor.goto(chatUrl(org));
-  await expect(visitor.getByText(/^Hi, I’m Recruit\b/)).toBeVisible({ timeout: 60_000 });
+  await expect(visitor.getByText(/^Hi, I’m Finder\b/)).toBeVisible({ timeout: 60_000 });
   return { visitor, close: () => context.close() };
 }
 
@@ -100,7 +100,7 @@ async function visitorChat(browser: Browser) {
 const told = async (platform: Platform, agent: string) =>
   String((await platform.agent(agent)).system_prompt ?? "");
 
-/** Re-sync the Chief of Staff from its Settings tab, with recruit's instructions put back. */
+/** Re-sync the Chief of Staff from its Settings tab, with finder's instructions put back. */
 async function resyncChief(page: Page) {
   await visit(page, settingsUrl(org, "?tab=agent"));
   const setup = region(page, "Re-sync");
@@ -110,7 +110,7 @@ async function resyncChief(page: Page) {
 }
 
 test.describe("Journey 41: what setup tells the agents", () => {
-  test("prm-01: the Chief of Staff set up or re-synced holds instructions that name none of its tools, recruit’s or a connector’s, and are under half as long as before this feature", async ({
+  test("prm-01: the Chief of Staff set up or re-synced holds instructions that name none of its tools, finder’s or a connector’s, and are under half as long as before this feature", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
@@ -124,21 +124,21 @@ test.describe("Journey 41: what setup tells the agents", () => {
     expect(prompt.length).toBeLessThan(5555);
   });
 
-  test("prm-02: Recruit set up or re-synced holds instructions that name none of its tools and hold no list of them", async ({
+  test("prm-02: Finder set up or re-synced holds instructions that name none of its tools and hold no list of them", async ({
     page,
   }) => {
-    const agent = await recruitOf(page, crm, org);
+    const agent = await finderOf(page, crm, org);
     const platform = await platformOf(page, org);
-    await visit(page, recruitUrl(org));
+    await visit(page, finderUrl(org));
     await main(page).getByRole("button", { name: "Run setup again" }).click();
-    await expect(toast(page, "Recruit re-synced")).toBeVisible({ timeout: 180_000 });
+    await expect(toast(page, "Finder re-synced")).toBeVisible({ timeout: 180_000 });
     const prompt = await told(platform, agent);
     const settings = await settingsOf(crm);
     expect(prompt).toBe(studentPrompt(await institutionOf(crm, org), settings.studentVoice ?? ""));
     for (const tool of TOOL_NAMES) expect(prompt).not.toContain(tool);
   });
 
-  test("prm-07: how to look on each channel reaches the Chief of Staff with a search’s request or from recruit’s own finding tool, never from its standing instructions", async ({
+  test("prm-07: how to look on each channel reaches the Chief of Staff with a search’s request or from finder’s own finding tool, never from its standing instructions", async ({
     page,
   }) => {
     const agent = await chiefOf(page, crm, org);
@@ -161,7 +161,7 @@ test.describe("Journey 41: what setup tells the agents", () => {
       // Neither agent's instructions do.
       const instructions = [
         await told(platform, agent),
-        await told(platform, await recruitOf(page, crm, org)),
+        await told(platform, await finderOf(page, crm, org)),
       ];
       for (const text of instructions)
         for (const p of PLATFORMS) expect(text).not.toContain(CHANNELS[p].look);
@@ -179,8 +179,8 @@ test.describe("Journey 41: what setup tells the agents", () => {
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
     await expect(rows).toHaveCount(28, { timeout: 30_000 });
-    await expect(rows.locator("td:nth-child(1)")).toHaveText(RECRUIT_TOOLS.map((t) => t.name));
-    await expect(rows.locator("td:nth-child(2)")).toHaveText(RECRUIT_TOOLS.map(firstSentence));
+    await expect(rows.locator("td:nth-child(1)")).toHaveText(FINDER_TOOLS.map((t) => t.name));
+    await expect(rows.locator("td:nth-child(2)")).toHaveText(FINDER_TOOLS.map(firstSentence));
     // The one sentence this feature changed.
     await expect(
       rows.filter({ hasText: "shortlist_found_students" }).locator("td:nth-child(2)"),
@@ -197,10 +197,10 @@ test.describe("Journey 41: the agents do what they did", () => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
-    await recruitOf(page, crm, org);
+    await finderOf(page, crm, org);
     const member = await pageAs("member");
     await landOnHome(member);
     await openChief(member, org, agent);
@@ -213,8 +213,8 @@ test.describe("Journey 41: the agents do what they did", () => {
 
     const { visitor, close } = await visitorChat(browser);
     try {
-      const recruit = await askRecruit(visitor, "E2E: what can you do for me here?");
-      expect(recruit).toMatch(/visit|event|counselor|contact|question/i);
+      const finder = await askFinder(visitor, "E2E: what can you do for me here?");
+      expect(finder).toMatch(/visit|event|counselor|contact|question/i);
     } finally {
       await close();
     }
@@ -227,7 +227,7 @@ test.describe("Journey 41: the agents do what they did", () => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const restore = await change(crm, { foundBasis: BASIS, dailyDrafts: 500 });
@@ -261,16 +261,16 @@ test.describe("Journey 41: the agents do what they did", () => {
     }
   });
 
-  test("prm-05: a visitor who asks Recruit to sign them up for a visit is booked through its tool, the sign-up linked to the conversation it came from, and told what happened", async ({
+  test("prm-05: a visitor who asks Finder to sign them up for a visit is booked through its tool, the sign-up linked to the conversation it came from, and told what happened", async ({
     page,
     browser,
   }) => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
-    await recruitOf(page, crm, org);
+    await finderOf(page, crm, org);
     const event: PageEvent = {
       startsAt: new Date(Date.now() + 10 * DAY).toISOString(),
       timeZone: "UTC",
@@ -284,7 +284,7 @@ test.describe("Journey 41: the agents do what they did", () => {
         .results;
     const { visitor, close } = await visitorChat(browser);
     try {
-      const reply = await askRecruit(
+      const reply = await askFinder(
         visitor,
         `Please sign me up for “${title}”. I am E2E Visitor ${run}, ${email}.`,
       );
@@ -325,7 +325,7 @@ test.describe("Journey 41: the agents do what they did", () => {
     // Setup asks the endpoint as the page does; here the request is cut.
     test.use({ allowedConsoleErrors: [/\/api\/mcp\//] });
 
-    test("prm-06: where Recruit’s tools aren’t connected the same instructions hold: it signs nobody up and saves nothing, says so, and points to the page’s form or the admissions office", async ({
+    test("prm-06: where Finder’s tools aren’t connected the same instructions hold: it signs nobody up and saves nothing, says so, and points to the page’s form or the admissions office", async ({
       page,
       browser,
     }) => {
@@ -337,7 +337,7 @@ test.describe("Journey 41: the agents do what they did", () => {
         expect(await told(platform, made.agentId)).toBe(studentPrompt(made.institution, ""));
         const { visitor, close } = await visitorChat(browser);
         try {
-          const reply = await askRecruit(
+          const reply = await askFinder(
             visitor,
             `Please sign me up for your next visit day. I am E2E Visitor ${run}.`,
           );
@@ -360,7 +360,7 @@ test.describe("Journey 41: the agents do what they did", () => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);
@@ -379,19 +379,19 @@ test.describe("Journey 41: the agents do what they did", () => {
       // Nothing changed them meanwhile.
       expect(await told(platform, agent)).toBe(before);
     } finally {
-      // The warning, then recruit's own text again.
+      // The warning, then finder's own text again.
       await resyncChief(page);
     }
     expect(await told(platform, agent)).toBe(systemPrompt(institution));
   });
 
-  test("prm-10: a search saved before this feature still proposes a shortlist once the Chief of Staff is re-synced: how to look reaches the run from recruit’s own finding tool", async ({
+  test("prm-10: a search saved before this feature still proposes a shortlist once the Chief of Staff is re-synced: how to look reaches the run from finder’s own finding tool", async ({
     page,
   }) => {
     test.setTimeout(900_000);
     expect(
       HTTPS,
-      "the platform calls recruit's tools over https: run against an https APP_HOST",
+      "the platform calls finder's tools over https: run against an https APP_HOST",
     ).toBe(true);
     const agent = await chiefOf(page, crm, org);
     const platform = await platformOf(page, org);

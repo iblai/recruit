@@ -22,7 +22,7 @@ const GO_TO = [
 const ADMIN_GO_TO = [
   ["Conversations", "/conversations"],
   ["Scoreboard", "/scoreboard"],
-  ["Recruit", "/recruit"],
+  ["Finder", "/finder"],
   ["Settings", "/settings"],
 ] as const;
 
@@ -38,7 +38,7 @@ const input = (page: Page) =>
 const option = (page: Page, name: string | RegExp) =>
   palette(page).getByRole("option", { name, exact: typeof name === "string" });
 
-/** Opens recruit on the account's own platform, on a page of the shell; returns the platform. */
+/** Opens finder on the account's own platform, on a page of the shell; returns the platform. */
 async function gotoShell(page: Page): Promise<string> {
   await page.goto(APP_HOST);
   await page.waitForURL((url) => /^\/platform\/[^/]+\/?$/.test(url.pathname), { timeout: 60_000 });
@@ -103,12 +103,12 @@ test.describe("Journey 3: Command palette", () => {
         id: `e2e-person-${i}`,
         name: `E2E Pal Person ${i}`,
         primary_email: `e2e-pal-${i}@example.edu`,
-        app: "recruit",
+        app: "finder",
       })),
       organizations: six((i) => ({
         id: `e2e-school-${i}`,
         name: `E2E Pal School ${i}`,
-        app: "recruit",
+        app: "finder",
       })),
       deals: six((i) => ({
         id: 9000 + i,
@@ -116,7 +116,7 @@ test.describe("Journey 3: Command palette", () => {
         status: "open",
         lead_value: "18500.00",
         currency: "USD",
-        app: "recruit",
+        app: "finder",
       })),
     }));
     await gotoShell(page);
@@ -126,7 +126,7 @@ test.describe("Journey 3: Command palette", () => {
     await expect(option(page, /E2E Pal Person 5/)).toBeVisible({ timeout: 15_000 });
     expect(asked.map((u) => u.searchParams.get("q"))).toEqual(["E2E Pal"]);
     expect(asked[0].searchParams.get("limit")).toBe("6");
-    expect(asked[0].searchParams.get("app")).toBe("recruit");
+    expect(asked[0].searchParams.get("app")).toBe("finder");
     const group = (name: string) => palette(page).getByRole("group", { name });
     await expect(group("Prospects").getByRole("option")).toHaveCount(6);
     await expect(group("Schools").getByRole("option")).toHaveCount(6);
@@ -187,7 +187,7 @@ test.describe("Journey 3: Command palette", () => {
     }
   });
 
-  test("pal-06: Conversations, Scoreboard, Recruit and Settings are offered only to those who may open them", async ({
+  test("pal-06: Conversations, Scoreboard, Finder and Settings are offered only to those who may open them", async ({
     page,
     pageAs,
   }) => {
@@ -220,7 +220,7 @@ test.describe("Journey 3: Command palette", () => {
   }) => {
     await stubSearch(
       page,
-      (q) => ({ persons: [{ id: `e2e-${q}`, name: `E2E ${q} Person`, app: "recruit" }] }),
+      (q) => ({ persons: [{ id: `e2e-${q}`, name: `E2E ${q} Person`, app: "finder" }] }),
       (q) => (q === "beta" ? 3_000 : 0),
     );
     await gotoShell(page);

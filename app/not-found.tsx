@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { ErrorNotice } from "@/components/error-notice";
 import { buttonVariants } from "@/components/ui/button";
 
-/** An address that matches no page: recruit's notice, on its own (err-06). */
+/** An address that matches no page: finder's notice, on its own (err-06). */
 export default async function NotFound() {
   const t = await getTranslations("errors");
   return (

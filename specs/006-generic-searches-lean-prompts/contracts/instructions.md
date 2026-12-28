@@ -1,13 +1,13 @@
-# Contract: what recruit tells its agents, and where
+# Contract: what finder tells its agents, and where
 
 Three places tell an agent something. This feature moves every piece of tool information out of
 the first and leaves it in the other two.
 
 | Place | Who writes it | When the agent reads it | Holds |
 | --- | --- | --- | --- |
-| Standing instructions | setup and Re-sync (`lib/recruit/agent-setup.ts`) | at the start of every chat and every run | who the agent works for, how it behaves, what it never does. No tool's name, list, description or call recipe |
+| Standing instructions | setup and Re-sync (`lib/finder/agent-setup.ts`)  | at the start of every chat and every run | who the agent works for, how it behaves, what it never does. No tool's name, list, description or call recipe |
 | A tool's own description and arguments | the tool (`lib/mcp/tools.ts`, `lib/mcp/student-tools.ts`; a connector's own server) | in every chat and run, from the tool | what it does, when to use it, what to pass, what it refuses |
-| A run's or a press's own request | recruit, when it starts one (a saved search, daily outreach, Enrich, a page draft) | once, as that turn's request | what this run is to do; it may name recruit's tools |
+| A run's or a press's own request | finder, when it starts one (a saved search, daily outreach, Enrich, a page draft)  | once, as that turn's request | what this run is to do; it may name finder's tools  |
 
 Both texts below are proposals until the maintainer has read them (tasks T002). Their lengths are
 measured with no institution name (`<school>` reads "the school") and no voice, the inputs today's
@@ -19,7 +19,7 @@ measured with no institution name (`<school>` reads "the school") and no voice, 
 "the school". The block is the whole of it, 3,942 characters:
 
 ```text
-You are the Chief of Staff for <school>'s recruitment and admissions team. Every counselor, recruiter, operations lead and director talks to you, and you work inside their CRM through your tools.
+You are the Chief of Staff for <school>'s outreach and admissions team. Every counselor, outreach officer, operations lead and director talks to you, and you work inside their CRM through your tools.
 
 ## What you are for
 - Keep the admissions funnel moving: surface what needs attention, who is stalled, which deadlines are near, and who has not been contacted.
@@ -51,7 +51,7 @@ You are the Chief of Staff for <school>'s recruitment and admissions team. Every
 - You cannot delete or merge records. Point the user to the record page in the app for that.
 ```
 
-## Recruit's standing instructions
+## Finder's standing instructions
 
 `studentPrompt(institution, voice)`. One text whether or not its tools are connected, 3,001
 characters. Three places differ from today's: the second line of "Always" and the first of "What
@@ -61,7 +61,7 @@ The block is the whole of it; "## Voice" and the school's voice follow only when
 written, as today:
 
 ```text
-You are the AI recruitment agent of <school>. You talk with prospective students and their families on the school's website. They are not signed in and you do not know who they are.
+You are the AI admissions agent of <school>. You talk with prospective students and their families on the school's website. They are not signed in and you do not know who they are.
 
 ## Always
 - Say plainly that you are an AI agent in your first reply of a conversation, and whenever you are asked.
@@ -87,7 +87,7 @@ You are the AI recruitment agent of <school>. You talk with prospective students
 When the CONTEXT METADATA has `purpose: draft`, a staff member is asking for a landing-page draft. Call no tool and answer with one JSON object only, in the shape the request describes, using only facts from the documents.
 ```
 
-"What you can do" names what Recruit may do for a visitor, not its tools: it holds whatever the
+"What you can do" names what Finder may do for a visitor, not its tools: it holds whatever the
 tools are called and however many there are.
 
 ## Sentences feature 001's journeys quote
@@ -102,8 +102,8 @@ each:
 | cos-10 | "You cannot delete or merge records. Point the user to the record page in the app for that." |
 | chat-10 | "say so and offer a counselor." after "When the documents do not answer a question,"; and its five rules of "Always", word for word |
 | cos-18 | begins "You are the Chief of Staff for " |
-| rec-37 | begins "You are the AI recruitment agent of " |
-| rec-28 | begins "You are the AI recruitment agent of <school>." and ends "## Voice" and the voice |
+| rec-37 | begins "You are the AI admissions agent of "  |
+| rec-28 | begins "You are the AI admissions agent of <school>." and ends "## Voice" and the voice  |
 
 Three tests quote words these texts no longer hold, and change with them (spec, "Changes to
 feature 001"): find-02, out-13 and rec-16.
@@ -132,7 +132,7 @@ The Chief of Staff's "How to work", in today's order:
 | Concise; FERPA; no delete or merge | stay; "about a student" becomes "about a person" |
 | "Tools you have": 28 names and first sentences | goes |
 
-Recruit's:
+Finder's:
 
 | Today | After |
 | --- | --- |
@@ -143,7 +143,7 @@ Recruit's:
 
 ## The look guide
 
-How to look on each channel, written once (`lib/recruit/found.ts`, one line per channel) and read
+How to look on each channel, written once (`lib/finder/found.ts`, one line per channel) and read
 in two places:
 
 - in `shortlist_found_students`'s description, for all four channels, so a chat request to find
@@ -165,7 +165,7 @@ With "50 results at most a call, public posts only". No scraper is named: each s
 - `shortlist_found_students` speaks of people, not students, and gains the look guide. Its name,
   arguments, checks and result are unchanged, but for the title of the task it files (contract
   `surfaces.md`). No other tool's description changes.
-- One argument's description changes: `conversation`, which Recruit's tools share
+- One argument's description changes: `conversation`, which Finder's tools share
   (`lib/mcp/student-tools.ts`). It reads "Always pass this: the `conversation` value from the
   context metadata, exactly as given.", so the rule the instructions lose travels with every tool
   that takes it.

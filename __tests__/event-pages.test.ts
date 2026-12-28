@@ -17,7 +17,7 @@ import {
   zoneOptions,
   zonedInstant,
   type PageEvent,
-} from "@/lib/recruit/landing-pages";
+} from "@/lib/finder/landing-pages";
 
 const now = new Date("2026-12-02T20:00:00Z");
 // 10:00 to 1:00 PM in New York, sign-ups until 11:59 PM the Tuesday before.
@@ -66,7 +66,7 @@ describe("an event page (FR-110)", () => {
     expect(back.event).toEqual(event);
     expect(back.extra).toEqual({});
     expect(back.dealExtra).toEqual({});
-    const visitor = { app: "recruit", ...form } as unknown as PublicWebForm;
+    const visitor = { app: "finder", ...form } as unknown as PublicWebForm;
     expect(fromPublicWebForm(visitor).event).toEqual(event);
   });
 

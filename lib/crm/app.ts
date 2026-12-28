@@ -1,18 +1,18 @@
 /**
- * Recruit's own records on the platform's CRM. Every CRM call names this app,
- * and the platform keeps each app's records apart (crm 1.4.0). Recruit refuses
+ * Finder's own records on the platform's CRM. Every CRM call names this app,
+ * and the platform keeps each app's records apart (crm 1.4.0). Finder refuses
  * any record that isn't its own, and lists or writes only once the platform has
  * echoed the scope: an older platform ignores `app` and would show or file the
  * CRM's own records.
  */
 import messages from "@/messages/en.json";
 
-export const CRM_APP = "recruit";
+export const CRM_APP = "finder";
 
-/** Recruit's own refusal: the overview did not echo the scope, or a reply held another app's records. */
+/** Finder's own refusal: the overview did not echo the scope, or a reply held another app's records. */
 export const SCOPE_MISSING = messages.crm.scopeMissing;
 
-/** `url` with `app=recruit` added to its query. */
+/** `url` with `app=finder` added to its query. */
 export function withApp(url: string): string {
   return `${url}${url.includes("?") ? "&" : "?"}app=${CRM_APP}`;
 }
@@ -35,14 +35,14 @@ const isOwn = (row: unknown) =>
 
 const rows = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** Whether every record in a CRM response is recruit's. `path` is relative to `/api/crm`. */
+/** Whether every record in a CRM response is finder's. `path` is relative to `/api/crm`. */
 export function isOwnRecords(path: string, body: unknown): boolean {
   if (typeof body !== "object" || body === null) return true;
   const data = body as Record<string, unknown>;
   const [resource, id, ...deeper] = path.split("?")[0].split("/").filter(Boolean);
   if (resource === "search")
     return ["persons", "organizations", "deals"].every((key) => rows(data[key]).every(isOwn));
-  // Totals with no rows to check: the overview must echo recruit's scope.
+  // Totals with no rows to check: the overview must echo finder's scope.
   if (resource === "overview") return isOwn(data);
   // Stages, submissions, tags and metadata of a record: the record itself is checked.
   if (!SCOPED.has(resource) || deeper.length) return true;

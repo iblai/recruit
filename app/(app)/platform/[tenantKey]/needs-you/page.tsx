@@ -13,20 +13,20 @@ import { OwnerName } from "@/components/crm/owner-select";
 import { PageHeader } from "@/components/crm/page-header";
 import { PaginationBar } from "@/components/crm/pagination-bar";
 import { LoadingScreen } from "@/components/loading-screen";
-import { ApproveAllDialog } from "@/components/recruit/needs-you/approve-all-dialog";
-import { FollowUpDialog } from "@/components/recruit/needs-you/follow-up-dialog";
-import { ShortlistDialog } from "@/components/recruit/needs-you/shortlist-dialog";
+import { ApproveAllDialog } from "@/components/finder/needs-you/approve-all-dialog";
+import { FollowUpDialog } from "@/components/finder/needs-you/follow-up-dialog";
+import { ShortlistDialog } from "@/components/finder/needs-you/shortlist-dialog";
 import { useSession } from "@/hooks/use-session";
 import { useMarkActivityDoneMutation } from "@/lib/crm/api";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import { formatNumber, formatRelative } from "@/lib/crm/format";
 import type { Activity, Paginated } from "@/lib/crm/types";
 import config from "@/lib/iblai/config";
-import { followUpOf, handoffOf } from "@/lib/recruit/follow-ups";
-import { shortlistOf } from "@/lib/recruit/found";
-import type { NeedsYouKind } from "@/lib/recruit/needs-you-query";
-import { useNeedsYou } from "@/lib/recruit/use-needs-you";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import { followUpOf, handoffOf } from "@/lib/finder/follow-ups";
+import { shortlistOf } from "@/lib/finder/found";
+import type { NeedsYouKind } from "@/lib/finder/needs-you-query";
+import { useNeedsYou } from "@/lib/finder/use-needs-you";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 
 const ROW = "flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3";
 
@@ -36,7 +36,7 @@ export default function NeedsYouPage() {
   const tn = useTranslations("nav");
   const { href } = useSession();
   const { adminMode } = useAdminMode();
-  const { settings } = useRecruitSettings();
+  const { settings } = useFinderSettings();
   const { shortlists, handoffs, followUps, pages, page, turnPage, isLoading } = useNeedsYou();
   const [markDone] = useMarkActivityDoneMutation();
   const [reviewing, setReviewing] = useState<Activity | null>(null);

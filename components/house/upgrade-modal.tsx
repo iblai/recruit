@@ -27,7 +27,7 @@ type State = {
 
 /**
  * The SDK's plan picker on the shared upgrade flag, mounted once in the layout beside the SDK's
- * other purchase notices. Recruit's house gate opens "Upgrade for free" (house-19, house-20,
+ * other purchase notices. Finder's house gate opens "Upgrade for free" (house-19, house-20,
  * smp-02): the $0 checkout that gives someone on the community platform one of their own, opened
  * outside the app in the shell (nat-15, nat-26) and returning through the sign-in app. A refusal
  * opens "Choose Your Plan" with the main platform's plans (cred-14, cred-15).

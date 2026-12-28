@@ -22,8 +22,8 @@ import { DealBoard } from "@/components/crm/deals/deal-board";
 import { DealDialog } from "@/components/crm/deals/deal-dialog";
 import { DealsTable } from "@/components/crm/deals/deals-table";
 import { FunnelSelect, SourceSelect, TagSelect, type Picked } from "@/components/crm/deals/pickers";
-import { SetUpAdmissions, type SetupState } from "@/components/recruit/setup-admissions";
-import { SisBulkDialog } from "@/components/recruit/sis/sis-bulk-dialog";
+import { SetUpAdmissions, type SetupState } from "@/components/finder/setup-admissions";
+import { SisBulkDialog } from "@/components/finder/sis/sis-bulk-dialog";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSampleMode } from "@/hooks/use-sample-mode";
@@ -38,13 +38,13 @@ import {
 } from "@/lib/crm/deals";
 import { apiErrorMessage } from "@/lib/crm/errors";
 import type { Deal, DealStatus } from "@/lib/crm/types";
-import type { BulkRow } from "@/lib/recruit/sis";
-import { everyDeal, useBulkSisInvite } from "@/lib/recruit/use-sis";
+import type { BulkRow } from "@/lib/finder/sis";
+import { everyDeal, useBulkSisInvite } from "@/lib/finder/use-sis";
 import { openHouseUpgrade } from "@/store/upgrade-reason";
 
 type View = "board" | "table";
 /** Board or Table, as last picked in this browser (data-model.md "On the device"). */
-const VIEW_KEY = "recruit.applications.view";
+const VIEW_KEY = "finder.applications.view";
 const STATUSES = ["open", "won", "lost"] as const;
 const NONE: ReadonlyMap<number, BulkRow> = new Map();
 const rowOf = ({ id, person, person_name, status }: Deal): BulkRow => ({
@@ -101,7 +101,7 @@ function Applications() {
     router.replace(href("/applications"));
   }, [searchParams, router, href]);
 
-  // The default funnel, else whether recruit has a funnel at all (app-02, app-44).
+  // The default funnel, else whether finder has a funnel at all (app-02, app-44).
   const defaults = useListPipelinesQuery({ is_default: true, page_size: 1 });
   const preset = defaults.data?.results[0];
   const anyFunnel = useListPipelinesQuery({ page_size: 1 }, { skip: !defaults.data || !!preset });

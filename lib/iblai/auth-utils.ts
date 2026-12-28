@@ -1,7 +1,7 @@
 /**
  * Sign-in, sign-out and platform switches, through the SDK's helpers and the same hosted
  * round trip the OS uses (`login.<domain>/login?app=…&redirect-to=…&tenant=…`). The browser
- * goes to the sign-in app directly: recruit's server holds no sign-in hop (constitution II).
+ * goes to the sign-in app directly: finder's server holds no sign-in hop (constitution II).
  */
 import {
   redirectToAuthSpa as sdkRedirectToAuthSpa,
@@ -61,7 +61,7 @@ export async function redirectToAuthSpa(
   });
 }
 
-/** Sign out through the sign-in app, back to recruit's address. */
+/** Sign out through the sign-in app, back to finder's address. */
 export function handleLogout() {
   sdkHandleLogout({
     authUrl: config.authUrl(),
@@ -70,7 +70,7 @@ export function handleLogout() {
   });
 }
 
-/** Sign in again for `tenantKey`, telling the other tabs; recruit's root then opens it. */
+/** Sign in again for `tenantKey`, telling the other tabs; finder's root then opens it. */
 export function handleTenantSwitch(tenantKey: string, saveRedirect = false) {
   return sdkHandleTenantSwitch(tenantKey, {
     authUrl: config.authUrl(),

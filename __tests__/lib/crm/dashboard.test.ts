@@ -6,7 +6,7 @@ const stage = (id: number, name: string, extra: Partial<PipelineStage> = {}) =>
   ({ id, name, pipeline: 2, code: name.toLowerCase(), ...extra }) as PipelineStage;
 
 const overview: CrmOverview = {
-  app: "recruit",
+  app: "finder",
   persons: { count: 12 },
   organizations: { count: 3 },
   deals: {
@@ -85,7 +85,7 @@ describe("the tiles (fun-05 to fun-10)", () => {
     expect(tiles({ ...overview, deals: { ...deals!, currency: null } }, "USD").currency).toBe(
       "USD",
     );
-    expect(tiles({ app: "recruit", persons: { count: 4 } }, "USD")).toEqual({
+    expect(tiles({ app: "finder", persons: { count: 4 } }, "USD")).toEqual({
       currency: "USD",
       open: undefined,
       value: undefined,
@@ -109,7 +109,7 @@ describe("Applications by stage (fun-11, fun-12)", () => {
   });
 
   it("are none without a default funnel", () => {
-    expect(stageBars({ app: "recruit" })).toEqual([]);
+    expect(stageBars({ app: "finder" })).toEqual([]);
   });
 });
 
@@ -120,7 +120,7 @@ describe("Enrolled vs withdrawn (fun-13)", () => {
       { key: "2026-12", label: "Dec", won: 2, lost: 0, wonValue: 36000, lostValue: 0 },
       { key: "2027-01", label: "Jan", won: 0, lost: 0, wonValue: 0, lostValue: 0 },
     ]);
-    expect(monthBars({ app: "recruit" })).toEqual([]);
+    expect(monthBars({ app: "finder" })).toEqual([]);
   });
 });
 
@@ -131,6 +131,6 @@ describe("the getting-started card (fun-03)", () => {
     expect(isEmptyPlatform(none, 1)).toBe(false);
     expect(isEmptyPlatform(overview, 0)).toBe(false);
     // A caller who may not list prospects is not told the platform is empty.
-    expect(isEmptyPlatform({ app: "recruit" }, 0)).toBe(false);
+    expect(isEmptyPlatform({ app: "finder" }, 0)).toBe(false);
   });
 });

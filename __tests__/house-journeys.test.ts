@@ -138,9 +138,9 @@ describe("the checkout links", () => {
     expect(url.searchParams.get("cancel_url")).toBe(back);
     expect(url.searchParams.get("email")).toBe("someone@example.com");
   });
-  it("is the direct join URL for the hosted recruit, byte for byte", () => {
-    expect(createPlatformUrl("https://recruit.iblai.me")).toBe(
-      "https://api.iblai.app/dm/api/service/stripe/checkout/redirect/credits-free-plan/?redirect_url=https%3A%2F%2Flogin.iblai.app%2Flogin%3Fapp%3Dmentor%26redirect-to%3Dhttps%253A%252F%252Frecruit.iblai.me&cancel_url=https%3A%2F%2Flogin.iblai.app%2Flogin%3Fapp%3Dmentor%26redirect-to%3Dhttps%253A%252F%252Frecruit.iblai.me",
+  it("is the direct join URL for the hosted finder, byte for byte", () => {
+    expect(createPlatformUrl("https://finder.iblai.me")).toBe(
+      "https://api.iblai.app/dm/api/service/stripe/checkout/redirect/credits-free-plan/?redirect_url=https%3A%2F%2Flogin.iblai.app%2Flogin%3Fapp%3Dmentor%26redirect-to%3Dhttps%253A%252F%252Ffinder.iblai.me&cancel_url=https%3A%2F%2Flogin.iblai.app%2Flogin%3Fapp%3Dmentor%26redirect-to%3Dhttps%253A%252F%252Ffinder.iblai.me",
     );
   });
 });

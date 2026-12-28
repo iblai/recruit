@@ -7,16 +7,16 @@ const theirs = { id: 2, app: "" };
 const page = (...results: object[]) => ({ count: results.length, results });
 
 describe("withApp", () => {
-  it("names recruit's scope on any address", () => {
-    expect(withApp("/dm/api/crm/pipelines/")).toBe("/dm/api/crm/pipelines/?app=recruit");
+  it("names finder's scope on any address", () => {
+    expect(withApp("/dm/api/crm/pipelines/")).toBe("/dm/api/crm/pipelines/?app=finder");
     expect(withApp("/dm/api/crm/pipelines/?page_size=1")).toBe(
-      "/dm/api/crm/pipelines/?page_size=1&app=recruit",
+      "/dm/api/crm/pipelines/?page_size=1&app=finder",
     );
   });
 });
 
 describe("isOwnRecords", () => {
-  it("takes a list, a record or a search only when every row is recruit's", () => {
+  it("takes a list, a record or a search only when every row is finder's", () => {
     expect(isOwnRecords("/persons/", page(own, own))).toBe(true);
     expect(isOwnRecords("/persons/?search=ada", page(own, theirs))).toBe(false);
     expect(isOwnRecords("/persons/", page())).toBe(true);

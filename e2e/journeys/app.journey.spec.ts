@@ -4,7 +4,7 @@
  *
  * "No funnel" is arranged before the run: the general sweep removes `E2E` records, then the
  * Admissions funnel and the template's sources an earlier run's setup made are removed, and the
- * run stops loudly when the platform still holds a recruit funnel. Later tests make the Admissions
+ * run stops loudly when the platform still holds a finder funnel. Later tests make the Admissions
  * funnel through the platform when they run alone. Records are `E2E`-named and swept after the
  * run, with the setup's own funnel and sources.
  */
@@ -150,7 +150,7 @@ test.beforeAll(async ({ browser }) => {
     const left = await crm.call<List<Pipeline>>("GET", "/pipelines/?page_size=20");
     if (left.count)
       throw new Error(
-        `app-44 to app-47 need a platform with no recruit funnel; it holds ${left.results.map((p) => p.name).join(", ")}`,
+        `app-44 to app-47 need a platform with no finder funnel; it holds ${left.results.map((p) => p.name).join(", ")}`,
       );
   });
 });
@@ -253,11 +253,11 @@ test.describe("Journey 5: Applications — on a platform with no funnel", () => 
     await expect(main(member).getByText(said)).toBeVisible({ timeout: 60_000 });
     await expect(main(member).getByRole("button", { name: "Set up admissions" })).toHaveCount(0);
     // An admin in User mode sees what members see.
-    await page.evaluate((key) => localStorage.setItem(`recruit:user-mode:${key}`, "1"), org);
+    await page.evaluate((key) => localStorage.setItem(`finder:user-mode:${key}`, "1"), org);
     await visit(page, `${APP_HOST}${home(org)}/applications`);
     await expect(main(page).getByText(said)).toBeVisible({ timeout: 60_000 });
     await expect(main(page).getByRole("button", { name: "Set up admissions" })).toHaveCount(0);
-    await page.evaluate((key) => localStorage.removeItem(`recruit:user-mode:${key}`), org);
+    await page.evaluate((key) => localStorage.removeItem(`finder:user-mode:${key}`), org);
   });
 
   test("app-45: Set up admissions reads “Setting up…”, makes the default funnel “Admissions”, stale after 14 days, with its seven stages in order and the sources it lacks, and says it is ready", async ({
@@ -431,7 +431,7 @@ test.describe("Journey 5: Applications — the board", () => {
     await expect(view(page, "Board")).toHaveAttribute("aria-pressed", "true");
     await view(page, "Table").click();
     await expect(view(page, "Table")).toHaveAttribute("aria-pressed", "true");
-    expect(await page.evaluate(() => localStorage.getItem("recruit.applications.view"))).toBe(
+    expect(await page.evaluate(() => localStorage.getItem("finder.applications.view"))).toBe(
       "table",
     );
     await page.reload();
@@ -787,7 +787,7 @@ test.describe("Journey 5: Applications — the board", () => {
       id: 900_000 + n,
       title: name(`More ${n}`),
       tags: [],
-      app: "recruit",
+      app: "finder",
     }));
     await page.route(/\/api\/crm\/deals\/\?.*stage=/, (route) =>
       route.fulfill({ json: pageOf(more, 52, 2) }),
@@ -1681,7 +1681,7 @@ test.describe("Journey 5: Applications — the record", () => {
       );
       await page.goto(`${APP_HOST}${home(org)}/applications/${made.id}`);
       await expect(
-        page.getByRole("heading", { level: 1, name: "Recruit couldn’t open this application" }),
+        page.getByRole("heading", { level: 1, name: "Finder couldn’t open this application" }),
       ).toBeVisible({ timeout: 60_000 });
       await expect(main(page).getByText("E2E: this application can’t be read.")).toBeVisible();
       await page.unrouteAll({ behavior: "ignoreErrors" });

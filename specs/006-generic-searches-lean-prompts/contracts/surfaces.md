@@ -5,7 +5,7 @@ below is a proposal until the maintainer confirms it (spec FR-X01, tasks T002), 
 closing line of the first message, which is his own wording. Nothing new is added to any page: one
 form loses three fields and gains one, and two headings change a word.
 
-## Settings → Schedule → Saved searches (`components/recruit/settings/saved-searches.tsx`)
+## Settings → Schedule → Saved searches (`components/finder/settings/saved-searches.tsx`)
 
 Under `savedSearches`:
 
@@ -30,9 +30,9 @@ Under `needsYou`:
 | Key | Text | Was |
 | --- | --- | --- |
 | `peopleFound` | People found | `studentsFound`: "Students found" |
-| `emptyBody` | People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here. | "Students found, …" |
+| `emptyBody` | People found, handoffs from Finder, messages waiting to be sent and pages waiting for approval show here.  | "Students found, …" |
 
-## The shortlist's review (`components/recruit/needs-you/shortlist-dialog.tsx`)
+## The shortlist's review (`components/finder/needs-you/shortlist-dialog.tsx`)
 
 | Key | Text | Was |
 | --- | --- | --- |
@@ -40,10 +40,10 @@ Under `needsYou`:
 
 The title is otherwise the criteria, which are now the search's own sentence.
 
-## What recruit's tool writes into a record
+## What finder's tool writes into a record
 
 Not catalog keys: the tool endpoint writes them on the server, in code, beside feature 001's
-other lines (`lib/mcp/tools.ts`, `lib/recruit/found.ts`).
+other lines (`lib/mcp/tools.ts`, `lib/finder/found.ts`).
 
 | Where it shows | Text | Was |
 | --- | --- | --- |
@@ -62,5 +62,5 @@ maintainer may change in T002; none is on the way from a search to a shortlist.
 
 ## What an agent reads, not a person
 
-One argument's description of Recruit's tools changes (contract `instructions.md`, "Tool
+One argument's description of Finder's tools changes (contract `instructions.md`, "Tool
 descriptions"). No page shows it.

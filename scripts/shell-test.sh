@@ -147,7 +147,7 @@ esac
 cat <<EOF
 
 Touch test against $HOST — sign in on a throwaway platform, never main. Close the window when done.
-  1. the "Recruit" window shows the app, not white (nat-01)
+  1. the "Finder" window shows the app, not white (nat-01)
   2. password sign-in → signed in, on your platform's home
   3. Log Out → the auth app; Google sign-in → the "Sign In" popup (Linux, Windows: nat-05) or the sheet (macOS: nat-04) opens, closes, signed in
   4. links that open a new tab (help, the learning platform, downloads): note system browser / nothing / this window
@@ -155,7 +155,7 @@ Touch test against $HOST — sign in on a throwaway platform, never main. Close 
   6. the upgrade dialog → Stripe checkout loads → cancel returns here
   7. narrow the window to a phone width: the layout holds
   8. right-click → Inspect → Console: no errors, no "not allowed"; on the auth page the URL carries scheme=$SCHEME (nat-11)
-  9. profile menu → Organizations: the chooser opens in this window, not the system browser; pick your platform → back in Recruit on its home (sw-08)
+  9. profile menu → Organizations: the chooser opens in this window, not the system browser; pick your platform → back in Finder on its home (sw-08)
 EOF
 "${RUN[@]}" 2>&1 | tee "$LOG" || true
 

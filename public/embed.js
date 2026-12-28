@@ -1,15 +1,15 @@
 /*
- * Recruit on a school's own site (chat-19 to chat-23):
- *   <script src="https://<recruit>/embed.js" data-platform="<platform key>" async></script>
+ * Finder on a school's own site (chat-19 to chat-23):
+ *   <script src="https://<finder>/embed.js" data-platform="<platform key>" async></script>
  * Optional: data-label (the button's text), data-color (its colour).
- * The site must be listed under Recruit → Website, or the browser refuses to show the chat.
+ * The site must be listed under Finder → Website, or the browser refuses to show the chat.
  */
 (function () {
   var script = document.currentScript;
   if (!script) return;
   var platform = script.getAttribute("data-platform");
   if (!platform) {
-    console.error("Recruit: the embed script needs a data-platform attribute.");
+    console.error("Finder: the embed script needs a data-platform attribute.");
     return;
   }
   var app = new URL(script.src).origin;

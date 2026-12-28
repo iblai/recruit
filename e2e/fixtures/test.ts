@@ -53,7 +53,7 @@ const WAITING = [
     row: "the SDK's notification list",
   },
   { rule: "color-contrast", html: "<span>Thought</span>", row: "the SDK's reasoning toggle" },
-  // Radix's ids: recruit's own tabs (Base UI) never carry them.
+  // Radix's ids: finder's own tabs (Base UI) never carry them.
   {
     rule: "aria-valid-attr-value",
     html: 'aria-controls="radix-',
@@ -70,13 +70,13 @@ const WAITING = [
     html: "cursor-pointer items-start gap-3 border-b border-[#e5e5e5] p-4",
     row: "the SDK's activity rows",
   },
-  // Radix's mark: recruit's own overlays (Base UI) mark the page `data-base-ui-inert`.
+  // Radix's mark: finder's own overlays (Base UI) mark the page `data-base-ui-inert`.
   {
     rule: "aria-hidden-focus",
     html: 'data-aria-hidden="true"',
     row: "the SDK's menus hiding the page",
   },
-  // Radix's menu mark, its name cut to 20 characters by axe: recruit's own menus (Base UI) never carry it.
+  // Radix's menu mark, its name cut to 20 characters by axe: finder's own menus (Base UI) never carry it.
   {
     rule: "aria-required-children",
     html: "data-radix-menu-cont",
@@ -179,14 +179,14 @@ export async function audit(page: Page): Promise<string[]> {
 // The platform's per-user throttle under one fast user, not the app's error: the app asks again after
 // the named wait, and a call still refused fails the test's own assertions (as in the CRM's suite).
 const THROTTLED = /Failed to load resource: the server responded with a status of 429\b/;
-// The host's network interfaces changing under Chrome (containers starting): never recruit's or the platform's.
+// The host's network interfaces changing under Chrome (containers starting): never finder's or the platform's.
 const HOST_NETWORK = /Failed to load resource: net::ERR_NETWORK_CHANGED\b/;
 
 // SDK requests that spec.md's Waiting table lists: the SDK's alerts list user groups a member may not read.
 const WAITING_CONSOLE = [
   /status of 403 .*\/api\/core\/user-groups\//,
   /\[data-layer\] API error: service=DM, fn=coreUserGroupsList\b/,
-  // In a shell, the SDK asks for the OS's local-model and computer-use commands, which recruit's lacks.
+  // In a shell, the SDK asks for the OS's local-model and computer-use commands, which finder's lacks.
   /\[ModelDownload\] Failed to (check Model Manager status|read system memory)\b/,
   /\[useCuaDriver\] Failed to check status\b/,
 ];
@@ -196,7 +196,7 @@ const STANDING = [THROTTLED, HOST_NETWORK, ...WAITING_CONSOLE];
 export const standing = (said: string) => STANDING.some((re) => re.test(said));
 
 /**
- * A context's pages on recruit's origin: console and page errors as they come, axe wherever the
+ * A context's pages on finder's origin: console and page errors as they come, axe wherever the
  * test leaves a page (goto, reload) and, through the returned check, where it ends.
  */
 function watch(context: BrowserContext, contextAllowed: RegExp[]) {

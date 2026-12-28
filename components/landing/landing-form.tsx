@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { reportSignUp } from "@/components/landing/ad-tags";
-import type { FormField, LandingPage } from "@/lib/recruit/landing-pages";
+import type { FormField, LandingPage } from "@/lib/finder/landing-pages";
 import {
   CONSENT_KEY,
   asksForTexts,
@@ -12,7 +12,7 @@ import {
   pickUtm,
   submissionOutcome,
   type SubmissionIssue,
-} from "@/lib/recruit/sign-up";
+} from "@/lib/finder/sign-up";
 
 type Value = string | boolean;
 

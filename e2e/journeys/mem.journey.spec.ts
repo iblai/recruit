@@ -28,7 +28,7 @@ const upgrade = (page: Page) =>
     .getByRole("dialog")
     .filter({ has: page.getByRole("heading", { name: /^(Choose|Change) Your Plan$/ }) });
 
-/** Opens recruit and lands on the account's own platform; returns its key. */
+/** Opens finder and lands on the account's own platform; returns its key. */
 async function gotoHome(page: Page): Promise<string> {
   await page.goto(APP_HOST);
   await page.waitForURL((url) => /^\/platform\/[^/]+\/?$/.test(url.pathname), { timeout: 60_000 });
@@ -61,7 +61,7 @@ test.describe("Journey 18: Team and members — Users & roles", () => {
         timeout: 30_000,
       });
     await main(page).getByRole("tab", { name: "Policies", exact: true }).click();
-    // The list pages by ten; its search finds recruit's four.
+    // The list pages by ten; its search finds finder's four.
     await main(page).getByRole("textbox", { name: "Search policies" }).fill("CRM");
     for (const role of ["Viewer", "User", "Manager", "Inviter"])
       await expect(main(page).getByText(`CRM ${role}`, { exact: true }).first()).toBeVisible({

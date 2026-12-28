@@ -1,8 +1,8 @@
 /**
  * Journey 15 — Needs you (US11): shortlists, handoffs, drafts and unpublished pages waiting for a
- * person, as an admin in Admin mode and as a counselor; Done on a handoff; and Recruit handing a
+ * person, as an admin in Admin mode and as a counselor; Done on a handoff; and Finder handing a
  * visitor over through its own tool endpoint, called as the platform calls it with a key minted
- * as Recruit's setup mints one. Items are seeded through the platform with their markers,
+ * as Finder's setup mints one. Items are seeded through the platform with their markers,
  * `E2E`-named, and swept after the run; what a tool filed under another title is removed with its
  * prospect. A failed or slow list, an empty platform and a minute passing are stood in for.
  */
@@ -55,7 +55,7 @@ async function hold(page: Page, url: RegExp) {
   return release;
 }
 
-/** The signed-in user's id and how recruit names them ("<name> (me)"), on a page of the app. */
+/** The signed-in user's id and how finder names them ("<name> (me)"), on a page of the app. */
 const whoAmI = (page: Page) =>
   page.evaluate(() => {
     const user = JSON.parse(localStorage.getItem("userData") ?? "{}") as Record<string, unknown>;
@@ -85,14 +85,14 @@ test.afterAll(async ({ browser }) => {
   await sweep(browser);
 });
 
-/** A handoff as Recruit files one (lib/mcp/student-tools.ts, request_counselor). */
+/** A handoff as Finder files one (lib/mcp/student-tools.ts, request_counselor). */
 function handoffFor(
   person: Person,
   { owner = crm.userId, conversation }: { owner?: number | null; conversation?: string } = {},
 ) {
   return crm.activity({
     title: name("Talk to"),
-    comment: `${REASON}\n\n${SUMMARY}\n\nHanded over by Recruit (AI).`,
+    comment: `${REASON}\n\n${SUMMARY}\n\nHanded over by Finder (AI).`,
     person: person.id,
     owner,
     metadata: { handoff: { reason: REASON, ...(conversation && { conversation }) } },
@@ -231,7 +231,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     });
   });
 
-  test("need-05: with nothing waiting it reads “Nothing needs you” / “People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.”", async ({
+  test("need-05: with nothing waiting it reads “Nothing needs you” / “People found, handoffs from Finder, messages waiting to be sent and pages waiting for approval show here.”", async ({
     page,
   }) => {
     await page.route(/\/api\/crm\/activities\/\?/, (route) =>
@@ -246,7 +246,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     });
     await expect(
       main(page).getByText(
-        "People found, handoffs from Recruit, messages waiting to be sent and pages waiting for approval show here.",
+        "People found, handoffs from Finder, messages waiting to be sent and pages waiting for approval show here.",
       ),
     ).toBeVisible();
   });
@@ -302,7 +302,7 @@ test.describe("Journey 15: Needs you — the lists", () => {
     const at = new Date().toISOString();
     const row = (n: number) => ({
       id: 900_000 + n,
-      app: "recruit",
+      app: "finder",
       type: "email",
       title: `E2E Paged ${run} ${n}`,
       comment: "",
@@ -421,7 +421,7 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
     });
   });
 
-  test("need-11: when Recruit hands a visitor over, “Talk to <name>” carries the reason, the summary and “Handed over by Recruit (AI)”, and goes to the program's counselor, else the prospect's, else the platform's “Handoffs go to”, else nobody", async ({
+  test("need-11: when Finder hands a visitor over, “Talk to <name>” carries the reason, the summary and “Handed over by Finder (AI)”, and goes to the program's counselor, else the prospect's, else the platform's “Handoffs go to”, else nobody", async ({
     page,
     pageAs,
   }) => {
@@ -432,13 +432,13 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
     const { id: counselor } = await whoAmI(member);
     const program = `E2E Nursing ${run}`;
     const platform = await platformOf(page, org);
-    // Recruit's key holds the CRM User role only (contracts/tool-endpoints.md).
+    // Finder's key holds the CRM User role only (contracts/tool-endpoints.md).
     const { key } = await platform.mintKey(KEY, { ownerFallback: false });
-    const recruit = endpointOf(page, org, "recruit");
+    const finder = endpointOf(page, org, "finder");
     const people: string[] = [];
     const restore = await change(crm, { handoffCounselorId: null });
     const handOver = async (email: string, args: Record<string, unknown> = {}) => {
-      const answer = await recruit.call(key, "request_counselor", {
+      const answer = await finder.call(key, "request_counselor", {
         email,
         reason: REASON,
         summary: SUMMARY,
@@ -466,7 +466,7 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
       const byProgram = await handOver(mail("program"), { ...visitorOf("Program"), program });
       expect(byProgram.handoff).toMatchObject({
         title: `Talk to ${byProgram.person.name}`,
-        comment: `${REASON}\n\n${SUMMARY}\n\nHanded over by Recruit (AI).`,
+        comment: `${REASON}\n\n${SUMMARY}\n\nHanded over by Finder (AI).`,
         owner: crm.userId,
         is_done: false,
       });
@@ -486,7 +486,7 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
       expect(nobody.handoff.owner ?? null).toBeNull();
       await visit(page, needsUrl(org));
       const row = item(region(page, /^Handed to a person · /), `Talk to ${nobody.person.name}`);
-      await expect(row).toContainText("Handed over by Recruit (AI).");
+      await expect(row).toContainText("Handed over by Finder (AI).");
       await expect(row).toContainText("No counselor yet");
     } finally {
       await crm.settings({ counselors: { [program.toLowerCase()]: null } });
@@ -496,17 +496,17 @@ test.describe("Journey 15: Needs you — handoffs, drafts and shortlists", () =>
     }
   });
 
-  test("need-12: while a handoff is open, Recruit handing the same person over again makes no second one", async ({
+  test("need-12: while a handoff is open, Finder handing the same person over again makes no second one", async ({
     page,
   }) => {
     const platform = await platformOf(page, org);
     const { key } = await platform.mintKey(KEY, { ownerFallback: false });
-    const recruit = endpointOf(page, org, "recruit");
+    const finder = endpointOf(page, org, "finder");
     const email = mail("twice");
     let person: Person | undefined;
     try {
       for (let i = 0; i < 2; i++) {
-        const answer = await recruit.call(key, "request_counselor", {
+        const answer = await finder.call(key, "request_counselor", {
           first_name: "E2E",
           last_name: `Need Twice ${run}`,
           email,

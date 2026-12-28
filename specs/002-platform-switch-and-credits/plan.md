@@ -7,11 +7,11 @@
 
 ## Summary
 
-Bring recruit to the SDK's current switching and credits design, on the SDK it already pins
+Bring finder to the SDK's current switching and credits design, on the SDK it already pins
 (3.12.0, research R1):
 
 - **Out of credits**: one handler per platform page receives every credits refusal (the chat's,
-  the SDK settings tabs', the data layer's, and recruit's own `platformFetch` and agent turns
+  the SDK settings tabs', the data layer's, and finder's own `platformFetch` and agent turns
   through a `creditsexhausted` DOM event) and hands it to the SDK's `handle402Error` (R5).
   - An admin, in either mode, gets the SDK plan picker in change mode over the page; Add One-Time
     Credits turns Admin mode on if it was off and opens Account › Billing (R4). On a platform with
@@ -29,7 +29,7 @@ Bring recruit to the SDK's current switching and credits design, on the SDK it a
 - **The registry**: the journey check reads every feature's checkpoints (R10).
 
 The maintainer settled both open points on 2026-12-11 (spec, Session 2026-12-11): cred-07 is a
-notice in recruit with Contact ibl.ai (R4, T013), and the User-mode reading of constitution IV
+notice in finder with Contact ibl.ai (R4, T013), and the User-mode reading of constitution IV
 stands.
 
 ## Technical Context
@@ -77,7 +77,7 @@ touch).
 | I. Workarounds only while an SDK fix is open | Add One-Time Credits → Account › Billing is listed under Waiting (no exported `AddCreditsModal`) | Pass |
 | II. Existing endpoints, one server | reads the billing account through the SDK hook; no route, server code or proxy added | Pass |
 | II. Community platform's sample | the sample makes no credits-spending call; sample writes still open "Upgrade for free" (cred-17) | Pass |
-| III. Fail loudly | a failed plan read says so (FR-C04); local errors stay beside the global step (FR-C05); no SDK path left pushing a parameter recruit ignores (FR-C09); a stale tab's write fails before sending (FR-S06) | Pass |
+| III. Fail loudly | a failed plan read says so (FR-C04); local errors stay beside the global step (FR-C05); no SDK path left pushing a parameter finder ignores (FR-C09); a stale tab's write fails before sending (FR-S06)  | Pass |
 | IV. Records private; admin gate | admin decided by `is_admin` on the address's platform. The picker opens in User mode too and Admin mode is entered only on Add One-Time Credits: the user's decision of 2026-12-09, read as "a dialog, not an admin surface", confirmed by the maintainer on 2026-12-11; the constitution is not amended | Pass |
 | V. English, "platform" | new strings in `messages/en.json`; the SDK's "organization" toasts listed under Waiting | Pass |
 | VI. Done end to end | gates, then journeys `cred` and `sw` on a throwaway platform; no SDK bump (R1) | Pass |
@@ -119,7 +119,7 @@ lib/iblai/
 ├── work-in-progress.ts           # new, pure: the tab's count of edit holders and running requests
 └── platform.ts                   # 402 → creditsexhausted; counts running requests; refuses a stale write
 lib/crm/api.ts                    # refuses a stale write; house upgrade through openHouseUpgrade
-lib/recruit/agent-turn.ts         # a 402 refusal → creditsexhausted; counts its turn
+lib/finder/agent-turn.ts         # a 402 refusal → creditsexhausted; counts its turn
 store/upgrade-reason.ts           # new: the reason slice; store/iblai-store.ts registers it
 hooks/use-holds-edits.ts          # new: a dirty form registers while dirty
 components/house/
@@ -131,9 +131,9 @@ components/crm/
 ├── account-sheet.tsx             # new: the Account sheet's tab lifted into a context (openAccount)
 ├── app-sidebar.tsx               # uses that context; openHouseUpgrade; SDK main key
 └── user-menu.tsx                 # showOrganizationsLink={!locked}; SDK main key
-components/recruit/chief-of-staff/chat.tsx   # navigateToAdminBilling → the provider's openBillingTab
+components/finder/chief-of-staff/chat.tsx   # navigateToAdminBilling → the provider's openBillingTab
 the other house openers (R6)       # openHouseUpgrade
-recruit's edit forms (R12)         # useHoldsEdits(dirty)
+finder's edit forms (R12)         # useHoldsEdits(dirty)
 app/(app)/platform/[tenantKey]/layout.tsx    # AccountSheetProvider, CreditsProvider (inside AdminModeProvider), SwitchFollow
 providers/iblai-providers.tsx     # data layer 402 → creditsexhausted; the old follow effect removed
 e2e/scripts/check-journey-coverage.mjs       # checkpoint ids from every specs/*/spec.md

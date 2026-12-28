@@ -1,4 +1,4 @@
-# Implementation Plan: a Web channel, and a connector for each channel made by recruit
+# Implementation Plan: a Web channel, and a connector for each channel made by finder
 
 **Branch**: `007-web-channel-apify-connectors` (nominal; no branch is cut yet, the checkout is on
 feature 006's branch) | **Date**: 2026-12-22 | **Spec**: [spec.md](spec.md)
@@ -9,9 +9,9 @@ feature 006's branch) | **Date**: 2026-12-22 | **Spec**: [spec.md](spec.md)
 
 Two changes, with no new route and no change to the platform:
 
-- **Connectors made by recruit, one for each channel** (US1). Settings → Connectors' Finding card
+- **Connectors made by finder, one for each channel** (US1). Settings → Connectors' Finding card
   loses its address to copy and gains five rows with a switch each, the Apify key for the four
-  social channels, and an optional Firecrawl key for Web. Recruit makes each channel's connector
+  social channels, and an optional Firecrawl key for Web. Finder makes each channel's connector
   with the calls its own setup already uses for its tool endpoints (research R2), remembers its
   id, and attaches or detaches it as the switch says. Each address is 32 to 88 characters, so
   every combination fits the platform's 200 (R5).
@@ -22,7 +22,7 @@ Two changes, with no new route and no change to the platform:
 
 Planning found four things the spec didn't have:
 
-- **Recruit already makes connectors in production**, for its own endpoints. The calls are known
+- **Finder already makes connectors in production**, for its own endpoints. The calls are known
   to work; only `auth_type: "none"` for Web and several Apify connectors on one agent are new,
   and both are probed first (R17).
 - **Firecrawl counts use without a key by the caller's address**, which is the platform's. Every
@@ -69,7 +69,7 @@ whether Principle VII should name the Web.
 is added or changed. No new dependency: the digest of a Web person's id is a few lines of its
 own.
 
-**Storage**: none added on recruit's side. Two more keys of recruit's settings in the platform's
+**Storage**: none added on finder's side. Two more keys of finder's settings in the platform's
 public metadata, and up to five connector rows on the platform (data-model).
 
 **Testing**:
@@ -89,17 +89,17 @@ public metadata, and up to five connector rows on the platform (data-model).
 - Connect Apify answers in the time of four connectors' calls each (read or make, key, check,
   attach), run one channel after another; a switch in the time of one check and one attach.
 - A turn of the Chief of Staff asks each attached connector for its tools, up to five, together.
-- The card opens with one read of recruit's settings, one of the Chief of Staff's, a read of
-  each connector recruit saved and of its connection (five at most of each), and one check for
+- The card opens with one read of finder's settings, one of the Chief of Staff's, a read of
+  each connector finder saved and of its connection (five at most of each), and one check for
   each whose switch is on.
 - The saved-search form adds one read, the Chief of Staff's settings, and no check.
 
 **Constraints**:
 
-- English only. No route, no server state, no key on recruit's server or in the browser's storage.
+- English only. No route, no server state, no key on finder's server or in the browser's storage.
 - A connector's address at most 200 characters, checked before any call.
 - Every tool description at or under 1,024 characters.
-- Recruit changes only connectors whose ids it saved.
+- Finder changes only connectors whose ids it saved.
 - Built on feature 006's code: merged, or its branch with this feature's cut from it.
 
 **Scale/Scope**:
@@ -120,13 +120,13 @@ public metadata, and up to five connector rows on the platform (data-model).
 | --- | --- | --- |
 | I. Looks and behaves like the OS | The card's address and Copy give way to five rows in the card's own list style, with a switch each and grey status text. No chip, no accent colour, nothing that competes for attention. Rows, switches and fields are aligned by measuring in the touch test. | Pass |
 | I. SDK as shipped | The platform's own connector list stays below the cards. No SDK component is touched. | Pass |
-| II. Existing endpoints, one server | Every call exists in production: `mcp-servers`, `mcp-server-connections`, an agent's settings, `verify`, the platform's metadata. Setup already makes the writes and `pnpm e2e:accounts` the check; the read of one connector, the filtered read of a connection and the two deletes are in the platform's source and new to recruit. No route, no server state. | Pass |
-| II. Lists use the platform's filters | Recruit's connectors are read by saved id. A connector's connection is asked for with the platform's `server` and `scope` filters, never picked out of a page of every connection; feature 001's setup, which did that, changes with it. The count of searches that look on a channel reads feature 006's list, which follows the platform's pages. | Pass |
+| II. Existing endpoints, one server | Every call exists in production: `mcp-servers`, `mcp-server-connections`, an agent's settings, `verify`, the platform's metadata. Setup already makes the writes and `pnpm e2e:accounts` the check; the read of one connector, the filtered read of a connection and the two deletes are in the platform's source and new to finder. No route, no server state.  | Pass |
+| II. Lists use the platform's filters | Finder's connectors are read by saved id. A connector's connection is asked for with the platform's `server` and `scope` filters, never picked out of a page of every connection; feature 001's setup, which did that, changes with it. The count of searches that look on a channel reads feature 006's list, which follows the platform's pages.  | Pass |
 | II. A feature that waits stays out | Nothing waits, if the probes hold. One that fails puts a row under the spec's Waiting section and holds its story out. A way to limit a connector's tools is proposed there and not waited on. | Pass, pending T003 |
 | II. Community platform's sample | No Chief of Staff there: the card says so (conn-01). No read is added. | Pass |
 | III. Fail loudly | A channel reads on only after the platform's check lists that channel's own tools, and every keyed connector is checked, on the Chief of Staff or not. A refused connect, switch or key says the platform's reason where the admin pressed. An address too long is refused before any call. An attach reads back and says when it didn't hold. A switch and the Chief of Staff that disagree are said on the row. A Web limit is said in the run's closing line, with no second search behind it. | Pass |
 | III. Probed before relied on | Four probes are the first tasks (R17). | Pass, pending T003 |
-| IV. Records private; credentials | Recruit keeps neither key: each goes from a masked field to the platform's connection in the admin's session. Recruit's server has no route that takes one. The two new settings are public and hold no secret. A Web person keeps a name, a page and their own words, and no contact detail. | Pass |
+| IV. Records private; credentials | Finder keeps neither key: each goes from a masked field to the platform's connection in the admin's session. Finder's server has no route that takes one. The two new settings are public and hold no secret. A Web person keeps a name, a page and their own words, and no contact detail.   | Pass |
 | V. English, one vocabulary | Every string a page renders is a catalog key (`surfaces.md`). "Web" is the maintainer's word; the rest are proposals for T002. A tag and a note written into records stay in code, as feature 001's are. | Pass, pending T002 |
 | VI. Done end to end | Each change in behaviour has a checkpoint but two, recorded under Complexity Tracking; the rows for a switch and a Chief of Staff that disagree, a deleted connector made again and the finding tool's refusal of a channel that is off each have one (chan-21 to chan-24). The gates, then `chan`, `web` and the earlier checkpoints this feature changes, in Chrome on a throwaway platform; the hand-over names the pass. | Pass, with two deviations |
 | VII. Staff in charge | A person found on the Web is kept only by a person's tick and is never written to, the stricter reading of a principle that names four channels and YouTube. The tool for contacts with a published address refuses the Web people it can recognise; that an address read on such a page is never given to it is an instruction, and nothing enforces it. Nobody is looked up by name; with a Firecrawl key the connector offers tools that could, the instructions forbid them and the card says so. | Pass, with both stated; naming the Web in the principle is asked in T002 |
@@ -175,7 +175,7 @@ specs/007-web-channel-apify-connectors/
 ```text
 lib/iblai/config.ts                               # Apify's and Firecrawl's addresses, the defaults theirs
 Dockerfile, .env.example, README.md               # the two build variables, declared where the others are
-lib/recruit/
+lib/finder/
 ├── found.ts                                      # the Web channel; handles, enrich and tag for each channel; a page's address; a Web person's id; the candidate, the kept person and their reading back without a handle; the look line
 ├── connectors.ts                                 # each channel's tools and address; the length an address may have; which connectors are ours and which are named as not ours
 ├── channel-connectors.ts                         # new: connect, switch, replace, disconnect, Firecrawl's key, the card's status
@@ -186,10 +186,10 @@ lib/recruit/
 ├── crm-app.ts                                    # the copy's id, tag and note for a Web person
 └── follow-ups.ts                                 # why an email or a text to a Web person is refused
 lib/mcp/tools.ts                                  # the finding tool's arguments, refusals (a channel switched off among them) and description; Enrich's refusal; the refusal and description of the tool for contacts with a published address
-components/recruit/settings/connectors-tab.tsx    # the Finding card
-components/recruit/settings/saved-searches.tsx    # the channels that are on
-components/recruit/needs-you/shortlist-dialog.tsx # a Web person's line
-components/recruit/found-card.tsx                 # a Web person's Found, no Enrich
+components/finder/settings/connectors-tab.tsx    # the Finding card
+components/finder/settings/saved-searches.tsx    # the channels that are on
+components/finder/needs-you/shortlist-dialog.tsx # a Web person's line
+components/finder/found-card.tsx                 # a Web person's Found, no Enrich
 messages/en.json
 e2e/stand-ins/server.mjs, e2e/stand-ins/fixtures/ # Apify by key and by channel; Firecrawl, with its pages
 e2e/fixtures/                                     # channels switched on by script, as Connect does
@@ -198,15 +198,15 @@ e2e/journeys/web.journey.spec.ts                  # new
 e2e/journeys/{conn,find,enr,score,sched,srch,prm}.journey.spec.ts, e2e/coverage.json
 __tests__/found.test.ts, __tests__/found-tools.test.ts, __tests__/mcp.test.ts, __tests__/connectors.test.ts
 __tests__/crm-app.test.ts, __tests__/config.test.ts, __tests__/channel-connectors.test.ts (new)
-__tests__/recruit-settings.test.ts, __tests__/scoreboard.test.ts, __tests__/follow-ups.test.ts
+__tests__/finder-settings.test.ts, __tests__/scoreboard.test.ts, __tests__/follow-ups.test.ts
 __tests__/outreach.test.ts                        # where the tool for contacts with a published address is tested
-__tests__/lib/recruit/schedule.test.ts, __tests__/lib/recruit/agent-setup.test.ts
-specs/001-bootstrap-recruit/spec.md               # the rows "Changes to earlier features" lists
-specs/001-bootstrap-recruit/contracts/tool-endpoints.md, data-model.md  # what the three finding tools take
+__tests__/lib/finder/schedule.test.ts, __tests__/lib/finder/agent-setup.test.ts
+specs/001-bootstrap-finder/spec.md               # the rows "Changes to earlier features" lists
+specs/001-bootstrap-finder/contracts/tool-endpoints.md, data-model.md  # what the three finding tools take
 specs/006-generic-searches-lean-prompts/          # srch-01 in its spec; its contracts instructions.md and saved-search.md
 ```
 
-`e2e/create-accounts.mjs` is not changed: the connector it registers by hand is the one recruit
+`e2e/create-accounts.mjs` is not changed: the connector it registers by hand is the one finder
 didn't make, which conn-09 and chan-14 need.
 
 **Structure Decision**: feature 001's single Next.js app, with one new pure module and its hook.
@@ -218,7 +218,7 @@ didn't make, which conn-09 and chan-14 need.
 - The connector calls live in one module that takes the platform's fetch, so they are tested
   against a stub and run only in an admin's browser. Setup's read of its own connector's
   connection uses the same function. The finding tool's refusal of a channel that is off is the
-  one part that runs on recruit's server, where recruit's settings already reach every tool.
+  one part that runs on finder's server, where finder's settings already reach every tool.
 - Web's provider is one entry of the channel-connector table: its address, its tools, whether it
   takes a key. Another provider would change that entry and nothing else.
 
@@ -227,4 +227,4 @@ didn't make, which conn-09 and chan-14 need.
 | Deviation | Why needed | Simpler alternative rejected because |
 | --- | --- | --- |
 | FR-C07's refusal of an address too long has no checkpoint (Principle VI). A unit test holds the refusal, and another that every channel's address is under the length. | An address comes from the build's configuration and the channel table. No press in the app makes one too long. | Driving it needs a second build configured with a base address over a hundred characters long, and a second pass, to show a message no real build reaches. |
-| The change to feature 001's setup, which now asks for its connector's connection by filter and for its connector by saved id, has no checkpoint (Principle VI). A unit test holds the calls and what follows them. | What it changes shows only on a platform with more than 30 connector connections, or more than 30 connectors that carry recruit's name. | Making 31 of either on the throwaway platform for one pass, and removing them after, to show a second isn't made. |
+| The change to feature 001's setup, which now asks for its connector's connection by filter and for its connector by saved id, has no checkpoint (Principle VI). A unit test holds the calls and what follows them. | What it changes shows only on a platform with more than 30 connector connections, or more than 30 connectors that carry finder's name.  | Making 31 of either on the throwaway platform for one pass, and removing them after, to show a second isn't made. |

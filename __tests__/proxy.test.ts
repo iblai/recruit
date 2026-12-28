@@ -47,7 +47,7 @@ const answer = (body: unknown, status = 200) =>
   );
 
 const visit = (path: string, headers?: HeadersInit) =>
-  proxy(new NextRequest(`https://recruit.example.edu${path}`, { headers }));
+  proxy(new NextRequest(`https://finder.example.edu${path}`, { headers }));
 
 /** One directive of the enforced policy. */
 const directive = (response: NextResponse, name: string) =>
@@ -88,7 +88,7 @@ describe("the chat", () => {
   const settings = {
     platform_key: "acme",
     platform_name: "Acme University",
-    metadata: { apps: { recruit: { websiteOrigins: ["https://www.acme.edu", "*"] } } },
+    metadata: { apps: { finder: { websiteOrigins: ["https://www.acme.edu", "*"] } } },
   };
 
   it("reads its platform's settings once, with no credential, and lets the listed sites frame it", async () => {
@@ -135,7 +135,7 @@ describe("the chat", () => {
 describe("a landing page", () => {
   it("allows the hosts of the tags its platform set and leaves its framing open", async () => {
     const settings = {
-      metadata: { apps: { recruit: { googleTagId: "AW-1234567", metaPixelId: "1234567" } } },
+      metadata: { apps: { finder: { googleTagId: "AW-1234567", metaPixelId: "1234567" } } },
     };
     answer(settings);
     const response = await visit("/p/acme/open-day?utm_source=mail");
@@ -152,7 +152,7 @@ describe("a landing page", () => {
   });
 
   it("allows no ad host when its platform set no valid tag", async () => {
-    answer({ metadata: { apps: { recruit: { googleTagId: "UA-12345", metaPixelId: "x" } } } });
+    answer({ metadata: { apps: { finder: { googleTagId: "UA-12345", metaPixelId: "x" } } } });
     const response = await visit("/p/acme/open-day");
     expect(directive(response, "connect-src")).not.toContain("https://*.googletagmanager.com");
     expect(directive(response, "connect-src")).not.toContain("https://www.facebook.com");
@@ -161,7 +161,7 @@ describe("a landing page", () => {
 });
 
 describe("a platform's settings (constitution II, 3.1.0)", () => {
-  const listed = { metadata: { apps: { recruit: { websiteOrigins: ["https://www.acme.edu"] } } } };
+  const listed = { metadata: { apps: { finder: { websiteOrigins: ["https://www.acme.edu"] } } } };
   const frame = async (path: string) => directive(await visit(path), "frame-ancestors");
 
   it("are kept a minute for every public page of the platform, then read again", async () => {
@@ -235,7 +235,7 @@ describe("the matcher", () => {
       "/icon-256.png",
       "/images/hero.jpg",
       "/api/mcp/acme",
-      "/api/mcp/acme/recruit",
+      "/api/mcp/acme/finder",
     ];
     expect(others.filter(matches)).toEqual([]);
   });

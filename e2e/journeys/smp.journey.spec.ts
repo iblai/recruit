@@ -1,7 +1,7 @@
 /**
  * Journey 34 — Community sample (US25): the community-only account on `main`, in Admin mode over
- * recruit's sample, answered in the browser (lib/recruit/sample/). Nothing may reach main's own
- * records: every CRM call, any read of recruit's settings there and any write naming `main` is
+ * finder's sample, answered in the browser (lib/finder/sample/). Nothing may reach main's own
+ * records: every CRM call, any read of finder's settings there and any write naming `main` is
  * stopped at the network boundary and kept, and a test that sent one fails. What each page should
  * show is the sample itself, built here for the same visitor and day as the page builds it.
  */
@@ -21,15 +21,15 @@ import type {
   Tag,
   WebForm,
 } from "../../lib/crm/types";
-import { DEMO_INSTITUTION } from "../../lib/recruit/demo-data";
-import { needsYouQueries } from "../../lib/recruit/needs-you-query";
-import { SAMPLE_LATENCY_MS, sampleChats } from "../../lib/recruit/sample/chats";
-import type { SampleVisitor } from "../../lib/recruit/sample/data";
-import { sampleResponse } from "../../lib/recruit/sample/respond";
+import { DEMO_INSTITUTION } from "../../lib/finder/demo-data";
+import { needsYouQueries } from "../../lib/finder/needs-you-query";
+import { SAMPLE_LATENCY_MS, sampleChats } from "../../lib/finder/sample/chats";
+import type { SampleVisitor } from "../../lib/finder/sample/data";
+import { sampleResponse } from "../../lib/finder/sample/respond";
 
 const NOTICE =
-  "This is recruit’s sample on the community platform: the records are made up, and nothing you do here is saved.";
-const ADMIN_ROWS = ["Conversations", "Scoreboard", "Recruit", "Settings"];
+  "This is finder’s sample on the community platform: the records are made up, and nothing you do here is saved.";
+const ADMIN_ROWS = ["Conversations", "Scoreboard", "Finder", "Settings"];
 // What main's real settings would say, were they read.
 const REAL = "E2E Main's real settings";
 const PROSPECTS = { page: 1, page_size: 50, active: true };
@@ -69,7 +69,7 @@ const section = (page: Page, name: string) =>
 
 let reached: string[] = [];
 
-/** A request that would reach main's own records: any CRM call, recruit's settings there, any write naming it. */
+/** A request that would reach main's own records: any CRM call, finder's settings there, any write naming it. */
 function reachesMain(request: Request): boolean {
   const { pathname, searchParams } = new URL(request.url());
   if (pathname.includes("/api/crm/")) return true;
@@ -101,7 +101,7 @@ test.afterEach(() => {
   expect(reached, "requests that would have reached main's own records").toEqual([]);
 });
 
-/** Whom the page builds the sample for (lib/recruit/sample/mode.ts), and how rows name them. */
+/** Whom the page builds the sample for (lib/finder/sample/mode.ts), and how rows name them. */
 function whoIs(page: Page): Promise<{ visitor: SampleVisitor; me: string }> {
   return page.evaluate(() => {
     const user = JSON.parse(localStorage.getItem("userData") ?? "{}") as Record<string, unknown>;
@@ -316,7 +316,7 @@ test.describe("Journey 34: the community sample", () => {
       await expect(mainNav(visitor).getByRole("link", { name: row, exact: true })).toBeVisible();
   });
 
-  test("smp-10: Settings, Conversations, Scoreboard and Recruit open over the sample, and a write opens the upgrade dialog", async ({
+  test("smp-10: Settings, Conversations, Scoreboard and Finder open over the sample, and a write opens the upgrade dialog", async ({
     pageAs,
   }) => {
     test.slow();
@@ -340,15 +340,15 @@ test.describe("Journey 34: the community sample", () => {
       timeout: 30_000,
     });
 
-    await visit(visitor, url("/recruit"));
-    const setUp = main(visitor).getByRole("region", { name: "Set up Recruit" });
+    await visit(visitor, url("/finder"));
+    const setUp = main(visitor).getByRole("region", { name: "Set up Finder" });
     await expect(
       setUp.getByText(
-        "The community platform can’t host an agent the public talks to. Start a platform of your own to set up Recruit.",
+        "The community platform can’t host an agent the public talks to. Start a platform of your own to set up Finder.",
         { exact: true },
       ),
     ).toBeVisible({ timeout: 30_000 });
-    await setUp.getByRole("button", { name: "Set up Recruit", exact: true }).click();
+    await setUp.getByRole("button", { name: "Set up Finder", exact: true }).click();
     await expect(upgrade(visitor)).toBeVisible({ timeout: 30_000 });
   });
 
@@ -432,13 +432,13 @@ test.describe("Journey 34: the community sample", () => {
     }
   });
 
-  test("smp-15: what reads recruit's settings (the breadcrumbs, Home, the panel, Settings) reads the sample's, never main's real ones", async ({
+  test("smp-15: what reads finder's settings (the breadcrumbs, Home, the panel, Settings) reads the sample's, never main's real ones", async ({
     pageAs,
   }) => {
     const visitor = await communityPage(pageAs);
     // Main's own settings name an agent and an institution; the sample has neither of those.
     await mainSays(visitor, (metadata) => {
-      metadata.apps = { recruit: { institutionName: REAL, agentId: "e2e-real-main-agent" } };
+      metadata.apps = { finder: { institutionName: REAL, agentId: "e2e-real-main-agent" } };
     });
     await visit(visitor, url());
     await expect(

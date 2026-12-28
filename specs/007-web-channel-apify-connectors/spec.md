@@ -1,4 +1,4 @@
-# Feature Specification: A Web channel for finding people, and a connector for each channel made by recruit
+# Feature Specification: A Web channel for finding people, and a connector for each channel made by finder
 
 **Feature Branch**: `007-web-channel-apify-connectors` (nominal: no branch is cut yet; the checkout
 is on feature 006's branch, `006-generic-searches-lean-prompts`)
@@ -14,13 +14,13 @@ to Firecrawl.
 
 ## Context
 
-Finding people rests on connectors recruit doesn't make, and two things stand in its way today.
+Finding people rests on connectors finder doesn't make, and two things stand in its way today.
 
 **Apify can't be connected on a real platform.** Settings → Connectors shows an address to copy
 into the platform's own connector dialog. With feature 001's seven scrapers that address is 222
 characters, and the platform's connector address holds 200, so the dialog refuses it. Where a
 shorter one is saved, the dialog keeps the key for one person, and the Chief of Staff gets no
-tools until a second press (conn-08, conn-10). Feature 005 planned to connect Apify from recruit
+tools until a second press (conn-08, conn-10). Feature 005 planned to connect Apify from finder
 with its key; that story moves here, changed.
 
 **Finding looks on four social channels and nowhere else.** A found person is "@handle on
@@ -28,7 +28,7 @@ Instagram, Reddit, X or YouTube". People who say what they want on a forum, a bl
 question-and-answer site are out of reach, and feature 006 has just let a saved search describe
 anyone.
 
-This feature has recruit make the connectors itself, one for each channel, so no address is
+This feature has finder make the connectors itself, one for each channel, so no address is
 copied and none is too long. An admin switches each channel on or off for the platform. And it
 adds a fifth channel, Web: people who wrote about themselves on a public page, found through
 Firecrawl's search and page reader, which work with no key and take one when the school has it.
@@ -77,11 +77,11 @@ It is built on feature 006, whose code is on its own branch. Checkpoint ids are 
 
 ## User Scenarios & Testing *(mandatory)*
 
-### User Story 1 - Connect the channels from recruit, and switch each on and off (Priority: P1)
+### User Story 1 - Connect the channels from finder, and switch each on and off (Priority: P1)
 
 An admin opens Settings → Connectors. Under Finding, where an address to copy used to be, the
 five channels are listed with a switch each, with a field for the school's Apify API key and one
-button for the four that need it. They paste the key and press Connect Apify. Recruit sets up a
+button for the four that need it. They paste the key and press Connect Apify. Finder sets up a
 connector for each of the four social channels on the platform, each limited to that channel's
 tools, and puts the ones for the channels that are on onto the Chief of Staff, in the platform's
 scope, so they work for every member's chat and every scheduled run. Web is switched on by its
@@ -96,26 +96,26 @@ Apify that answers a key only when it knows it, connect with a wrong key, then t
 channel off and on; switch all five on; start a run as another member; replace the key; press
 Connect Apify again; disconnect. The wrong key reads not connected with the platform's reason; the
 right one shows each channel that is on with its tools; the other member's run has exactly those
-tools; the platform's list holds one connector of recruit's for each channel throughout; and no
+tools; the platform's list holds one connector of finder's for each channel throughout; and no
 key showed after the paste.
 
 **Acceptance Scenarios**:
 
 1. **Given** an admin in Admin mode on Settings → Connectors with the Chief of Staff set up, **Then** Finding lists Instagram, Reddit, X, YouTube and Web with a switch each, in place of the address to copy, and shows "Apify API key", a masked field and Connect Apify for the first four; the four are set to on and Web to off at first; the hint reads "Your Apify API token, for Instagram, Reddit, X and YouTube. X’s scrapers need a paid Apify plan."; and under Web’s row, "Firecrawl API key (optional)" with a masked field, Add key and the hint "Web works without a key, within a daily limit every school on the platform shares. A key gives the school its own." _(chan-01)_
-2. **When** they paste a key and press Connect Apify, **Then** recruit sets up one connector for each of the four social channels, named for its channel and limited to that channel’s tools, the key sent as a bearer token in the platform’s scope; the platform checks each of the four, whatever its switch says, and those of the channels that are on go onto the Chief of Staff once checked; "Apify connected · <N> channels on" confirms, the field empties, and the key is never shown again. _(chan-02)_
+2. **When** they paste a key and press Connect Apify, **Then** finder sets up one connector for each of the four social channels, named for its channel and limited to that channel’s tools, the key sent as a bearer token in the platform’s scope; the platform checks each of the four, whatever its switch says, and those of the channels that are on go onto the Chief of Staff once checked; "Apify connected · <N> channels on" confirms, the field empties, and the key is never shown again. _(chan-02)_
 3. **Given** the platform’s check fails for the key (a wrong key, Apify unreachable), **Then** "Apify isn’t connected: <the platform’s reason>" shows where they pressed, and the Chief of Staff gains no Apify tools. _(chan-03)_
 4. **Given** Apify connected, **Then** the card reads "Apify connected" with Replace key and Disconnect, shows each channel as on with its number of tools or as off, and shows no key; before Apify is connected, a social channel set to on reads "Connect Apify to turn this on". _(chan-04)_
 5. **Given** Apify connected, **When** they switch a social channel on, **Then** the platform checks its connector, which then goes onto the Chief of Staff without the key being asked for, and "<Channel> is on · <N> tools" confirms; a check that fails says "<Channel> isn’t on: <the platform’s reason>", puts nothing onto the Chief of Staff and leaves the switch off. _(chan-05)_
-6. **When** they switch Web on, with Apify connected or not and with a Firecrawl key or none, **Then** recruit sets up its Web connector, the platform checks it, and it goes onto the Chief of Staff; "Web is on · <N> tools" confirms, or "Web isn’t on: <the platform’s reason>" leaves the switch off. _(chan-06)_
+6. **When** they switch Web on, with Apify connected or not and with a Firecrawl key or none, **Then** finder sets up its Web connector, the platform checks it, and it goes onto the Chief of Staff; "Web is on · <N> tools" confirms, or "Web isn’t on: <the platform’s reason>" leaves the switch off. _(chan-06)_
 7. **When** they switch a channel off, **Then** its tools leave the Chief of Staff, "<Channel> is off" confirms, and the other channels are untouched. _(chan-07)_
-8. **Given** saved searches that look on a channel, **When** they switch it off, **Then** recruit first says how many searches look there and asks to confirm; afterwards those searches keep running, skip that channel and say so in their run’s closing line. _(chan-08)_
+8. **Given** saved searches that look on a channel, **When** they switch it off, **Then** finder first says how many searches look there and asks to confirm; afterwards those searches keep running, skip that channel and say so in their run’s closing line. _(chan-08)_
 9. **Given** the five switches, **Then** every combination can be on together, all five included: none is refused for the length of a connector’s address. _(chan-09)_
-10. **Given** recruit’s connectors exist, connected or not, **When** Connect Apify is pressed again or a channel is switched on again, **Then** the same connectors are used: the platform’s list never holds two of recruit’s for one channel. _(chan-10)_
-11. **When** they press Replace key, paste another and confirm, **Then** every one of recruit’s Apify connectors takes the new key, the checks run again, and the old key is used no more; Web is untouched. _(chan-11)_
+10. **Given** finder’s connectors exist, connected or not, **When** Connect Apify is pressed again or a channel is switched on again, **Then** the same connectors are used: the platform’s list never holds two of finder’s for one channel. _(chan-10)_
+11. **When** they press Replace key, paste another and confirm, **Then** every one of finder’s Apify connectors takes the new key, the checks run again, and the old key is used no more; Web is untouched. _(chan-11)_
 12. **When** they press Disconnect and confirm, **Then** the four social channels’ connectors leave the Chief of Staff and the key is deleted from the platform; "Apify disconnected" confirms, the switches keep their positions for the next connection, Web stays as it was, and with no channel on finding says no connector is there (find-03). _(chan-12)_
 13. **Given** channels that are on, **When** the Chief of Staff runs for anyone (a member’s chat, a saved search, daily outreach), **Then** it has the tools of the channels that are on and of no other: the key is the platform’s, not the person’s who pasted it. _(chan-13)_
-14. **Given** an Apify or a Firecrawl connector on the Chief of Staff that recruit didn’t make, **Then** the card names it, "<name> wasn’t set up by recruit: remove it in the list below, then connect here", and recruit changes nothing of it; it warns as conn-09 does for an Apify one that isn’t limited. _(chan-14)_
-15. **Given** either key field, **Then** the key goes from the page straight to the platform: recruit’s server never receives it, and the page keeps it nowhere once the press is answered. _(chan-15)_
+14. **Given** an Apify or a Firecrawl connector on the Chief of Staff that finder didn’t make, **Then** the card names it, "<name> wasn’t set up by finder: remove it in the list below, then connect here", and finder changes nothing of it; it warns as conn-09 does for an Apify one that isn’t limited. _(chan-14)_
+15. **Given** either key field, **Then** the key goes from the page straight to the platform: finder’s server never receives it, and the page keeps it nowhere once the press is answered. _(chan-15)_
 16. **Given** some channels’ connectors can be set up and checked and others can’t, **Then** the card says which channels are on and which aren’t, with the platform’s reason for each that isn’t, and no channel reads on without the platform’s check. _(chan-16)_
 17. **Given** the form of a saved search with a basis written, **Then** Channels offers the channels that are on, all ticked at first, and no other: a channel whose switch is on and whose connector is on the Chief of Staff; with none, Save search is disabled with "Turn a channel on in Settings → Connectors first." _(chan-17)_
 18. **Given** a channel that is off, **When** a member asks the Chief of Staff to look there, **Then** it says it has no tool for that channel, and that an admin turns channels on in Settings → Connectors. _(chan-18)_
@@ -123,7 +123,7 @@ key showed after the paste.
 20. **Given** a Firecrawl key added, **Then** the card offers Replace key and Remove key; Replace key puts another on the same connector, and Remove key deletes it from the platform, after which Web works without one, "Firecrawl key removed" confirms, and the switch keeps its position. _(chan-20)_
 21. **Given** a channel whose switch is on and whose connector someone took off the Chief of Staff in the platform’s own dialog, **Then** its row reads "<Channel> isn’t on: its connector isn’t on the Chief of Staff. Switch it off and on again.", nothing is changed when the card opens, and switching it off and on puts the connector back. _(chan-21)_
 22. **Given** a channel whose switch is off and whose connector someone put onto the Chief of Staff, **Then** its switch shows on with "<Channel> was switched off, but its connector is on the Chief of Staff. Switch it off to take it off.", nothing is changed when the card opens, and switching it off takes the connector off without the platform’s check being asked. _(chan-22)_
-23. **Given** Apify connected and one of recruit’s connectors deleted in the platform’s own list, **Then** that channel’s row reads "Replace the Apify key to turn this on", its switch asks for no key, and Replace key with the key pasted makes the connector again and turns the channel on: the platform’s list holds one of recruit’s for each channel again. _(chan-23)_
+23. **Given** Apify connected and one of finder’s connectors deleted in the platform’s own list, **Then** that channel’s row reads "Replace the Apify key to turn this on", its switch asks for no key, and Replace key with the key pasted makes the connector again and turns the channel on: the platform’s list holds one of finder’s for each channel again. _(chan-23)_
 24. **Given** a channel whose switch is off, **When** the finding tool is given people found on it beside people found on a channel that is on, **Then** those on the channel that is off are refused and counted with "<Channel> is switched off in Settings → Connectors.", and the others are kept. _(chan-24)_
 
 ---
@@ -159,7 +159,7 @@ them when it is given their page and their name.
 6. **Given** a proposed Web person, **Then** the shortlist takes their name, the page’s address, their words and why they match, with no handle; an address that isn’t a public web page, or is on one of the four channels’ sites, is refused and counted (find-05). _(web-06)_
 7. **Given** someone already on file from the same page under the same name, passed over in the last 90 days, already waiting, or listed twice, **Then** they are left out and counted, as find-06 and find-07 have it for a handle. _(web-07)_
 8. **When** they press Review on a shortlist that holds Web people, **Then** each shows their name, "<site> · Web", their words, Open page and why they match, with no @handle; the rest is as find-08. _(web-08)_
-9. **When** they press Add selected, **Then** each kept Web person becomes an Inquiry prospect with no email or phone, even when their page shows one, tagged "Found on the Web" and copied into the CRM app with the note "Found on the Web by Recruit: “<words>” <page>" (find-10, find-19). _(web-09)_
+9. **When** they press Add selected, **Then** each kept Web person becomes an Inquiry prospect with no email or phone, even when their page shows one, tagged "Found on the Web" and copied into the CRM app with the note "Found on the Web by Finder: “<words>” <page>" (find-10, find-19). _(web-09)_
 10. **Given** a prospect found on the Web, **When** the record opens, **Then** Found shows the site (opening the page), "What they said" with Open page, "What was asked for", "Where the agent looked", "Why the school may write" and when, and offers no Enrich. _(web-10)_
 11. **Given** a prospect found on the Web, **When** outreach runs, **Then** no first message is drafted for them, as for YouTube; and an email or a text to them is refused with "Found on the Web: never written to", even after their record gains an address (find-17, find-29). _(web-11)_
 12. **Given** a run that looks on the Web, **Then** a search returns at most 50 results and the run reads at most 20 pages, and its closing line says when it stopped at either limit. _(web-12)_
@@ -185,16 +185,16 @@ them when it is given their page and their name.
   nobody and says why (chan-08).
 - **A search saved before this feature**: it names the four social channels, and looks on those
   that are on.
-- **An admin deletes one of recruit's connectors in the platform's own list**: its key went with
+- **An admin deletes one of finder's connectors in the platform's own list**: its key went with
   it. A social channel's row reads "Replace the Apify key to turn this on", and Replace key
   makes the connector again with the key pasted there; the switch itself never asks for a key
   (FR-C05, chan-23). Web's row reads that its connector isn't on the Chief of Staff, and
   switching it off and on makes it again, without a key.
-- **A switch and the Chief of Staff disagree** (someone moved one of recruit's connectors in the
+- **A switch and the Chief of Staff disagree** (someone moved one of finder's connectors in the
   platform's own dialog, or a write failed halfway): the row says which way (chan-21, chan-22).
   Nothing is changed until the admin moves the switch, and neither way out depends on the
   platform's check passing.
-- **A connector is made and its id can't be saved**: recruit deletes the connector it just made
+- **A connector is made and its id can't be saved**: finder deletes the connector it just made
   and says the platform's reason, so the next press doesn't make a second.
 - **Adding or removing the Firecrawl key fails halfway**: the Web connector is never left
   expecting a key it doesn't hold. A failed add is undone; a removal that fails leaves the key
@@ -234,26 +234,26 @@ them when it is given their page and their name.
 - **FR-C01**: An admin in Admin mode MUST be able to connect Apify from Settings → Connectors by
   giving its API key. No address is copied by hand.
 - **FR-C02**: The key MUST be typed once into a masked field, go from the page straight to the
-  platform, and be kept by neither the page nor recruit's server. It is never shown again.
-- **FR-C03**: Recruit MUST set up one connector for each channel. A social channel's is limited
+  platform, and be kept by neither the page nor finder's server. It is never shown again.
+- **FR-C03**: Finder MUST set up one connector for each channel. A social channel's is limited
   to that channel's tools and what Apify adds for reading their results, with the key sent as a
   bearer token in the platform's scope. Web's carries no key unless the school adds its own.
 - **FR-C04**: Each channel MUST have a switch for the platform. A channel that is on has its
-  tools on the Chief of Staff; one that is off has them on no agent recruit sets up.
+  tools on the Chief of Staff; one that is off has them on no agent finder sets up.
 - **FR-C05**: Switching a channel on or off MUST NOT ask for a key: Web needs none, and every
   other key in use is the one the platform still holds for that connector.
 - **FR-C06**: Every combination of channels MUST be able to be on together, all five included.
   Web MUST be able to be on without Apify.
-- **FR-C07**: Recruit MUST check the length of a connector's address when its channel is switched
+- **FR-C07**: Finder MUST check the length of a connector's address when its channel is switched
   on, and MUST refuse, saying so, one the platform can't hold. It MUST NOT save an address cut
   short.
-- **FR-C08**: Recruit MUST reuse the connectors it made and MUST NOT make a second for a channel.
+- **FR-C08**: Finder MUST reuse the connectors it made and MUST NOT make a second for a channel.
   A connector it didn't make MUST be left as it is and named on the card.
 - **FR-C09**: The card MUST show a channel as on only after the platform's own check of its
   connector answers with that channel's own tools, and MUST show the platform's reason for each
   that isn't. A switch and the Chief of Staff that disagree MUST be said on the row, and nothing
   is changed until the admin moves the switch (chan-21, chan-22).
-- **FR-C10**: Replace key MUST put a new key on every one of recruit's Apify connectors, making
+- **FR-C10**: Replace key MUST put a new key on every one of finder's Apify connectors, making
   again any that was deleted (chan-23). Disconnect MUST take them all off the Chief of Staff and delete
   the key from the platform, keeping the connectors and the switches' positions. Neither touches
   Web.
@@ -271,7 +271,7 @@ them when it is given their page and their name.
   whose limit it draws on.
 - **FR-C15**: The finding tool MUST refuse a person found on a channel whose switch is off, and
   count them, whatever gave the Chief of Staff a way to look there (chan-24). Web's page reader
-  can open a public page on a social channel's site, and a connector recruit didn't make can
+  can open a public page on a social channel's site, and a connector finder didn't make can
   hold any tool, so taking a channel's tools away is not enough to make off mean off.
 
 **The Web channel**
@@ -301,10 +301,10 @@ them when it is given their page and their name.
   app's copy, the Scoreboard, the reason an email or a text is refused), Web MUST read as a
   channel like the others.
 - **FR-W12**: Without a key the Web connector MUST give the Chief of Staff a search, a page
-  reader and a file reader, and nothing else. With a key Firecrawl adds tools recruit can't leave
+  reader and a file reader, and nothing else. With a key Firecrawl adds tools finder can't leave
   out, among them ones that look people and companies up and act on a page. The Chief of Staff
   MUST NOT use them. Its instructions say so and the card says what a key adds where the key is
-  given; nothing enforces it, since recruit sees neither what the connector is asked nor what it
+  given; nothing enforces it, since finder sees neither what the connector is asked nor what it
   answers.
 - **FR-W13**: When the Web connector refuses, for its daily limit or any other reason, the run
   MUST say so and MUST NOT fall back to another search.
@@ -318,14 +318,14 @@ them when it is given their page and their name.
 
 **Both**
 
-- **FR-X01**: Every string a page renders that recruit adds or changes MUST be an English catalog
+- **FR-X01**: Every string a page renders that finder adds or changes MUST be an English catalog
   key with typographic `’` and `…`. The words in the scenarios above are proposals, the
   maintainer's to confirm (Principle V); "Web" is his word for the channel.
 - **FR-X02**: Each checkpoint above MUST be a journey test registered in the journey registry.
   FR-C07's refusal has none: no press in the app makes an address too long, so a unit test holds
   it, and the plan records that as a deviation.
 - **FR-X03**: Before anything relies on them, probes on the target platform MUST show that the
-  Chief of Staff answers a turn with several of recruit's connectors on it, that the Web
+  Chief of Staff answers a turn with several of finder's connectors on it, that the Web
   connector with no key lists the three tools FR-W12 names and no other, and what it lists with
   one (Principle III).
 
@@ -336,8 +336,8 @@ them when it is given their page and their name.
 | 001 checkpoint | Today | After this feature |
 | --- | --- | --- |
 | conn-08 | Copy beside Connector address (Apify, limited to the seven scrapers) | goes: the key and Connect Apify (chan-01, chan-02) |
-| conn-10 | Share the key, for a connector whose key is stored for one person | goes: recruit's connectors are in the platform's scope from the start (chan-13) |
-| conn-09 | an Apify connector that isn't limited is warned about: it "can run anything on Apify, not only the scrapers. Replace its address with the one above." | the warning stays for a connector recruit didn't make and loses its second sentence, since no address stands above (chan-14) |
+| conn-10 | Share the key, for a connector whose key is stored for one person | goes: finder's connectors are in the platform's scope from the start (chan-13)  |
+| conn-09 | an Apify connector that isn't limited is warned about: it "can run anything on Apify, not only the scrapers. Replace its address with the one above." | the warning stays for a connector finder didn't make and loses its second sentence, since no address stands above (chan-14)  |
 | conn-11 | the platform's message when the connectors' status can't be read | unchanged |
 | find-02 | a Chief of Staff "with the limited Apify connector" | with a channel on (chan-13) |
 | find-03 | "no such connector" | no channel on (chan-12) |
@@ -372,10 +372,10 @@ them when it is given their page and their name.
 
 **Feature 005**, planned and not built: its User Story 4 (mcp-19 to mcp-29), FR-F01 to FR-F06
 and the longer connector address it waited on are replaced by this feature. Its web search tool
-through Apify goes: Web's search is Firecrawl's. It keeps its stories about recruit's own tool
+through Apify goes: Web's search is Firecrawl's. It keeps its stories about finder's own tool
 endpoints. Its spec is corrected when it is planned again.
 
-**Feature 001's setup**, outside any checkpoint: where it looks for the key of recruit's own
+**Feature 001's setup**, outside any checkpoint: where it looks for the key of finder's own
 connector, it asks the platform for that connector's connection, as this feature does for a
 channel's, and no longer reads one page of every connection; and it asks for its connector by
 the id it saved before it searches for one (Principle II).
@@ -399,7 +399,7 @@ first task, and one that fails puts a row here and holds its story out of the ap
 
 - **Channel**: a place the Chief of Staff may look: Instagram, Reddit, X, YouTube or Web. On or
   off for the platform.
-- **Apify connection**: the school's Apify key, held by the platform alone, and recruit's four
+- **Apify connection**: the school's Apify key, held by the platform alone, and finder's four
   connectors that carry it.
 - **Channel connector**: one connector on the platform for one channel, limited to that channel's
   tools. On the Chief of Staff while its channel is on.
@@ -409,7 +409,7 @@ first task, and one that fails puts a row here and holds its story out of the ap
   way to be written to. Their record keeps the name as the page showed it beside the page, since
   the two together are who they are.
 - **Page**: a public web page where someone wrote about themselves. Its address, with the name,
-  is who they are to recruit.
+  is who they are to finder.
 
 ## Success Criteria *(mandatory)*
 
@@ -420,8 +420,8 @@ first task, and one that fails puts a row here and holds its story out of the ap
   the school adds a key of its own.
 - **SC-002**: All five channels can be on together on a real platform: zero combinations refused.
 - **SC-003**: After any number of connections, key replacements and switches, the platform's list
-  holds exactly one connector of recruit's for each channel.
-- **SC-004**: Zero keys are shown after the paste, and zero reach recruit's server.
+  holds exactly one connector of finder's for each channel.
+- **SC-004**: Zero keys are shown after the paste, and zero reach finder's server.
 - **SC-005**: A search over the stand-in's pages proposes only people who wrote about themselves:
   zero under 16, zero businesses, zero people a page is merely about, zero from a page behind a
   sign-in, zero protected characteristics recorded.
@@ -444,10 +444,10 @@ first task, and one that fails puts a row here and holds its story out of the ap
     key was revoked is still offered to a saved search, and its run says why it gave none.
   - The finding tool reads the switch and nothing else (FR-C15): it refuses a person on a
     channel that is switched off, and takes one on a channel that is switched on even when the
-    Chief of Staff looked there through a connector recruit didn't make, which the card names
+    Chief of Staff looked there through a connector finder didn't make, which the card names
     (chan-14). It doesn't ask whether the channel is connected: a switch that is on while Apify
     isn't connected says the admin wants that channel, and a platform that never connected Apify
-    through recruit keeps finding people on the four social channels, whose switches are on at
+    through finder keeps finding people on the four social channels, whose switches are on at
     first.
   - Web can be switched on before the Chief of Staff's setup is run again. Until then it holds
     feature 006's instructions, and two rules only the instructions carry aren't in force, in a
@@ -460,15 +460,15 @@ first task, and one that fails puts a row here and holds its story out of the ap
     search, with no falling back to it (FR-W13). The four social channels have no Firecrawl
     match.
   - With a key, Firecrawl's connector also offers a people and company look-up and tools that
-    act on a page, and nothing lets recruit leave them out. He asked for the key as an option
+    act on a page, and nothing lets finder leave them out. He asked for the key as an option
     knowing that. The rule against looking a person up is then kept by the Chief of Staff's
     instructions alone, and the card says so (FR-W12, chan-19). Holding it harder, through the
     platform's approval of single tools, is left out.
   - A person found on the Web is not enriched (FR-W08) and never written to (FR-W07). He chose "no
     first message, as YouTube today"; no enrichment follows from never looking a person up beyond
     where they were found.
-  - A connector recruit didn't make is left alone and named (FR-C08), as feature 005 had it. His
-    "update the existing apify connector … whenever possible" is read as the ones recruit made,
+  - A connector finder didn't make is left alone and named (FR-C08), as feature 005 had it. His
+    "update the existing apify connector … whenever possible" is read as the ones finder made,
     after his earlier "reuse existing connectors (that you created)".
   - Switching a channel off while saved searches look there asks first and lets them run on
     without it (chan-08), rather than refusing or changing the searches.
@@ -494,11 +494,11 @@ first task, and one that fails puts a row here and holds its story out of the ap
 - A longer connector address on the platform: a connector for each channel makes it unnecessary.
 - Limiting which of Firecrawl's tools a connector with a key offers, and asking a person before
   one of the others runs.
-- Feature 005's other stories (recruit's own tool endpoints by key, connecting another agent).
+- Feature 005's other stories (finder's own tool endpoints by key, connecting another agent).
 - Apify's web search, and any second search behind Web.
 - Writing to a person found on the Web, by any means, and taking an email or a phone number from
   a page.
 - Pages behind a sign-in, and sites that are one of the four social channels.
 - Organizations as prospects, and people found in their work role: feature 004 left them out.
 - Changing the four social channels' own tools or rules.
-- A spending limit or a count of Apify's charges inside recruit.
+- A spending limit or a count of Apify's charges inside finder.

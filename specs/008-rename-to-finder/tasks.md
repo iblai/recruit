@@ -27,20 +27,20 @@ code. Every `lib/` file touched stays at ≥ 95 % of lines.
 
 - [x] T001 Record the audit's count before the change in `specs/008-rename-to-finder/contracts/names.md` (3,489 lines in 322 files, 110 tracked paths; no file names Finder), so a later empty answer is the rename and not a broken search
 - [ ] T002 (maintainer) Confirm or change each row of `specs/008-rename-to-finder/contracts/words.md` and record each change under this task. The pass applies the rows as proposed; a changed row is one edit of the catalog and of the files that quote it
-- [ ] T003 Copy the untracked `specs/004-outreach-tasks/` and `specs/005-mcp-api-key-auth/` to a folder under `/tmp` before T004, since git cannot restore them
+- [x] T003 Copy the untracked `specs/004-outreach-tasks/` and `specs/005-mcp-api-key-auth/` to a folder under `/tmp` before T004, since git cannot restore them
 
 ## Phase 2: Foundational: the pass
 
 **Purpose**: the name leaves every file and path (contracts/names.md, "The pass, in order").
 Both stories stand on it.
 
-- [ ] T004 Rewrite by hand the citations of things outside the repo (names.md step 1): feature 001's Input line and its four citations of a remote branch in `specs/001-bootstrap-*/spec.md`, `research.md` and `first-*-reference.md`; the knowledge-base path in `specs/002-platform-switch-and-credits/tasks.md`; the README's anchor in `README.md`
-- [ ] T005 Apply every row of `contracts/words.md` across the tree: `messages/en.json` (with the key `prospects.record.admissions` and its one caller in `app/(app)/platform/[tenantKey]/prospects/[id]/page.tsx`), the agents' text in `agent-setup.ts`, `found.ts` and `lib/mcp/tools.ts`, `package.json`, `public/manifest.webmanifest`, `src-tauri/tauri.conf.json`, `README.md`, `CHANGELOG.md`, the comments and test names, `e2e/journeys/*.ts`, `e2e/coverage.json`, `e2e/fixtures/old-instructions.ts` and features 001 to 007
-- [ ] T006 Check that no form of an ordinary word is left (names.md step 3); a line the check lists gets a row in `contracts/words.md` and is rewritten
-- [ ] T007 Apply the three case-preserving rules to every file (names.md step 4), then `a` before a vowel (step 5)
-- [ ] T008 Move the paths of names.md "The paths" with `git mv`, and with plain `mv` inside the untracked specs
-- [ ] T009 Format the changed files with `./node_modules/.bin/oxfmt`, then fix what the gates of quickstart §1 report (import order, sorted expectations, a line a test quotes) until each is green; confirm feature 001's route inventory names `/platform/[tenantKey]/finder` and `/api/mcp/[tenantKey]/finder` and that `pnpm e2e:coverage` reads `specs/001-bootstrap-finder/spec.md`
-- [ ] T010 Commit the pass
+- [x] T004 Rewrite by hand the citations of things outside the repo (names.md step 1): feature 001's Input line and its four citations of a remote branch in `specs/001-bootstrap-*/spec.md`, `research.md` and `first-*-reference.md`; the knowledge-base path in `specs/002-platform-switch-and-credits/tasks.md`; the README's anchor in `README.md`
+- [x] T005 Apply every row of `contracts/words.md` across the tree: `messages/en.json` (with the key `prospects.record.admissions` and its one caller in `app/(app)/platform/[tenantKey]/prospects/[id]/page.tsx`), the agents' text in `agent-setup.ts`, `found.ts` and `lib/mcp/tools.ts`, `package.json`, `public/manifest.webmanifest`, `src-tauri/tauri.conf.json`, `README.md`, `CHANGELOG.md`, the comments and test names, `e2e/journeys/*.ts`, `e2e/coverage.json`, `e2e/fixtures/old-instructions.ts` and features 001 to 007
+- [x] T006 Check that no form of an ordinary word is left (names.md step 3); a line the check lists gets a row in `contracts/words.md` and is rewritten
+- [x] T007 Apply the three case-preserving rules to every file (names.md step 4), then `a` before a vowel (step 5)
+- [x] T008 Move the paths of names.md "The paths" with `git mv`, and with plain `mv` inside the untracked specs
+- [x] T009 Format the changed files with `./node_modules/.bin/oxfmt`, then fix what the gates of quickstart §1 report (import order, sorted expectations, a line a test quotes) until each is green; confirm feature 001's route inventory names `/platform/[tenantKey]/finder` and `/api/mcp/[tenantKey]/finder` and that `pnpm e2e:coverage` reads `specs/001-bootstrap-finder/spec.md`
+- [x] T010 Commit the pass
 
 ## Phase 3: User Story 1 - Everyone reads Finder, and a platform holds Finder's names (Priority: P1) 🎯 MVP
 

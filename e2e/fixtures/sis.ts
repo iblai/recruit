@@ -7,7 +7,7 @@ import { stamp } from "./session";
 
 /**
  * The `sis` journey's records (spec 003, research R17): `E2E` students at example.com addresses of
- * the run's own, an invitation the platform sends before recruit does, and a student's account made
+ * the run's own, an invitation the platform sends before finder does, and a student's account made
  * by SCIM under a key the admin mints and revokes, so no test waits on an inbox. The invitations and
  * the accounts stay on the throwaway platform (plan, Complexity Tracking). No key or password is
  * printed.
@@ -89,7 +89,7 @@ export async function student(
   return { person, deal: await applicationOf(crm, person, application, group) };
 }
 
-/** An invitation the platform sends before recruit's, so recruit meets its 409 (sis-05). */
+/** An invitation the platform sends before finder's, so finder meets its 409 (sis-05). */
 export const inviteFirst = (crm: Crm, person: string) =>
   crm.call("POST", `/persons/${person}/invite/`, {});
 

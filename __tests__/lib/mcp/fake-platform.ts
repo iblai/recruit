@@ -1,6 +1,6 @@
 /**
- * An in-memory platform behind a stubbed `fetch` for the tool endpoints' tests: recruit's CRM
- * records (`app=recruit`), the CRM app's own (no `app`), and the platform's settings, answered with
+ * An in-memory platform behind a stubbed `fetch` for the tool endpoints' tests: finder's CRM
+ * records (`app=finder`), the CRM app's own (no `app`), and the platform's settings, answered with
  * the DM's filters, search, order and paging for the parameters the tools send.
  */
 import { vi } from "vitest";
@@ -35,10 +35,10 @@ const OWNED = new Set<string>(["persons", "organizations", "deals", "activities"
 export interface Seed extends Partial<Record<Resource, Row[]>> {
   /** Submissions by page slug. */
   submissions?: Record<string, Row[]>;
-  /** `apps.recruit` in the platform's metadata. */
+  /** `apps.finder` in the platform's metadata. */
   settings?: Row;
   platformName?: string;
-  /** What the overview echoes: "recruit", or anything else for a platform that can't keep apps apart. */
+  /** What the overview echoes: "finder", or anything else for a platform that can't keep apps apart. */
   scope?: string;
   /** An answer to send instead of the platform's, for a request this picks. */
   fail?: (s: Sent) => Response | undefined;
@@ -149,13 +149,13 @@ export interface Fake {
   posted: (resource: string) => Row[];
 }
 
-/** Stubs `fetch` with a platform holding `seed`; every row is recruit's unless it says its `app`. */
+/** Stubs `fetch` with a platform holding `seed`; every row is finder's unless it says its `app`. */
 export function fakePlatform(seed: Seed = {}): Fake {
   const now = seed.now ?? "2027-03-10T12:00:00.000Z";
   const rows = Object.fromEntries(
     RESOURCES.map((r) => [
       r,
-      (seed[r] ?? []).map((row) => (r === "members" ? row : { app: "recruit", tags: [], ...row })),
+      (seed[r] ?? []).map((row) => (r === "members" ? row : { app: "finder", tags: [], ...row })),
     ]),
   ) as Record<Resource, Row[]>;
   const submissions = seed.submissions ?? {};
@@ -186,7 +186,7 @@ export function fakePlatform(seed: Seed = {}): Fake {
       return json({
         platform_key: u.pathname.split("/")[5],
         platform_name: seed.platformName ?? "Northfield University",
-        metadata: { apps: { recruit: seed.settings ?? {} } },
+        metadata: { apps: { finder: seed.settings ?? {} } },
       });
     const path = u.pathname.replace(/^\/dm\/api\/crm/, "");
     if (path === "/overview/") return json({ app: seed.scope ?? query.app ?? "", persons: {} });
@@ -281,7 +281,7 @@ export async function toolContext(
   fake: Fake,
   {
     now = new Date("2027-03-10T12:00:00Z"),
-    appUrl = "https://recruit.example.edu",
+    appUrl = "https://finder.example.edu",
     limit = 300,
   } = {},
 ): Promise<ToolContext> {

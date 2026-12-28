@@ -22,7 +22,7 @@ beforeEach(() => {
   const localStorage = { getItem: (k: string) => store[k] ?? null };
   vi.stubGlobal("window", { localStorage });
   vi.stubGlobal("localStorage", localStorage);
-  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://recruit.example.edu/");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://finder.example.edu/");
   vi.stubEnv("NEXT_PUBLIC_AUTH_URL", "");
   for (const fn of Object.values(sdk)) fn.mockClear();
 });
@@ -53,7 +53,7 @@ describe("hasNonExpiredAuthToken", () => {
 });
 
 describe("the sign-in round trips", () => {
-  it("sends the browser straight to the sign-in app, with no hop through recruit's server", async () => {
+  it("sends the browser straight to the sign-in app, with no hop through finder's server", async () => {
     const { redirectToAuthSpa } = await load();
     await redirectToAuthSpa("/platform/acme", "acme", true, false, true);
     const options = sdk.redirectToAuthSpa.mock.calls[0][0];
@@ -66,7 +66,7 @@ describe("the sign-in round trips", () => {
       authUrl: "https://login.iblai.app",
       appName: "mentor",
       redirectPathStorageKey: "redirect-to",
-      scheme: "iblai-recruit",
+      scheme: "iblai-finder",
     });
     expect(options).not.toHaveProperty("authRedirectProxy");
   });
@@ -81,12 +81,12 @@ describe("the sign-in round trips", () => {
     expect(sdk.redirectToAuthSpa.mock.calls[0][0]).toMatchObject({ platformKey: "acme" });
   });
 
-  it("signs out and switches back to recruit's one address", async () => {
+  it("signs out and switches back to finder's one address", async () => {
     const { handleLogout, handleTenantSwitch } = await load();
     handleLogout();
     expect(sdk.handleLogout).toHaveBeenCalledWith(
       expect.objectContaining({
-        redirectUrl: "https://recruit.example.edu",
+        redirectUrl: "https://finder.example.edu",
         tenantStorageKey: "tenant",
       }),
     );
@@ -94,7 +94,7 @@ describe("the sign-in round trips", () => {
     expect(sdk.handleTenantSwitch).toHaveBeenCalledWith(
       "globex",
       expect.objectContaining({
-        redirectUrl: "https://recruit.example.edu",
+        redirectUrl: "https://finder.example.edu",
         saveRedirect: true,
         clearCurrentTenantCookie: sdk.clearCurrentTenantCookie,
       }),

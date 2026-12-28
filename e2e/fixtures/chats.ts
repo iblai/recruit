@@ -2,8 +2,8 @@ import { expect, type FrameLocator, type Page } from "@playwright/test";
 import { APP_HOST, home, stamp, visit } from "./session";
 
 /**
- * A live chat with one of recruit's agents, for the checkpoints that wait for the agent's own
- * reply (feature 006's `prm` and srch-09): the Chief of Staff on Home, and Recruit on its public
+ * A live chat with one of finder's agents, for the checkpoints that wait for the agent's own
+ * reply (feature 006's `prm` and srch-09): the Chief of Staff on Home, and Finder on its public
  * chat. Nothing here stands in for the model.
  */
 
@@ -59,8 +59,8 @@ export async function askChief(page: Page, text: string) {
   return (await replies.nth(before).innerText()).trim();
 }
 
-/** Asks Recruit in the chat in `scope`, a page or a page's frame; answers its whole reply. */
-export async function askRecruit(scope: Page | FrameLocator, text: string) {
+/** Asks Finder in the chat in `scope`, a page or a page's frame; answers its whole reply. */
+export async function askFinder(scope: Page | FrameLocator, text: string) {
   const replies = scope.getByTestId("ai-message-body");
   const before = await replies.count();
   await scope.locator("#chat-input-textarea").fill(text);

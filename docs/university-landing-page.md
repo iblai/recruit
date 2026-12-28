@@ -1,6 +1,6 @@
 # Make a landing page for a university
 
-A landing page is a public page with an inquiry form. Every submission becomes a prospect in your CRM and, if you want, an application in one of your funnels. This guide builds a real one step by step: **[Fall 2027 Undergraduate Admissions at Knowledge University](https://recruit.iblai.me/p/searchcraft/fall-2027-undergraduate-admissions)**, live on recruit.iblai.me.
+A landing page is a public page with an inquiry form. Every submission becomes a prospect in your CRM and, if you want, an application in one of your funnels. This guide builds a real one step by step: **[Fall 2027 Undergraduate Admissions at Knowledge University](https://finder.iblai.me/p/searchcraft/fall-2027-undergraduate-admissions)**, live on finder.iblai.me.
 
 ![The finished page](images/university-landing-page/11-public-top.jpg)
 
@@ -26,7 +26,7 @@ Open **Pages** and press **New landing page**.
 - **Program** and **Entry term**: optional; the example leaves the program empty and picks Fall 2027.
 - **Funnel** and **Starting stage**: where each application starts; the default funnel is preselected.
 
-Once Recruit is set up, **From a brief** can draft the whole page from your sources instead; you review it before anything is published.
+Once Finder is set up, **From a brief** can draft the whole page from your sources instead; you review it before anything is published.
 
 Press **Create page**.
 
@@ -102,13 +102,13 @@ Switch **Draft** to **Live** in the top bar. A published page needs a headline, 
 
 ## 7. Share it
 
-The **Share** tab holds the public link, `https://recruit.iblai.me/p/<platform>/<slug>`. Add `?utm_source=…&utm_campaign=…` to see where inquiries come from: a link behind a QR code on a college-fair flyer can say so. **Embed on your website** gives an iframe for the school's own site, and **Submissions** counts what has come in.
+The **Share** tab holds the public link, `https://finder.iblai.me/p/<platform>/<slug>`. Add `?utm_source=…&utm_campaign=…` to see where inquiries come from: a link behind a QR code on a college-fair flyer can say so. **Embed on your website** gives an iframe for the school's own site, and **Submissions** counts what has come in.
 
 ![The Share tab](images/university-landing-page/10-share.jpg)
 
 ## 8. Check the public page
 
-Press **Open** to see what visitors see: the institution's band, the copy, the chat with Recruit once it is set up, the hero image, the highlights, the term, the form and the footer.
+Press **Open** to see what visitors see: the institution's band, the copy, the chat with Finder once it is set up, the hero image, the highlights, the term, the form and the footer.
 
 ![The public page: chat and hero image](images/university-landing-page/12-public-chat-hero.jpg)
 

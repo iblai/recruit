@@ -1,8 +1,8 @@
 /**
- * Journey 22 — Language and copy (US16): recruit's words come from its one English catalog and the
+ * Journey 22 — Language and copy (US16): finder's words come from its one English catalog and the
  * SDK's parts are pinned to English; a browser or a profile in Spanish, French or Chinese changes
  * nothing, on the public side and in the chat too; counts, amounts and dates read the English way;
- * Recruit answers a student in the student's own language. Another language is only ever set in a
+ * Finder answers a student in the student's own language. Another language is only ever set in a
  * browser copy, never on the account.
  */
 import type { Locator, Page } from "@playwright/test";
@@ -63,7 +63,7 @@ async function speak(page: Page, language: string) {
     .addCookies(LANGUAGE_COOKIES.map((name) => ({ name, value: language, url: APP })));
 }
 
-/** The shell, recruit's words and the SDK's, in English. */
+/** The shell, finder's words and the SDK's, in English. */
 async function expectEnglish(page: Page, org: string) {
   await page.goto(url(org, "/notifications"));
   await expect(mainNav(page)).toBeVisible({ timeout: 60_000 });
@@ -93,14 +93,14 @@ test.afterEach(async ({ page }) => {
 });
 
 test.describe("Journey 22: Language and copy — one English catalog", () => {
-  test("lang-01: every word recruit shows comes from its one English catalog", async ({ page }) => {
+  test("lang-01: every word finder shows comes from its one English catalog", async ({ page }) => {
     const org = await landOnHome(page);
     await page.goto(url(org, "/notifications"));
     await expect(mainNav(page)).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     const bar = page.locator("header").first();
     const crumbs = bar.getByRole("navigation", { name: "Breadcrumb", exact: true });
-    // The platform's own name heads the breadcrumbs; it is the platform's word, not recruit's.
+    // The platform's own name heads the breadcrumbs; it is the platform's word, not finder's.
     const platform = await crumbs.getByRole("link").first().innerText();
     const shown = [
       ...(await wordsIn(page.locator('a[href="#main-content"]'))),
@@ -154,7 +154,7 @@ test.describe("Journey 22: Language and copy — another language asked for", ()
   // The public notices answer an address that matches nothing.
   test.use({ allowedConsoleErrors: [/status of 404/] });
 
-  test("lang-04: with the browser in Spanish, French or Chinese, recruit, its public pages and its chat stay in English, and no language cookie is set", async ({
+  test("lang-04: with the browser in Spanish, French or Chinese, finder, its public pages and its chat stay in English, and no language cookie is set", async ({
     pageAs,
   }) => {
     test.setTimeout(300_000);
@@ -171,7 +171,7 @@ test.describe("Journey 22: Language and copy — another language asked for", ()
     }
   });
 
-  test("lang-05: with the profile in Spanish, French or Chinese, recruit, its public pages and its chat stay in English, and recruit never syncs the language", async ({
+  test("lang-05: with the profile in Spanish, French or Chinese, finder, its public pages and its chat stay in English, and finder never syncs the language", async ({
     page,
   }) => {
     test.setTimeout(300_000);
@@ -215,7 +215,7 @@ test.describe("Journey 22: Language and copy — formats", () => {
               status: "open",
               lead_value: "18500.50",
               currency: "EUR",
-              app: "recruit",
+              app: "finder",
             },
           ],
         },
@@ -255,14 +255,14 @@ test.describe("Journey 22: Language and copy — formats", () => {
 test.describe("Journey 22: Language and copy — a student in the chat", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test("lang-07: Recruit answers a student who writes in Spanish in Spanish", async ({
+  test("lang-07: Finder answers a student who writes in Spanish in Spanish", async ({
     page,
     pageAs,
   }) => {
     test.setTimeout(180_000);
     const org = await landOnHome(await pageAs("admin"));
     await page.goto(`${APP_HOST}/chat/${encodeURIComponent(org)}`);
-    await expect(page.getByText(/^Hi, I’m Recruit\b/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^Hi, I’m Finder\b/)).toBeVisible({ timeout: 60_000 });
     const replies = page.getByTestId("ai-message-body");
     const before = await replies.count();
     const input = page.locator("#chat-input-textarea");

@@ -41,9 +41,9 @@ import { apiErrorMessage, isTaken, toastApiError } from "@/lib/crm/errors";
 import { formatDateTime, formatRelative } from "@/lib/crm/format";
 import type { LifecycleStage, Person, PersonInput } from "@/lib/crm/types";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
-import { FoundCard } from "@/components/recruit/found-card";
-import { SisStatusChip } from "@/components/recruit/sis/sis-status";
-import { copyIdOf, syncCrmCopy } from "@/lib/recruit/crm-app";
+import { FoundCard } from "@/components/finder/found-card";
+import { SisStatusChip } from "@/components/finder/sis/sis-status";
+import { copyIdOf, syncCrmCopy } from "@/lib/finder/crm-app";
 import {
   EMAIL_CONSENT,
   emailConsentPatch,
@@ -51,9 +51,9 @@ import {
   prospectFields,
   readMeta,
   type MetaField,
-} from "@/lib/recruit/fields";
-import { useSisStatus, type SisStatusRead } from "@/lib/recruit/use-sis";
-import { LIFECYCLE_OPTIONS } from "@/lib/recruit/vocabulary";
+} from "@/lib/finder/fields";
+import { useSisStatus, type SisStatusRead } from "@/lib/finder/use-sis";
+import { LIFECYCLE_OPTIONS } from "@/lib/finder/vocabulary";
 
 const CARD = "rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white";
 
@@ -383,7 +383,7 @@ function Record({ person, sis }: { person: Person; sis: SisStatusRead }) {
             <FoundCard person={person} />
 
             <h2 className="text-muted-foreground mt-5 mb-2 text-xs font-semibold tracking-wide uppercase">
-              {t("recruitment")}
+              {t("admissions")}
             </h2>
             <dl className="divide-y divide-gray-100">
               {[...prospectFields(now), EMAIL_CONSENT].map((field) => (
@@ -392,7 +392,7 @@ function Record({ person, sis }: { person: Person; sis: SisStatusRead }) {
                   label={tf(`${field.key}.label`)}
                   hint={tf.has(`${field.key}.hint`) ? tf(`${field.key}.hint`) : undefined}
                 >
-                  <RecruitmentField
+                  <AdmissionsField
                     field={field}
                     value={readMeta(person.metadata, field.key)}
                     onSave={(v) =>
@@ -462,8 +462,8 @@ function Record({ person, sis }: { person: Person; sis: SisStatusRead }) {
   );
 }
 
-/** One recruitment field edited in place: a choice, or text with an example. */
-function RecruitmentField({
+/** One admissions field edited in place: a choice, or text with an example. */
+function AdmissionsField({
   field,
   value,
   onSave,

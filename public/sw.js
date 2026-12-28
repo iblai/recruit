@@ -1,18 +1,18 @@
 /**
- * Recruit's service worker (nat-16, nat-18), registered by the SDK's ServiceWorkerProvider.
+ * Finder's service worker (nat-16, nat-18), registered by the SDK's ServiceWorkerProvider.
  *
  * - In a browser it stays out of the way.
- * - In the shell, a page the network can't answer gets "You’re offline" in recruit's words (posted
+ * - In the shell, a page the network can't answer gets "You’re offline" in finder's words (posted
  *   by the app) with Try again, and a request 503. The words, and that this is the shell, are kept,
  *   so a worker started offline (a cold start) still has them.
  * - A new version waits: the SDK checks hourly and offers Update, whose SKIP_WAITING takes it.
  */
 
 const CACHE_VERSION = "v1";
-const CACHE_NAME = `recruit-cache-${CACHE_VERSION}`;
+const CACHE_NAME = `finder-cache-${CACHE_VERSION}`;
 // What the app said that must outlive this worker.
-const COPY_URL = "/__recruit-offline-copy";
-const SHELL_URL = "/__recruit-in-shell";
+const COPY_URL = "/__finder-offline-copy";
+const SHELL_URL = "/__finder-in-shell";
 
 let isTauri = false;
 let copy = null;
@@ -44,7 +44,7 @@ self.addEventListener("activate", (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name.startsWith("recruit-cache-") && name !== CACHE_NAME)
+            .filter((name) => name.startsWith("finder-cache-") && name !== CACHE_NAME)
             .map((name) => caches.delete(name)),
         ),
       )
@@ -120,7 +120,7 @@ self.addEventListener("message", (event) => {
           .keys()
           .then((names) =>
             Promise.all(
-              names.filter((n) => n.startsWith("recruit-cache-")).map((n) => caches.delete(n)),
+              names.filter((n) => n.startsWith("finder-cache-")).map((n) => caches.delete(n)),
             ),
           ),
       );

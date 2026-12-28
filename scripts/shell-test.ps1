@@ -109,7 +109,7 @@ Promise.all([core.invoke("check_network_status"), core.invoke("get_locked_tenant
 Write-Host @"
 
 Touch test against $Url — sign in on a throwaway platform, never main. Close the window when done.
-  1. the "Recruit" window shows the app, not white (nat-01)
+  1. the "Finder" window shows the app, not white (nat-01)
   2. password sign-in → signed in, on your platform's home
   3. Log Out → the auth app; Google sign-in → the "Sign In" popup opens, closes, signed in (nat-05)
   4. links that open a new tab (help, the learning platform, downloads): note system browser / nothing / this window

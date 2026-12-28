@@ -10,8 +10,8 @@ import { useSession } from "@/hooks/use-session";
 import { useGetPipelineQuery } from "@/lib/crm/api";
 import { dealValue, formatCurrency, formatDate, isOverdue } from "@/lib/crm/format";
 import type { Deal, DealStatus } from "@/lib/crm/types";
-import { readMeta } from "@/lib/recruit/fields";
-import { readSisRecord } from "@/lib/recruit/sis";
+import { readMeta } from "@/lib/finder/fields";
+import { readSisRecord } from "@/lib/finder/sis";
 import { cn } from "@/lib/utils";
 
 const COLUMNS = [

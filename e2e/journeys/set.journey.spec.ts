@@ -1,6 +1,6 @@
 /**
  * Journey 17 — Funnels, sources and scope (US13): who opens Settings, a funnel's editor and its
- * stages, Sources, About, and recruit's own records. Funnels, stages and sources are made through
+ * stages, Sources, About, and finder's own records. Funnels, stages and sources are made through
  * the platform as the admin, `E2E`-named and swept after the run, and the platform's default funnel
  * is put back. What the throwaway platform can't produce (a refusal, an empty list, a platform that
  * can't keep apps apart) is stood in for at the network boundary.
@@ -23,9 +23,9 @@ import {
 import type { Deal, LeadSource, Paginated, Pipeline, PipelineStage } from "../../lib/crm/types";
 
 const FORBIDDEN = "You don’t have permission to do that";
-const SCOPE_TITLE = "Recruit can’t open this platform’s CRM";
+const SCOPE_TITLE = "Finder can’t open this platform’s CRM";
 const NONE = { count: 0, next_page: null, previous_page: null, results: [] };
-// The community platform's sample funnel (lib/recruit/sample/data.ts).
+// The community platform's sample funnel (lib/finder/sample/data.ts).
 const SAMPLE_FUNNEL = "Admissions Fall 2027";
 
 const main = (page: Page) => page.locator("#main-content");
@@ -283,7 +283,7 @@ test.describe("Journey 17: Settings — who opens it", () => {
     await adminSwitch(page).hover();
     await expect(page.getByText(/^Admin mode shows Settings.*Users & roles/)).toBeVisible();
     const stored = () =>
-      page.evaluate((key) => localStorage.getItem(`recruit:user-mode:${key}`), org);
+      page.evaluate((key) => localStorage.getItem(`finder:user-mode:${key}`), org);
     await setAdminMode(page, false);
     expect(await stored()).toBe("1");
     await page.reload();
@@ -870,7 +870,7 @@ test.describe("Journey 17: Settings — About", () => {
     await expect(card.getByText(/^https?:\/\/.+\/api\/crm\/$/)).toBeVisible();
     await expect(card.getByText(new RegExp(` · community platform ${MAIN}$`))).toBeVisible();
     await expect(
-      card.getByText(/^Recruit is the admissions CRM on the ibl\.ai platform\./),
+      card.getByText(/^Finder is the admissions CRM on the ibl\.ai platform\./),
     ).toBeVisible();
     for (const link of ["ibl.ai docs", "Support"]) {
       await expect(card.getByRole("link", { name: link })).toHaveAttribute("target", "_blank");
@@ -907,8 +907,8 @@ test.describe("Journey 17: Settings — About", () => {
   });
 });
 
-test.describe("Journey 17: recruit’s own records", () => {
-  test("set-25: every request asks for recruit’s own records, and the platform confirms it keeps them apart before the visit’s first write", async ({
+test.describe("Journey 17: finder’s own records", () => {
+  test("set-25: every request asks for finder’s own records, and the platform confirms it keeps them apart before the visit’s first write", async ({
     page,
   }) => {
     await page.goto("about:blank");
@@ -923,7 +923,7 @@ test.describe("Journey 17: recruit’s own records", () => {
     await dialog.getByLabel("Name", { exact: true }).fill(title);
     await dialog.getByRole("button", { name: "Create source" }).click();
     await expect(toast(page, `Source “${title}” created`)).toBeVisible({ timeout: 20_000 });
-    expect(asked.every(({ url }) => url.searchParams.get("app") === "recruit")).toBe(true);
+    expect(asked.every(({ url }) => url.searchParams.get("app") === "finder")).toBe(true);
     expect(asked[0].url.pathname).toMatch(/\/api\/crm\/overview\/$/);
     expect(asked.findIndex(({ method }) => method === "POST")).toBeGreaterThan(0);
   });
@@ -931,7 +931,7 @@ test.describe("Journey 17: recruit’s own records", () => {
   test.describe("a platform that can’t keep apps apart", () => {
     test.use({ allowedConsoleErrors: [/status of 503/] });
 
-    test("set-26: a platform answering another app’s record, or unable to keep apps apart, shows “Recruit can’t open this platform’s CRM” on every page, never an empty list", async ({
+    test("set-26: a platform answering another app’s record, or unable to keep apps apart, shows “Finder can’t open this platform’s CRM” on every page, never an empty list", async ({
       page,
     }) => {
       const list = /\/api\/crm\/pipelines\/\?/;
@@ -966,7 +966,7 @@ test.describe("Journey 17: recruit’s own records", () => {
       await page.goto(`${APP_HOST}${home(org)}/dashboard`);
       await expect(main(page).getByText(SCOPE_TITLE)).toBeVisible({ timeout: 60_000 });
       await expect(main(page).getByText("E2E: this CRM can’t keep apps apart.")).toBeVisible();
-      await expect(main(page).getByText("Your recruitment workspace is ready")).toHaveCount(0);
+      await expect(main(page).getByText("Your admissions workspace is ready")).toHaveCount(0);
       await page.unrouteAll({ behavior: "ignoreErrors" });
     });
   });

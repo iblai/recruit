@@ -18,7 +18,7 @@ case "$(uname -s)" in
     pnpm exec tauri ios init
     # The privacy manifest ships inside the app: the project lists the app
     # folder as a source, so xcodegen picks the file up on regeneration.
-    cp src-tauri/PrivacyInfo.xcprivacy src-tauri/gen/apple/ibl-recruit_iOS/
+    cp src-tauri/PrivacyInfo.xcprivacy src-tauri/gen/apple/ibl-finder_iOS/
     need xcodegen "brew install xcodegen"
     (cd src-tauri/gen/apple && xcodegen generate)
     echo

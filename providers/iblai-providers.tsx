@@ -70,7 +70,7 @@ const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const save = (key: string, value: unknown) =>
   localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
 
-/** The service worker's offline page in recruit's words (nat-16); it keeps them for a cold start. */
+/** The service worker's offline page in finder's words (nat-16); it keeps them for a cold start. */
 function OfflineCopy() {
   const t = useTranslations("offline");
   useEffect(() => {

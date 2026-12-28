@@ -14,22 +14,22 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PageHeader } from "@/components/crm/page-header";
 import { LoadingScreen } from "@/components/loading-screen";
-import { TodayBrief } from "@/components/recruit/chief-of-staff/brief";
-import { ChiefOfStaffChat, startNewConversation } from "@/components/recruit/chief-of-staff/chat";
-import { ChiefOfStaffSetupCard } from "@/components/recruit/chief-of-staff/setup-card";
+import { TodayBrief } from "@/components/finder/chief-of-staff/brief";
+import { ChiefOfStaffChat, startNewConversation } from "@/components/finder/chief-of-staff/chat";
+import { ChiefOfStaffSetupCard } from "@/components/finder/chief-of-staff/setup-card";
 import { useSession } from "@/hooks/use-session";
-import { useRecruitSettings } from "@/lib/recruit/use-recruit-settings";
+import { useFinderSettings } from "@/lib/finder/use-finder-settings";
 import { cn } from "@/lib/utils";
 
 /** Whether the brief shows, remembered in this browser (data-model.md, On the device). */
-const BRIEF_KEY = "recruit.home.brief";
+const BRIEF_KEY = "finder.home.brief";
 
 /** Home (FR-150): the conversation with the Chief of Staff, today's brief beside it on wide screens. */
 export default function HomePage() {
   const t = useTranslations("chiefOfStaff");
   const tn = useTranslations("nav");
   const { href, displayName } = useSession();
-  const { agentId, isLoading } = useRecruitSettings();
+  const { agentId, isLoading } = useFinderSettings();
   const [showBrief, setShowBrief] = useState(true);
 
   useEffect(() => {

@@ -213,7 +213,7 @@ async function trialBilling(page: Page) {
   );
 }
 
-/** A way back through the sign-in app to recruit's own address. */
+/** A way back through the sign-in app to finder's own address. */
 function expectSignInReturn(address: string | null) {
   const back = new URL(address ?? "");
   expect(back.origin, "the sign-in app").not.toBe(APP);
@@ -281,7 +281,7 @@ test.describe("Journey 35: the platform preview", () => {
     expect(back.pathname).toBe(home(org));
   });
 
-  test("house-14: Create Your Own Platform opens ibl.ai's free sign-up with their email, returning through the sign-in app to recruit", async ({
+  test("house-14: Create Your Own Platform opens ibl.ai's free sign-up with their email, returning through the sign-in app to finder", async ({
     pageAs,
   }) => {
     const visitor = await pageAs("community");
@@ -452,7 +452,7 @@ test.describe("Journey 35: first run — the setup flow", () => {
     page,
   }) => {
     const context = page.context();
-    await page.addInitScript((key) => localStorage.setItem(key, "1"), `recruit:user-mode:${org}`);
+    await page.addInitScript((key) => localStorage.setItem(key, "1"), `finder:user-mode:${org}`);
     await keepWrites(context, org);
     await recordSays(context, () => undefined);
     await page.goto(at(org, "/tags"));
@@ -486,7 +486,7 @@ test.describe("Journey 35: first run — the setup flow", () => {
       await page.goto(at(org, "/tags"));
       await expect(
         page.getByRole("heading", {
-          name: "Recruit couldn’t check whether this platform is set up",
+          name: "Finder couldn’t check whether this platform is set up",
           exact: true,
         }),
       ).toBeVisible({ timeout: 90_000 });
@@ -648,7 +648,7 @@ test.describe("Journey 35: the trial on the community platform", () => {
     }
   });
 
-  test("house-20: Upgrade for free opens ibl.ai's free checkout with their email, and success and cancel both return through the sign-in app to recruit", async ({
+  test("house-20: Upgrade for free opens ibl.ai's free checkout with their email, and success and cancel both return through the sign-in app to finder", async ({
     pageAs,
   }) => {
     const visitor = await pageAs("community");
@@ -700,7 +700,7 @@ test.describe("Journey 35: the trial on the community platform", () => {
     await expect(panel.getByRole("button", { name: "Upgrade", exact: true })).toBeVisible();
   });
 
-  test("house-23: Upgrade opens the plan picker with the community platform's plans, whose checkouts return through the sign-in app to recruit", async ({
+  test("house-23: Upgrade opens the plan picker with the community platform's plans, whose checkouts return through the sign-in app to finder", async ({
     pageAs,
   }) => {
     const visitor = await pageAs("community");

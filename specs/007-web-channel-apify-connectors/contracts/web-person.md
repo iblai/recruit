@@ -1,8 +1,8 @@
 # Contract: a person found on the Web
 
-What the Chief of Staff is told about looking on the Web, what recruit's tools take and refuse
+What the Chief of Staff is told about looking on the Web, what finder's tools take and refuse
 for a Web person, and what follows them once a reviewer keeps them. Built on feature 006's look
-guide and feature 001's found people (`lib/recruit/found.ts`, `lib/mcp/tools.ts`). Every text
+guide and feature 001's found people (`lib/finder/found.ts`, `lib/mcp/tools.ts`). Every text
 below was measured by script on 2026-12-22; a tool's description holds 1,024 characters at most.
 
 ## How to look (006's look guide, one more line)
@@ -15,7 +15,7 @@ below was measured by script on 2026-12-22; a tool's description holds 1,024 cha
   saved search's request when it ticks Web. No tool is named: each says what it does.
 - The line lands with the channel itself, in Phase 2: feature 006 made a look line required of
   every channel.
-- The limits (50 results a search, 20 pages a run) are told, not enforced: recruit sees neither
+- The limits (50 results a search, 20 pages a run) are told, not enforced: finder sees neither
   the searches nor the reads.
 
 ### The Chief of Staff's instructions (006's contract `instructions.md`)
@@ -99,12 +99,12 @@ Each of these is refused and counted, with a sentence the agent can act on:
   such a page, and its writer is proposed on that channel only when that channel is switched on.
 - The page's address is kept as data-model has it: the fragment dropped, the query kept, 300
   characters at most.
-- The person's id is made by recruit from the page and the name (data-model, "Who a Web person
+- The person's id is made by finder from the page and the name (data-model, "Who a Web person
   is"), never taken from the agent.
 - Already on file, passed over in the last 90 days, already waiting and listed twice are decided
   on that id, and counted as today (web-07).
 - The tool's limits are unchanged: 50 people a call, five shortlists waiting, 200 people a day.
-- The tool reads each channel's switch from recruit's settings, and nothing else of a
+- The tool reads each channel's switch from finder's settings, and nothing else of a
   channel's state (spec FR-C15). Web's is off at first, so a Web person is refused until an
   admin switches Web on.
 
@@ -134,7 +134,7 @@ Nine characters are left. A sixth channel would need the guide to live elsewhere
 | id | `web:` and the digest |
 | `metadata.found` | `platform: "web"`, `name` as the page showed it, `profile_url` and `post_url` both the page, `said`, `criteria`, `source`, `basis`, `at`; no `handle` |
 | tag | the channel's own, "Found on the Web" (data-model, Channel.`tag`) |
-| the CRM app's copy | as for any found person: found by the id rebuilt from `metadata.found`'s page and name, tagged with the channel's tag, with a note titled by that tag whose text is "Found on the Web by Recruit: “<words>”" and the page |
+| the CRM app's copy | as for any found person: found by the id rebuilt from `metadata.found`'s page and name, tagged with the channel's tag, with a note titled by that tag whose text is "Found on the Web by Finder: “<words>”" and the page  |
 
 Do not contact, its copy to the CRM app, and a merge behave as for any found person, through
 that same id.
