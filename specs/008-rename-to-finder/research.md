@@ -139,3 +139,9 @@ behaviours that mattered most were settled by reading.
   "Changed before it stopped" although a dry run writes nothing, and the author read it as a real
   run until the platform's metadata showed otherwise. Both are fixed (mov-12). R3 and R4 stay
   unproven until a real run.
+- The maintainer's real run followed, and the platform's own lists, read with the e2e admin's
+  session, prove R3 and R4: the public agent is named and displayed "Finder" with its greeting
+  rewritten, the mail relay "Finder Outbox", the Chief of Staff's tool server "ibl.ai/finder
+  tools" at the new address, and the settings sit under Finder's key with the earlier key
+  `null`. Two people were carried with the mark and its time, both test leftovers. Re-sync made
+  `finder-tools`; the two earlier keys are still listed, since an API key cannot remove them.

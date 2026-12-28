@@ -19,7 +19,7 @@ const main = (page: Page) => page.locator("#main-content");
 const SLUG = process.env.E2E_MOVED_SLUG ?? "";
 
 test.describe("Journey 43: a platform that crossed over", () => {
-  test("mov-03: after the move Settings, the Chief of Staff’s tab, Finder’s page and Connectors read as they did before, while Prospects, Schools, Applications and Landing pages read as on a platform with no records yet", async ({
+  test("mov-03: after the move Settings, the Chief of Staff’s tab, Finder’s page and Connectors read as they did before, while Schools, Applications and Landing pages read as on a platform with no records yet and Prospects holds only the people carried for Do not contact", async ({
     page,
   }) => {
     const org = await landOnHome(page);
@@ -39,13 +39,19 @@ test.describe("Journey 43: a platform that crossed over", () => {
       "aria-selected",
       "true",
     );
-    // Its records stayed behind: finder's scope holds none.
-    for (const kind of ["persons", "organizations", "deals", "web-forms"]) {
+    // Its records stayed behind: finder's scope holds only who was carried for Do not contact.
+    for (const kind of ["organizations", "deals", "web-forms"]) {
       const { count } = await crm.call<{ count: number }>("GET", `/${kind}/?page_size=1`);
       expect(count, kind).toBe(0);
     }
+    const people = await crm.call<{ results: { metadata?: Record<string, unknown> | null }[] }>(
+      "GET",
+      "/persons/?page_size=100",
+    );
+    for (const person of people.results)
+      expect(person.metadata).toMatchObject({ opted_out: true, carried_from: expect.any(String) });
     for (const [path, empty] of [
-      ["/prospects", "No prospects yet"],
+      ...(people.results.length ? [] : ([["/prospects", "No prospects yet"]] as const)),
       ["/schools", "No schools yet"],
       ["/applications", "No admissions funnel yet"],
     ] as const) {

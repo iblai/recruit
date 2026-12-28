@@ -1375,7 +1375,7 @@
           "description": "a run puts the settings under finder’s key and empties the earlier one, renames the mark on found people’s copies, the public agent, the mail relay, each tool server and channel connector, moves the two tool endpoints, and names as left the two earlier keys, the emptied key and the records under the earlier name",
           "proof": "__tests__/move-app.test.ts"
         },
-        "mov-03": "after the move Settings, the Chief of Staff’s tab, Finder’s page and Connectors read as they did before, while Prospects, Schools, Applications and Landing pages read as on a platform with no records yet",
+        "mov-03": "after the move Settings, the Chief of Staff’s tab, Finder’s page and Connectors read as they did before, while Schools, Applications and Landing pages read as on a platform with no records yet and Prospects holds only the people carried for Do not contact",
         "mov-04": "after the move the chat at /chat/<platform> answers as before and greets “Hi, I’m Finder, an AI agent for <institution>. Ask me about programs, costs, deadlines or visiting.”, and a page published before the move says it is not available",
         "mov-05": "after Re-sync for the Chief of Staff and for Finder and the command’s second run, each agent has its tools and the only tool keys the platform holds are finder-tools and finder-student-tools",
         "mov-06": {

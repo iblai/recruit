@@ -80,7 +80,7 @@ Both stories stand on it.
 - [x] T024 Run the audit of contracts/names.md; anything it prints is fixed and the gates run again; then delete the copy made in T003
 - [x] T025 Amend nothing further in the constitution; confirm its Sync Impact Report's follow-up list matches what this feature changed
 - [ ] T026 (maintainer) Outside the repo: make `finder.iblai.me` and keep the earlier domain serving the same deployment; set `NEXT_PUBLIC_APP_URL`; rename the repository and rename or delete its remote branch that carries the earlier name; move the product page; remake the Windows test certificate; check `.env.local`
-- [ ] T027 (maintainer) For each platform that used the app before, right after the deploy: quickstart §3. The first real run proves research R3 and R4; a refusal there stops it and is reported. Then `pnpm seed:demo` on the demo platform and the tutorial's page made again by hand. The token in `iblai.env` is refused today (research R11): the dry run was not driven in the session that built this
+- [ ] T027 (maintainer; the demo platform moved on 2026-12-29, its seed and tutorial page still to do) For each platform that used the app before, right after the deploy: quickstart §3. The first real run proves research R3 and R4; a refusal there stops it and is reported. Then `pnpm seed:demo` on the demo platform and the tutorial's page made again by hand. The token in `iblai.env` is refused today (research R11): the dry run was not driven in the session that built this
 - [ ] T028 (maintainer) Retake the tutorial's screenshots under `docs/images/` and look at the icons in `public/`, which no search reads
 - [x] T029 Report what was verified for the knowledge base, under project `finder`: the maintainer's decisions of 2026-12-29, the two platform behaviours refuted by reading with their rechecks, the trap that hid the first one, and what the move's first run returned
 - [ ] T030 The Chrome pass of quickstart §4, through `claude --chrome`: `ren-01` to `ren-03`, `mov-03` to `mov-05`, every checkpoint whose words changed, and every sidebar page as an admin and as a member. Not possible in a session without the `claude-in-chrome` tools: the report says so
@@ -110,9 +110,30 @@ Both stories stand on it.
     403 on `core/user-groups` on Notifications with its console error: the standing item
     `e2e/fixtures/test.ts` allows. The five admin addresses (`/finder`, `/settings`,
     `/conversations`, `/scoreboard`, `/admin/users`) each opened Home.
-  - **Still owed**: `ren-02`, `ren-03`, `mov-03` to `mov-05`, `chat-05`, `srch-10`, `srch-11` and
-    `cos-23` once the platform has been moved and set up, `smp-10` with the community account,
-    and a pass that can take screenshots.
+  - **After the move, 2026-12-29**, the same build, as the e2e admin, once the maintainer had run
+    the move with `--replace` and pressed Re-sync for the Chief of Staff:
+    - `mov-03` passed: Settings reads the earlier Chief of Staff as set up with its tool server
+      at `finder.iblai.me/api/mcp/<platform>`; Finder's page shows its tabs and no setup card;
+      Schools, Applications and Landing pages are empty and Prospects holds the two carried
+      people.
+    - `mov-04` and `chat-05` passed: the chat greets “Hi, I’m Finder, an AI agent for …” under
+      the AI line, with its starters; the tutorial's page says it is not available.
+    - `mov-10` and `mov-11` held on the platform: the settings name the earlier Chief of Staff,
+      not the one set up in between; both carried records show Do not contact with its first
+      date, and "They asked not to be contacted, so nothing more is gathered about them."
+    - `ren-02` in part: the names of the two agents, the mail relay and the tool server, and the
+      key `finder-tools`. The public agent has no tool server here, before or after, so nothing
+      was read for it or for `finder-student-tools`.
+    - `mov-05` not yet: the two earlier keys are still listed.
+    - Found: a connector made by hand in the platform's own dialog still carries the earlier
+      name, which the move leaves alone as the settings do not name it; the greeting names the
+      institution it was first written for; the chat's two 401s for a signed-in member of staff
+      are the standing item `e2e/fixtures/visitor.ts` allows. One record failed to open while
+      the machine's network changed (`net::ERR_NETWORK_CHANGED`) and opened on the next try.
+  - **Still owed**: `mov-05` once the earlier keys are gone, the rest of `ren-02` on a platform
+    whose public agent has tools, `srch-10`, `srch-11`, `cos-23`, `smp-10` with the community
+    account, and a pass that can take screenshots. `ren-03` can no longer be seen on this
+    platform: it has crossed over.
 - [ ] T031 (maintainer) Once the last platform has moved, delete `lib/move-app.ts`, `scripts/move-app.ts`, `__tests__/move-app.test.ts`, the `move:app` script and its README row, and mark `mov-01`, `mov-02` and `mov-06` to `mov-09` as proven by the run (FR-M10)
 - [x] T032 Last of all, with everything committed: the workspace folder becomes `finder/`; the session that does it ends there
 
