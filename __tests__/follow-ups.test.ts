@@ -15,7 +15,7 @@ import {
   shownDraft,
   withLine,
 } from "@/lib/finder/follow-ups";
-import { DM_MAX, dmLine, lineBefore } from "@/lib/finder/found";
+import { DM_MAX, dmLine } from "@/lib/finder/found";
 import { newLandingPage, toWebForm } from "@/lib/finder/landing-pages";
 import { fakePlatform, toolContext, type Row } from "./lib/mcp/fake-platform";
 
@@ -206,9 +206,13 @@ describe("the words finder writes", () => {
     expect(withLine("Hi.", "")).toBe("Hi.");
   });
 
-  it("takes the closing line as it read before away, wherever it stands, and puts the new one once", () => {
+  // A closing line as an earlier build wrote it: the same line, another word for the team.
+  const worded = (line: string, team = "admissions") =>
+    line.replace("the outreach team", `the ${team} team`);
+
+  it("takes a closing line as it read before away, wherever it stands, and puts the new one once", () => {
     const line = dmLine("Northfield", "instagram");
-    const before = lineBefore(line);
+    const before = worded(line);
     const now = `Hi Maya, saw your post about nursing.\n\n${line}`;
     expect(withLine(`Hi Maya, saw your post about nursing.\n\n${before}`, line)).toBe(now);
     const middle = withLine(`Hi Maya,\n\n${before}\n\nsaw your post about nursing.`, line);
@@ -218,8 +222,10 @@ describe("the words finder writes", () => {
     // Both at once, as a draft opened and saved halfway would hold.
     expect(withLine(`Hi.\n\n${before}\n\n${line}`, line)).toBe(`Hi.\n\n${line}`);
     expect(withLine(now, line)).toBe(now);
+    // Two earlier lines, each with its own word for the team, as two builds would leave.
+    expect(withLine(`Hi.\n\n${before}\n\n${worded(line, "welcome")}`, line)).toBe(`Hi.\n\n${line}`);
     // Another school's line, or another channel's, is someone's own words.
-    const other = lineBefore(dmLine("Southfield", "instagram"));
+    const other = worded(dmLine("Southfield", "instagram"));
     expect(withLine(`Hi.\n\n${other}`, line)).toBe(`Hi.\n\n${other}\n\n${line}`);
     // An email's line has no earlier wording.
     const mail = foundLine("Northfield", "a fair list", "1 Main St");
@@ -231,7 +237,7 @@ describe("the words finder writes", () => {
 
   it("shows a stored draft with the earlier line replaced, and any other draft as it is stored", () => {
     const line = dmLine("Northfield", "reddit");
-    const before = lineBefore(line);
+    const before = worded(line);
     expect(shownDraft(`Hi Sam.\n\n${before}`, line)).toBe(`Hi Sam.\n\n${line}`);
     for (const stored of ["Hi Sam.", `Hi Sam.\n\n${line}`, "", `${line}\n\nHi Sam.`])
       expect(shownDraft(stored, line)).toBe(stored);

@@ -6,13 +6,13 @@ import {
   cleanCandidate,
   cleanProfile,
   dmLine,
+  earlierLine,
   enrichPrompt,
   enrichRefusal,
   foundOf,
   foundPerson,
   handleOf,
   hasBasis,
-  lineBefore,
   lookGuide,
   namesHandle,
   postOn,
@@ -502,20 +502,33 @@ describe("the look guide", () => {
   });
 });
 
-describe("the closing line as it read before", () => {
-  it("is the same line with the team's earlier name, for each channel", () => {
+describe("a closing line as it read before", () => {
+  const worded = (line: string, team: string) =>
+    line.replace("the outreach team", `the ${team} team`);
+
+  it("is the same line with any one word for the team, for each channel", () => {
     for (const p of PLATFORMS) {
       const line = dmLine("Northfield University", p);
       expect(line).toMatch(/^This is the outreach team at Northfield University\. /);
-      expect(lineBefore(line)).toBe(
-        line.replace("This is the outreach team at ", "This is the admissions team at "),
-      );
+      for (const team of ["admissions", "welcome"])
+        expect(worded(line, team).replace(earlierLine(line)!, "")).toBe("");
+      // The line as it reads now is not an earlier one.
+      expect(earlierLine(line)!.test(line)).toBe(false);
     }
   });
 
+  it("is not another school's line, another channel's, or two words for the team", () => {
+    const line = dmLine("A+ Academy (North)", "reddit");
+    const not = (text: string) => expect(earlierLine(line)!.test(text)).toBe(false);
+    expect(earlierLine(line)!.test(worded(line, "admissions"))).toBe(true);
+    not(worded(dmLine("A Academy (North)", "reddit"), "admissions"));
+    not(worded(dmLine("A+ Academy (North)", "instagram"), "admissions"));
+    not(worded(line, "student admissions"));
+  });
+
   it("is nothing for a line that had no earlier wording", () => {
-    expect(lineBefore("")).toBe("");
-    expect(lineBefore("This message is from Northfield. We found your address…")).toBe("");
-    expect(lineBefore("PS: This is the outreach team at Northfield.")).toBe("");
+    expect(earlierLine("")).toBeNull();
+    expect(earlierLine("This message is from Northfield. We found your address…")).toBeNull();
+    expect(earlierLine("PS: This is the outreach team at Northfield.")).toBeNull();
   });
 });

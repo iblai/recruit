@@ -93,7 +93,7 @@ tool servers and keys.
 
 **Acceptance Scenarios**:
 
-1. **Given** a signed-in admin, **When** they open each page of the sidebar, **Then** the browser tab names the app Finder, the sidebar's row for the public agent reads Finder, and that page opens at `/platform/<platform>/finder` under the heading Finder. _(ren-01)_
+1. **Given** a signed-in admin, **When** they open each page of the sidebar, **Then** the browser tab's title ends `ibl.ai/finder`, the sidebar's row for the public agent reads Finder, and that row opens `/platform/<platform>/finder` under the heading Finder. _(ren-01)_
 2. **Given** a platform where an admin sets up the Chief of Staff, Finder and the mail connector with this build, **When** the platform's own lists are read, **Then** the public agent is named Finder and the mail relay Finder Outbox, the tool servers are `ibl.ai/finder tools` and `ibl.ai/finder public tools` at `/api/mcp/<platform>` and `/api/mcp/<platform>/finder`, and the keys are `finder-tools` and `finder-student-tools`. _(ren-02)_
 3. **Given** a platform that used the app under the earlier name and has not crossed over, **When** an admin opens it with this build, **Then** it reads as a platform never set up: no prospects, schools or applications, the setup cards for both agents, no error, and none of its earlier records. _(ren-03)_
 

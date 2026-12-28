@@ -4,7 +4,7 @@
  * review and send alike, so a person is never written to who could not be drafted for. Pure.
  */
 import type { Activity, Person } from "@/lib/crm/types";
-import { CHANNELS, dmLine, foundOf, lineBefore } from "@/lib/finder/found";
+import { CHANNELS, dmLine, earlierLine, foundOf } from "@/lib/finder/found";
 import { eventWhen, type PageEvent } from "@/lib/finder/landing-pages";
 
 /** `dm`: a message on the channel a student was found on, sent by hand from the school's account. */
@@ -208,18 +208,17 @@ export function addedLine(
   return mailingAddress?.trim() ? foundLine(institution, found.source, mailingAddress) : null;
 }
 
-/** `body` with `line` at its foot exactly once, the line as it read before taken away; no line leaves it as it is. */
+/** `body` with `line` at its foot exactly once, any earlier wording of it taken away; no line leaves it as it is. */
 export function withLine(body: string, line: string): string {
   if (!line) return body;
-  const before = lineBefore(line);
-  const rest = (before ? body.split(before).join("") : body).split(line).join("").trimEnd();
+  const earlier = earlierLine(line);
+  const rest = (earlier ? body.replace(earlier, "") : body).split(line).join("").trimEnd();
   return `${rest}\n\n${line}`;
 }
 
-/** A draft's stored text as its review shows it: `line` where the line as it read before stood. */
+/** A draft's stored text as its review shows it: `line` where an earlier wording of it stood. */
 export function shownDraft(stored: string, line: string): string {
-  const before = lineBefore(line);
-  return before && stored.includes(before) ? withLine(stored, line) : stored;
+  return earlierLine(line)?.test(stored) ? withLine(stored, line) : stored;
 }
 
 /** The `mailto:` or `sms:` link a person sends an approved message from. */

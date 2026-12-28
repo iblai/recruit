@@ -10,6 +10,8 @@
 
 const CACHE_VERSION = "v1";
 const CACHE_NAME = `finder-cache-${CACHE_VERSION}`;
+// Any cache this worker made, whatever the app was called then.
+const OURS = /^[a-z]+-cache-/;
 // What the app said that must outlive this worker.
 const COPY_URL = "/__finder-offline-copy";
 const SHELL_URL = "/__finder-in-shell";
@@ -44,7 +46,7 @@ self.addEventListener("activate", (event) => {
       .then((names) =>
         Promise.all(
           names
-            .filter((name) => name.startsWith("finder-cache-") && name !== CACHE_NAME)
+            .filter((name) => OURS.test(name) && name !== CACHE_NAME)
             .map((name) => caches.delete(name)),
         ),
       )
@@ -120,7 +122,7 @@ self.addEventListener("message", (event) => {
           .keys()
           .then((names) =>
             Promise.all(
-              names.filter((n) => n.startsWith("finder-cache-")).map((n) => caches.delete(n)),
+              names.filter((n) => OURS.test(n)).map((n) => caches.delete(n)),
             ),
           ),
       );

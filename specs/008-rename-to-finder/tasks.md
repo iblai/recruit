@@ -48,16 +48,16 @@ Both stories stand on it.
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] In `__tests__/found.test.ts` and `__tests__/follow-ups.test.ts`, replace the tests of the line as it read before with tests of an earlier closing line by shape (data-model.md, "The closing line"): any one word where `outreach` stands is taken away and the current line stands once; another institution's or channel's line is left alone; a body with two earlier lines ends with one current line. They fail first
+- [x] T011 [P] [US1] In `__tests__/found.test.ts` and `__tests__/follow-ups.test.ts`, replace the tests of the line as it read before with tests of an earlier closing line by shape (data-model.md, "The closing line"): any one word where `outreach` stands is taken away and the current line stands once; another institution's or channel's line is left alone; a body with two earlier lines ends with one current line. They fail first
 
 ### Implementation for User Story 1
 
-- [ ] T012 [US1] In `lib/finder/found.ts` replace the earlier-wording constant and `lineBefore` with the matcher of research R5, and use it in `withLine` and `shownDraft` of `lib/finder/follow-ups.ts`, to pass T011; then edit `srch-11` as spec.md "Changes to earlier features" words it, in feature 006's scenario, its entry in `e2e/coverage.json` and its test in `e2e/journeys/srch.journey.spec.ts`
-- [ ] T013 [P] [US1] In `public/sw.js` clear every cache the worker made under any earlier prefix, by the shape `<word>-cache-<version>`, keeping the current one, so a browser on the earlier address drops its old copy
-- [ ] T014 [US1] Outside names (names.md, "Names that follow", the row Outside): `package.json`, `lib/iblai/config.ts` defaults with `__tests__/config.test.ts`, `.env.example`, `README.md`, `docs/university-landing-page.md`, `Dockerfile`; confirm each follows from the pass and reads right
-- [ ] T015 [US1] The native shell's eight places and its identity (names.md, "The native shell's eight places"; research R8): `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/AppxManifest.xml`, `src-tauri/setup-test-cert.ps1`, `src-tauri/build-msix.ps1`, `src-tauri/capabilities/default.json`, the generated projects under `src-tauri/gen/`, `scripts/mobile-init.sh`; then `cargo fmt --check` and `RUSTFLAGS=-Dwarnings cargo test` in `src-tauri`, and `pnpm shell:smoke`
-- [ ] T016 [US1] Write `e2e/journeys/ren.journey.spec.ts` with `ren-01`, `ren-02` and `ren-03` and register the journey in `e2e/coverage.json` with the routes it opens
-- [ ] T017 [US1] Gates of quickstart §1; commit
+- [x] T012 [US1] In `lib/finder/found.ts` replace the earlier-wording constant and `lineBefore` with the matcher of research R5, and use it in `withLine` and `shownDraft` of `lib/finder/follow-ups.ts`, to pass T011; then edit `srch-11` as spec.md "Changes to earlier features" words it, in feature 006's scenario, its entry in `e2e/coverage.json` and its test in `e2e/journeys/srch.journey.spec.ts`
+- [x] T013 [P] [US1] In `public/sw.js` clear every cache the worker made under any earlier prefix, by the shape `<word>-cache-<version>`, keeping the current one, so a browser on the earlier address drops its old copy
+- [x] T014 [US1] Outside names (names.md, "Names that follow", the row Outside): `package.json`, `lib/iblai/config.ts` defaults with `__tests__/config.test.ts`, `.env.example`, `README.md`, `docs/university-landing-page.md`, `Dockerfile`; confirm each follows from the pass and reads right
+- [x] T015 [US1] The native shell's eight places and its identity (names.md, "The native shell's eight places"; research R8): `src-tauri/tauri.conf.json`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/AppxManifest.xml`, `src-tauri/setup-test-cert.ps1`, `src-tauri/build-msix.ps1`, `src-tauri/capabilities/default.json`, the generated projects under `src-tauri/gen/`, `scripts/mobile-init.sh`; then `cargo fmt --check` and `RUSTFLAGS=-Dwarnings cargo test` in `src-tauri`, and `pnpm shell:smoke`
+- [x] T016 [US1] Write `e2e/journeys/ren.journey.spec.ts` with `ren-01`, `ren-02` and `ren-03` and register the journey in `e2e/coverage.json` with the routes it opens
+- [x] T017 [US1] Gates of quickstart §1; commit
 
 ## Phase 4: User Story 2 - A platform's settings and agents cross over once (Priority: P1)
 

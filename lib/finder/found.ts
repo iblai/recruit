@@ -492,14 +492,17 @@ export function foundPerson(
   };
 }
 
-const TEAM = "This is the outreach team at ";
-const TEAM_BEFORE = "This is the admissions team at ";
+const TEAM_WORD = "outreach";
+const TEAM = `This is the ${TEAM_WORD} team at `;
 
 /** The line at the foot of the one message to someone found on a social channel (FR-197). */
 export function dmLine(institution: string, platform: FoundPlatform): string {
   return `${TEAM}${institution}. We saw your public post on ${CHANNELS[platform].label}. If you would rather not hear from us, say so and we will not message you again.`;
 }
 
-/** A closing line as it read before feature 006; "" for a line that had no earlier wording. */
-export const lineBefore = (line: string) =>
-  line.startsWith(TEAM) ? `${TEAM_BEFORE}${line.slice(TEAM.length)}` : "";
+/** Matches `line` as it read before, whatever one word it had for the team; null for a line that never had another. */
+export function earlierLine(line: string): RegExp | null {
+  if (!line.startsWith(TEAM)) return null;
+  const rest = line.slice(TEAM.length).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`This is the (?!${TEAM_WORD} )[a-z]+ team at ${rest}`, "g");
+}

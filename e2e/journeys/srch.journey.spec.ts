@@ -44,7 +44,7 @@ import {
 import { APP_HOST, APP_URL, home, landOnHome, stamp, visit } from "../fixtures/session";
 import type { Activity } from "../../lib/crm/types";
 import { withLine } from "../../lib/finder/follow-ups";
-import { DM_MAX, dmLine, lineBefore, shortlistOf } from "../../lib/finder/found";
+import { DM_MAX, dmLine, shortlistOf } from "../../lib/finder/found";
 import {
   SEARCH_PREFIX,
   findingPrompt,
@@ -445,7 +445,7 @@ test.describe("Journey 40: the first message's closing line", () => {
     }
   });
 
-  test("srch-11: a first message drafted before this feature and still waiting shows the new line once in its review’s Message field, in what is copied and in what is saved as sent, and closing the review untouched asks nothing", async ({
+  test("srch-11: a first message still waiting with an earlier closing line, whatever it called the team, shows the new line once in its review’s Message field, in what is copied and in what is saved as sent, and closing the review untouched asks nothing", async ({
     page,
   }) => {
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP });
@@ -460,11 +460,12 @@ test.describe("Journey 40: the first message's closing line", () => {
       const line = dmLine(await institutionOf(crm, org), "instagram");
       const body = "E2E: saw your post about bookkeeping courses.";
       const now = `${body}\n\n${line}`;
-      // As `queue_message` stored it before this feature: the old line at its foot.
+      // As an earlier build's `queue_message` stored it: the same line, another word for the team.
+      const earlier = line.replace("the outreach team", "the admissions team");
       const draft = await draftOf(crm, social, {
         title: name("First"),
         channel: "dm",
-        body: `${body}\n\n${lineBefore(line)}`,
+        body: `${body}\n\n${earlier}`,
       });
       await visit(page, needsUrl(org));
       const drafts = region(page, /^Messages to send · /);
@@ -489,7 +490,7 @@ test.describe("Journey 40: the first message's closing line", () => {
       await button(dialog, "Copy").click();
       await expect(toast(page, "Copied")).toBeVisible();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(now);
-      expect(withLine(`${body}\n\n${lineBefore(line)}`, line)).toBe(now);
+      expect(withLine(`${body}\n\n${earlier}`, line)).toBe(now);
       await button(dialog, "Mark sent").click();
       await expect(toast(page, "Marked sent")).toBeVisible({ timeout: 30_000 });
       const sent = await crm.call<Activity>("GET", `/activities/${draft.id}/`);

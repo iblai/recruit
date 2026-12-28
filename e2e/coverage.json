@@ -1310,7 +1310,7 @@
         "srch-08": "Needs you lists a shortlist from any search under People found, and its review is titled with the search’s own words",
         "srch-09": "asked in the chat to find people who aren’t students, the Chief of Staff confirms who to look for and where before it looks, and asks for no program or class year",
         "srch-10": "the one first message to a person kept from any search closes with This is the outreach team at <institution>. We saw your public post on <channel>. If you would rather not hear from us, say so and we will not message you again.",
-        "srch-11": "a first message drafted before this feature and still waiting shows the new line once in its review’s Message field, in what is copied and in what is saved as sent, and closing the review untouched asks nothing",
+        "srch-11": "a first message still waiting with an earlier closing line, whatever it called the team, shows the new line once in its review’s Message field, in what is copied and in what is saved as sent, and closing the review untouched asks nothing",
         "srch-12": "with more tasks than one page of the platform’s list, spent Run nows and more than thirty saved searches among them, every saved search is listed and no spent Run now is",
         "srch-13": "Delete on a saved search past the list’s first page says Search deleted only once the platform answers that it no longer has it; a delete the platform refuses says That didn’t work and the search stays listed",
         "srch-14": "a saved search that is turned off on the platform isn’t listed under Saved searches, and still shows in the platform’s task list below, where it can be deleted",
@@ -1337,6 +1337,22 @@
         "prm-08": "an agent set up before this feature keeps its old instructions and works as before until an admin re-syncs it, and Re-sync warns that it replaces them",
         "prm-09": "Settings → Chief of Staff still lists every tool with its first sentence and whether it reads or writes",
         "prm-10": "a search saved before this feature still proposes a shortlist once the Chief of Staff is re-synced: how to look reaches the run from finder’s own finding tool"
+      }
+    },
+    "ren": {
+      "file": "e2e/journeys/ren.journey.spec.ts",
+      "routes": [
+        "/platform/[tenantKey]",
+        "/platform/[tenantKey]/finder",
+        "/platform/[tenantKey]/settings",
+        "/platform/[tenantKey]/prospects",
+        "/platform/[tenantKey]/schools",
+        "/platform/[tenantKey]/applications"
+      ],
+      "checkpoints": {
+        "ren-01": "on every page of the sidebar the browser tab’s title ends ibl.ai/finder and the row for the public agent reads Finder, and that row opens /platform/<platform>/finder under the heading Finder",
+        "ren-02": "on a platform set up with this build the public agent is Finder and the mail relay Finder Outbox, the tool servers are ibl.ai/finder tools and ibl.ai/finder public tools at /api/mcp/<platform> and /api/mcp/<platform>/finder, and the keys are finder-tools and finder-student-tools",
+        "ren-03": "a platform that used the app under its earlier name and has not crossed over reads as one never set up: no prospects, schools or applications, the setup cards for both agents, no error, and none of its earlier records"
       }
     }
   }
